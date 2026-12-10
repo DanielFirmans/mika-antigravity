@@ -10,6 +10,9 @@ import com.wangzan101.mika.core.model.antigravity.AgyMcpToolResult
 import com.wangzan101.mika.core.model.antigravity.AgyTurnRequest
 import com.wangzan101.mika.core.model.takeWhole
 import kotlinx.coroutines.CancellationException
+import kotlinx.coroutines.channels.Channel
+import kotlinx.coroutines.coroutineScope
+import kotlinx.coroutines.launch
 import kotlinx.serialization.json.JsonObject
 
 /**
@@ -94,30 +97,41 @@ class AgyDeskBrain(
         val binding = mcpServer.start()
         try {
             val prompt = buildPrompt(latestInput, bg, binding.toolSignatures, continued = agyConversationId != null)
-            var spoken = 0
-            val res = model.runner.runTurn(
-                request = AgyTurnRequest(
-                    sessionKey = "${model.sessionKey}:desk",
-                    conversationId = agyConversationId,
-                    prompt = prompt,
-                    modelId = model.modelId,
-                    reasoningEffort = model.reasoningEffort,
-                    mcp = binding,
-                ),
-                onTextDelta = { full ->
-                    if (full.length < spoken) spoken = 0
-                    if (full.length > spoken) {
-                        val delta = full.substring(spoken)
-                        spoken = full.length
-                        ctx.say(delta)
+            val res = coroutineScope {
+                val texts = Channel<String>(Channel.CONFLATED)
+                var spoken = 0
+                val speaker = launch {
+                    for (full in texts) {
+                        if (full.length < spoken) spoken = 0
+                        if (full.length > spoken) {
+                            val delta = full.substring(spoken)
+                            spoken = full.length
+                            ctx.say(delta)
+                        }
                     }
-                },
-            )
+                }
+                val result = try {
+                    model.runner.runTurn(
+                        request = AgyTurnRequest(
+                            sessionKey = "${model.sessionKey}:desk",
+                            conversationId = agyConversationId,
+                            prompt = prompt,
+                            modelId = model.modelId,
+                            reasoningEffort = model.reasoningEffort,
+                            mcp = binding,
+                        ),
+                        onTextDelta = { full -> texts.trySend(full) },
+                    ).also { r ->
+                        if (r.text.isNotBlank()) texts.send(r.text)
+                    }
+                } finally {
+                    texts.close()
+                }
+                speaker.join()
+                result
+            }
             if (!res.conversationId.isNullOrBlank()) {
                 agyConversationId = res.conversationId
-            }
-            if (res.text.length > spoken && res.text.isNotBlank()) {
-                ctx.say(res.text.substring(spoken))
             }
             model.onUsage?.invoke(res.usage)
             if (res.text.isNotBlank()) addLine("Assistant: ${res.text}")

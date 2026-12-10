@@ -108,7 +108,7 @@ internal class AgyLoopDriver(
             append(AgyAgentModel.formatMessages("", history))
         }
 
-        return try {
+        try {
             activeJob = currentCoroutineContext()[Job]
             while (true) {
                 val askedAt = loop.now()
@@ -184,7 +184,7 @@ internal class AgyLoopDriver(
                 }
                 val facts = ReviewFacts(
                     acted = acted,
-                    irreversible = paymentHandedOver || recorder.outwardActs > 0,
+                    outward = paymentHandedOver || recorder.outwardActs > 0,
                     unreadChange = recorder.lastChangeMark?.let { !loop.tools.readSince(it) } == true,
                 )
                 return loop.conclude(opening.task, finalText, finishedStep, facts, null)
@@ -193,6 +193,8 @@ internal class AgyLoopDriver(
         } finally {
             mcpServer.close()
         }
+        @Suppress("UNREACHABLE_CODE")
+        return StopRules.noAnswer()
     }
 
     private fun collectInitialAttachmentHint(): String {
@@ -304,8 +306,8 @@ internal class AgyLoopDriver(
 
                 val extraNotes = buildList {
                     for (lookup in NoticePolicy.knowledgeAfter(verb, exec.place, !isError)) when (lookup) {
-                        is KnowledgeLookup.App -> loop.knowledge?.byPackage(lookup.pkg)?.let { add("App guide (${lookup.pkg}):\n${it.content}") }
-                        is KnowledgeLookup.Site -> if (visitedSites.add(lookup.host)) loop.knowledge?.byDomain(lookup.host)?.let { add("Site guide (${lookup.host}):\n${it.content}") }
+                        is KnowledgeLookup.App -> loop.knowledge?.byPackage(lookup.pkg)?.body?.takeIf { it.isNotBlank() }?.let { add("App guide (${lookup.pkg}):\n$it") }
+                        is KnowledgeLookup.Site -> if (visitedSites.add(lookup.host)) loop.knowledge?.byDomain(lookup.host)?.body?.takeIf { it.isNotBlank() }?.let { add("Site guide (${lookup.host}):\n$it") }
                     }
                     val steers = inbox?.takeSteers().orEmpty()
                     if (steers.isNotEmpty()) {
