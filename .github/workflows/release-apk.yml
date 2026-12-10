@@ -1,0 +1,126 @@
+name: Release APK
+
+on:
+  push:
+    tags:
+      - "v*"
+  workflow_dispatch:
+    inputs:
+      release_tag:
+        description: "Release tag to create or update"
+        required: true
+        default: "v0.1.58-antigravity.1"
+        type: string
+      source_run_id:
+        description: "Existing Build APK run ID to publish without rebuilding"
+        required: false
+        default: ""
+        type: string
+
+permissions:
+  contents: write
+  actions: read
+
+concurrency:
+  group: release-apk-${{ github.ref_name || github.run_id }}
+  cancel-in-progress: false
+
+jobs:
+  build-for-tag:
+    name: Build APKs
+    if: github.event_name == 'push' || inputs.source_run_id == ''
+    runs-on: ubuntu-latest
+    timeout-minutes: 60
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions/setup-java@v6
+        with:
+          distribution: temurin
+          java-version: "17"
+      - uses: android-actions/setup-android@v4
+        with:
+          packages: "platform-tools platforms;android-36 build-tools;35.0.0"
+      - uses: gradle/actions/setup-gradle@v6
+        with:
+          cache-provider: basic
+      - name: Assemble ARM64 perf APK
+        run: ./gradlew :app:assemblePerf --stacktrace
+      - name: Assemble debug APK
+        run: ./gradlew :app:assembleDebug --stacktrace
+      - name: Upload APKs
+        uses: actions/upload-artifact@v7
+        with:
+          name: mika-antigravity-apks
+          path: |
+            app/build/outputs/apk/perf/app-arm64-v8a-perf.apk
+            app/build/outputs/apk/perf/app-universal-perf.apk
+            app/build/outputs/apk/debug/app-debug.apk
+          retention-days: 30
+          if-no-files-found: error
+
+  publish-release:
+    name: Publish GitHub Release
+    needs: [build-for-tag]
+    if: always() && (needs.build-for-tag.result == 'success' || needs.build-for-tag.result == 'skipped')
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - name: Download APKs and publish release
+        env:
+          GH_TOKEN: ${{ github.token }}
+          RELEASE_TAG: ${{ github.event_name == 'push' && github.ref_name || inputs.release_tag }}
+          SOURCE_RUN_ID: ${{ inputs.source_run_id }}
+        run: |
+          set -euo pipefail
+
+          if [ -z "${RELEASE_TAG}" ]; then
+            echo "RELEASE_TAG cannot be empty" >&2
+            exit 1
+          fi
+
+          if [ -n "${SOURCE_RUN_ID}" ]; then
+            RUN_ID="${SOURCE_RUN_ID}"
+          else
+            RUN_ID="${GITHUB_RUN_ID}"
+          fi
+
+          rm -rf apks
+          mkdir -p apks
+          gh run download "${RUN_ID}" --repo "${GITHUB_REPOSITORY}" -n mika-antigravity-apks -D apks
+
+          TARGET_SHA="$(gh run view "${RUN_ID}" --repo "${GITHUB_REPOSITORY}" --json headSha --jq .headSha)"
+
+          mapfile -t APKS < <(find apks -type f -name '*.apk' | sort)
+          if [ "${#APKS[@]}" -eq 0 ]; then
+            echo "No APK files found in downloaded artifact" >&2
+            exit 1
+          fi
+          ls -lh "${APKS[@]}"
+
+          printf '%s\n' \
+            '## Mika Antigravity' \
+            '' \
+            'Fork of Mika using the official **Google Antigravity CLI (`agy`)** + official Google OAuth login inside the bundled Alpine Linux sandbox (all API-key and third-party provider logins removed).' \
+            '' \
+            '### Which APK should I install?' \
+            '- **`app-arm64-v8a-perf.apk`** — Recommended for most modern Android phones including **Poco X6 / ARM64** (smaller size, release-level performance).' \
+            '- **`app-universal-perf.apk`** — Universal perf build if your device needs the all-ABI package.' \
+            '- **`app-debug.apk`** — Debug build.' \
+            '' \
+            '### Quick Sign-In Guide' \
+            '1. Open **Mika Antigravity** -> Model Setup / Onboarding -> tap **Sign in with Google Antigravity**.' \
+            '2. Wait for the Linux runtime and `agy` CLI installation to finish, then complete official Google login in Chrome.' \
+            '3. Copy the `4/...` authorization code (or full `http://localhost:...` callback URL), return to Mika, tap **Paste** and **Verify sign-in**.' \
+            '4. Pick an Antigravity model for **Main** and start using Mika.' \
+            > release_notes.md
+
+          if gh release view "${RELEASE_TAG}" --repo "${GITHUB_REPOSITORY}" >/dev/null 2>&1; then
+            gh release upload "${RELEASE_TAG}" "${APKS[@]}" --repo "${GITHUB_REPOSITORY}" --clobber
+            gh release edit "${RELEASE_TAG}" --repo "${GITHUB_REPOSITORY}" --notes-file release_notes.md
+          else
+            gh release create "${RELEASE_TAG}" "${APKS[@]}" \
+              --repo "${GITHUB_REPOSITORY}" \
+              --target "${TARGET_SHA}" \
+              --title "Mika Antigravity ${RELEASE_TAG}" \
+              --notes-file release_notes.md
+          fi
