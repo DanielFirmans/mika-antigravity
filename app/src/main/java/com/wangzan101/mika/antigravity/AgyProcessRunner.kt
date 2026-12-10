@@ -32,6 +32,7 @@ import kotlinx.serialization.json.putJsonObject
 import java.io.BufferedReader
 import java.io.File
 import java.io.InputStreamReader
+import java.util.concurrent.atomic.AtomicReference
 import kotlin.concurrent.thread
 
 /**
@@ -82,7 +83,7 @@ class AgyProcessRunner(private val app: MikaApp) : AgyRunner {
         var resultSuccess: Boolean? = null
         var resultError: String? = null
         var deniedActions: List<String> = emptyList()
-        @Volatile var capacityModel: String? = null
+        val capacityModel = AtomicReference<String?>(null)
 
         val stepTexts = LinkedHashMap<Int, StringBuilder>()
         val stderrBuf = StringBuilder()
@@ -113,7 +114,7 @@ class AgyProcessRunner(private val app: MikaApp) : AgyRunner {
                                     val chunk = String(bytes, Charsets.UTF_8)
                                     for (line in chunk.lineSequence()) {
                                         AgyCapacityWatcher.extractCapacityModel(line)?.let { m ->
-                                            capacityModel = m
+                                            capacityModel.set(m)
                                             process.close()
                                             return@launch
                                         }
@@ -167,8 +168,9 @@ class AgyProcessRunner(private val app: MikaApp) : AgyRunner {
             }
 
             val finalText = combineStepTexts(stepTexts).trim()
-            if (capacityModel != null || resultSuccess == false || (exitCode != 0 && finalText.isEmpty())) {
-                throw AgyErrorClassifier.classify(exitCode, stderrBuf.toString(), resultError, capacityModel)
+            val capModel = capacityModel.get()
+            if (capModel != null || resultSuccess == false || (exitCode != 0 && finalText.isEmpty())) {
+                throw AgyErrorClassifier.classify(exitCode, stderrBuf.toString(), resultError, capModel)
             }
 
             AgyTurnResult(

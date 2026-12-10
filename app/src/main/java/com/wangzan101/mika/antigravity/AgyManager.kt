@@ -108,7 +108,9 @@ class AgyManager(private val app: MikaApp) {
                     "/bin/sh", "-c",
                     "for c in bash curl grep ps script; do command -v \$c >/dev/null 2>&1 || exit 1; done",
                 ),
+                cwd = null,
                 timeoutMs = 20_000L,
+                onProgress = {},
             )
             if (checkDeps.exitCode != 0) {
                 val apk = sandbox.run(
@@ -117,7 +119,9 @@ class AgyManager(private val app: MikaApp) {
                         "/bin/sh", "-c",
                         "apk update >/dev/null 2>&1; apk add --no-cache bash curl ca-certificates ripgrep procps coreutils findutils util-linux-misc",
                     ),
+                    cwd = null,
                     timeoutMs = 120_000L,
+                    onProgress = {},
                 )
                 if (apk.exitCode != 0) {
                     error(tr(R.string.agy_error_packages, apk.output.takeLast(300)))
@@ -132,7 +136,9 @@ class AgyManager(private val app: MikaApp) {
                         "/bin/sh", "-c",
                         "export HOME=/root PATH=${AgyPaths.SANDBOX_PATH}; mkdir -p /root/.local/bin && curl -fsSL ${AgyPaths.INSTALLER_URL} | bash",
                     ),
+                    cwd = null,
                     timeoutMs = 240_000L,
+                    onProgress = {},
                 )
                 if (install.exitCode != 0 || !AgyPaths.isBinaryInstalled(dirs)) {
                     error(tr(R.string.agy_error_cli_install, install.output.takeLast(400)))
@@ -142,7 +148,9 @@ class AgyManager(private val app: MikaApp) {
             val ver = sandbox.run(
                 workspace = AUTH_WORKSPACE,
                 argv = listOf("/bin/sh", "-c", "export HOME=/root PATH=${AgyPaths.SANDBOX_PATH}; ${AgyPaths.SANDBOX_BIN} --version 2>&1"),
+                cwd = null,
                 timeoutMs = 15_000L,
+                onProgress = {},
             )
             val versionText = ver.output.lineSequence().firstOrNull { it.isNotBlank() }?.trim()
             _state.update { it.copy(binaryInstalled = true, cliVersion = versionText ?: it.cliVersion) }
@@ -346,7 +354,9 @@ class AgyManager(private val app: MikaApp) {
                 val res = sandbox.run(
                     workspace = AUTH_WORKSPACE,
                     argv = listOf("/bin/sh", "-c", "export HOME=/root PATH=${AgyPaths.SANDBOX_PATH}; ${AgyPaths.SANDBOX_BIN} models 2>&1"),
+                    cwd = null,
                     timeoutMs = 30_000L,
+                    onProgress = {},
                 )
                 val lower = res.output.lowercase()
                 if (res.exitCode != 0 && ("not logged in" in lower || "unauthenticated" in lower || "sign in" in lower)) {
@@ -378,7 +388,9 @@ class AgyManager(private val app: MikaApp) {
                 val res = sandbox.run(
                     workspace = AUTH_WORKSPACE,
                     argv = listOf("/bin/sh", "-c", "export HOME=/root PATH=${AgyPaths.SANDBOX_PATH}; ${AgyPaths.SANDBOX_BIN} usage --json 2>&1"),
+                    cwd = null,
                     timeoutMs = 25_000L,
+                    onProgress = {},
                 )
                 if (res.exitCode != 0) {
                     val err = AgyErrorClassifier.classify(res.exitCode, res.output)
@@ -399,7 +411,9 @@ class AgyManager(private val app: MikaApp) {
         val result = sandbox.run(
             workspace = AUTH_WORKSPACE,
             argv = listOf("/bin/sh", "-c", "export HOME=/root PATH=${AgyPaths.SANDBOX_PATH}; ${AgyPaths.SANDBOX_BIN} models 2>&1"),
+            cwd = null,
             timeoutMs = 30_000L,
+            onProgress = {},
         )
         val parsed = AgyModelsParser.parse(result.output, useFallbackWhenEmpty = true).map { it.toListedModel() }
         ProviderStore.get(app).connectAntigravity(parsed)
