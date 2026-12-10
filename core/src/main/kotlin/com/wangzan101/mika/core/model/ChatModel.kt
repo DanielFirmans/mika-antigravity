@@ -17,3 +17,15 @@ interface StreamingChatModel : ChatModel {
         system: String, messages: List<Message>, tools: List<ToolSpec>, onText: (String) -> Unit,
     ): ModelReply
 }
+
+/** Wraps an inner [ChatModel] while preserving underlying identity inspection. */
+interface WrappedChatModel : ChatModel {
+    val wrappedModel: ChatModel
+}
+
+/** Returns the innermost unwrapped [ChatModel]. */
+fun ChatModel.unwrap(): ChatModel {
+    var current = this
+    while (current is WrappedChatModel) current = current.wrappedModel
+    return current
+}

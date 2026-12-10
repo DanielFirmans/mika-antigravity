@@ -64,29 +64,12 @@ fun RolePickerContent(ui: ModelSetupUi, role: ModelRole, actions: RolePickerActi
     clearAction: (() -> Unit)? = null, clearSelected: Boolean = false,
 ) {
     val c = MikaTheme.colors
-    val providers = ui.providers
+    val providers = ui.providers.filter { it.kind == com.wangzan101.mika.settings.ProviderConfig.Kind.Antigravity }
     val groups = providers.map { p -> p to ui.options(p) }
     Page(titleOverride ?: ModelsCopy.roleName(role), onBack) {
         val hint = hintOverride ?: ModelsCopy.roleHint(role)
         if (hint.isNotEmpty()) {
             PageIntro(hint)
-        }
-        if (ui.groups.isNotEmpty()) {
-            GroupLabel(ModelsCopy.GROUPS)
-            GroupCard {
-                ui.groups.forEachIndexed { i, g ->
-                    val ok = ui.usable(g, role)
-                    RadioRow(
-                        g.name, selected = ui.roles[role] == RoleChoice.Group(g.id),
-                        onClick = { if (ok) actions.chooseGroup(g.id) }, first = i == 0, enabled = ok,
-                        subtitle = if (ok) ModelsCopy.groupCount(g.enabledMembers.size)
-                        else if (role == ModelRole.Vision) ModelsCopy.GROUP_VISION_NEEDS_EYES else ModelsCopy.GROUP_MAIN_NEEDS_TOOLS,
-                    )
-                }
-            }
-            GroupCard(Modifier.padding(top = 8.dp)) {
-                ListRow(MikaIcons.Plus, ModelsCopy.GROUPS, first = true, titleColor = c.accent, tone = TileTone.Accent, onClick = actions.manageGroups)
-            }
         }
         val fixed = fixedChoices(role)
         if (fixed.isNotEmpty()) {
@@ -110,14 +93,11 @@ fun RolePickerContent(ui: ModelSetupUi, role: ModelRole, actions: RolePickerActi
             isSelected = { providerId, model -> pickedOverride?.invoke(providerId, model) ?: ui.picked(role, providerId, model) },
             forVision = role == ModelRole.Vision,
             exclude = exclude,
-            pickManual = actions.pickManual,
+            pickManual = null,
             manualState = ui.manualPick,
             listing = ui.listing,
         )
         if (providers.isEmpty()) FooterNote(ModelsCopy.ROLE_EMPTY)
-        GroupCard(Modifier.padding(top = 8.dp), note = ModelsCopy.PICKER_NOTE) {
-            ListRow(MikaIcons.Plus, ModelsCopy.ADD_PROVIDER, first = true, titleColor = c.accent, tone = TileTone.Accent, onClick = actions.addProvider)
-        }
     }
 }
 

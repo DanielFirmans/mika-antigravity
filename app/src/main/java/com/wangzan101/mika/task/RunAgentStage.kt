@@ -1,6 +1,8 @@
 package com.wangzan101.mika.task
 
 import com.wangzan101.mika.core.agent.RetryingChatModel
+import com.wangzan101.mika.core.model.antigravity.AgyAgentModel
+import com.wangzan101.mika.core.model.unwrap
 import com.wangzan101.mika.diag.MikaLog
 import android.os.Build
 import android.util.Log
@@ -93,6 +95,7 @@ internal suspend fun TaskRun.assembleAgent(a: RunAssembly, m: RunModels, ph: Run
     // 主模型及备援服务商都来自开局那一份快照；运行中改设置只影响下一次任务。
     val chainModels = m.mainFallbacks
     val chainProviderIds = m.mainProviderIds
+    val isAgy = model.unwrap() is AgyAgentModel
     val agent = AgentLoop(
         model, tools,
         basePrompt,
@@ -133,11 +136,11 @@ internal suspend fun TaskRun.assembleAgent(a: RunAssembly, m: RunModels, ph: Run
         flags = speed,
         // 只在 lightSteps 打开、轻量模型能调工具且与主模型不是同一份配置或同一个模型组时生效
         modelFallbacks = chainModels, modelChainProviderIds = chainProviderIds,
-        router = routedLight?.let { ModelRouter(model, it, fallbacks = lightFallbacks) },
-        intentJudge = if (provenance.origin == RunOrigin.Ui) light ?: model else null,
-        intentDecision = if (provenance.origin == RunOrigin.Ui) decision else null,
+        router = if (isAgy) null else routedLight?.let { ModelRouter(model, it, fallbacks = lightFallbacks) },
+        intentJudge = if (!isAgy && provenance.origin == RunOrigin.Ui) light ?: model else null,
+        intentDecision = if (!isAgy && provenance.origin == RunOrigin.Ui) decision else null,
         // 选路线是辅助判断:用轻量模型,没配用主模型
-        routes = if (speed.replay) RouteMatcher(light ?: model, routeStore, knowledge, decision) { detail ->
+        routes = if (!isAgy && speed.replay) RouteMatcher(light ?: model, routeStore, knowledge, decision) { detail ->
             sink.event(RunEvent.State(System.currentTimeMillis(), "jev_route", detail))
         } else null,
         skills = catalog,
@@ -145,7 +148,7 @@ internal suspend fun TaskRun.assembleAgent(a: RunAssembly, m: RunModels, ph: Run
         interaction = service.interaction(conversationId, channelPeer, key),
         profileSnapshot = profileSnapshot,
         streamReplies = true,
-        stages = chipStages.takeIf { Build.VERSION.SDK_INT >= 36 && provenance.origin == RunOrigin.Ui },
+        stages = if (isAgy) null else chipStages.takeIf { Build.VERSION.SDK_INT >= 36 && provenance.origin == RunOrigin.Ui },
         userScreens = userScreens,
         // 同一网站、App 里连着联系别人、提交:两次之间隔一段随机的时间
         outwardPacing = OutwardPacing.human(),

@@ -205,7 +205,8 @@ object PageValues {
         is JsonPrimitive -> if (json.isString && marked(json.content)) JsonPrimitive(forModel(json.content)) else json
     }
 
-    private open class RenderingModel(private val inner: ChatModel) : ChatModel {
+    private open class RenderingModel(private val inner: ChatModel) : com.wangzan101.mika.core.model.WrappedChatModel {
+        override val wrappedModel: ChatModel get() = inner
         override val capabilities get() = inner.capabilities
         override val name: String get() = inner.name
         override suspend fun complete(system: String, messages: List<Message>, tools: List<ToolSpec>): ModelReply =

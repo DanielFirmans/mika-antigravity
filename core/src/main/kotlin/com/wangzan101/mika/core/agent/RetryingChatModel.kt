@@ -24,10 +24,12 @@ import kotlinx.coroutines.CancellationException
 class RetryingChatModel(
     private val models: List<ChatModel>,
     private val retry: RetryPolicy = RetryPolicy(),
-) : StreamingChatModel {
+) : StreamingChatModel, com.wangzan101.mika.core.model.WrappedChatModel {
     init {
         require(models.isNotEmpty()) { "RetryingChatModel requires at least one model" }
     }
+
+    override val wrappedModel: ChatModel get() = models.first()
 
     override val capabilities: Capabilities
         get() = models.first().capabilities

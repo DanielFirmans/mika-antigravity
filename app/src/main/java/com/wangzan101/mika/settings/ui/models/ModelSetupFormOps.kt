@@ -326,6 +326,9 @@ internal suspend fun ModelSetupViewModel.probeSaved(p: Provider, model: String):
 internal suspend fun ModelSetupViewModel.verifyMain(p: Provider, model: String): String? {
     // verifiedModels 只说明回复过(转写、无工具回复也算),不能证明会调用工具;只有已经是主模型的不再测
     if (store.isMainModel(p.id, model)) return null
+    if (p.kind == ProviderConfig.Kind.Antigravity) {
+        return if (store.antigravitySignedIn?.invoke() == true) null else tr(R.string.agy_status_signed_out)
+    }
     return when (val outcome = probeSaved(p, model)) {
         ProbeOutcome.Passed -> {
             withContext(io) { store.markVerified(p.id, model) }

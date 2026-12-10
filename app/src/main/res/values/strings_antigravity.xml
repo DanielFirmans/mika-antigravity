@@ -1,0 +1,47 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="agy_section_title">Google Antigravity</string>
+    <string name="agy_provider_name">Google Antigravity</string>
+    <string name="agy_account_subtitle">Official Google Antigravity CLI inside Linux sandbox</string>
+    <string name="agy_cli_version">Antigravity CLI %1$s</string>
+    <string name="agy_status_signed_in">Signed in</string>
+    <string name="agy_status_signed_out">Signed out</string>
+    <string name="agy_status_waiting_code">Waiting for code</string>
+    <string name="agy_status_submitting">Verifying…</string>
+    <string name="agy_signin_button">Sign in with Google Antigravity</string>
+    <string name="agy_signin_hint">Uses official Google OAuth and the native Antigravity CLI inside Mika\'s Linux sandbox. No API key required.</string>
+    <string name="agy_step_sandbox">Preparing Linux runtime…</string>
+    <string name="agy_step_packages">Checking Linux tools…</string>
+    <string name="agy_step_cli">Installing official Antigravity CLI…</string>
+    <string name="agy_step_oauth">Starting Google sign-in…</string>
+    <string name="agy_notif_signin_title">Signing in to Google Antigravity</string>
+    <string name="agy_notif_signin_body">Finish signing in in your browser, then paste the code in Mika.</string>
+    <string name="agy_code_title">Paste Google authorization code</string>
+    <string name="agy_code_instructions">Finish signing in in Chrome, then copy the authorization code (4/…) or the localhost callback URL from your address bar and paste it below.</string>
+    <string name="agy_code_label">Code or callback URL</string>
+    <string name="agy_code_placeholder">4/0A... or http://localhost:...</string>
+    <string name="agy_paste_code">Paste</string>
+    <string name="agy_clipboard_empty">Clipboard is empty.</string>
+    <string name="agy_open_browser">Open browser</string>
+    <string name="agy_verify_code">Verify sign-in</string>
+    <string name="agy_refresh_models">Refresh models</string>
+    <string name="agy_models_count">%1$d models available</string>
+    <string name="agy_models_empty">Tap to load available models</string>
+    <string name="agy_check_quota">Check quota</string>
+    <string name="agy_checking_quota">Checking quota…</string>
+    <string name="agy_check_quota_hint">Check current Google Antigravity usage limits</string>
+    <string name="agy_sign_out">Sign out</string>
+    <string name="agy_sign_out_title">Sign out of Google Antigravity?</string>
+    <string name="agy_sign_out_body">Your saved Antigravity login token on this phone will be removed. You can sign in again anytime.</string>
+    <string name="agy_onboarding_lead">Sign in with your Google Antigravity account to enable phone, browser, and sandbox tasks.</string>
+    <string name="agy_onboarding_note">Only official Google Antigravity login is used. All API-key options are disabled in this build.</string>
+    <string name="agy_error_unsupported">This device architecture is not supported (requires arm64).</string>
+    <string name="agy_error_sandbox_timeout">Timed out preparing the Linux runtime. Try again.</string>
+    <string name="agy_error_packages">Could not install required Linux packages: %1$s</string>
+    <string name="agy_error_cli_install">Could not install Antigravity CLI: %1$s</string>
+    <string name="agy_error_no_url">Could not start Google OAuth URL: %1$s</string>
+    <string name="agy_error_signin_incomplete">Sign-in did not complete. Please try again.</string>
+    <string name="agy_error_invalid_code">Paste the valid authorization code (4/…) or callback URL.</string>
+    <string name="agy_error_no_active_login">No active sign-in session. Tap Sign in again.</string>
+    <string name="agy_error_code_rejected">Google did not accept that code or timed out. Check and try again.</string>
+</resources>

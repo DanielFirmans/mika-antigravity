@@ -1,0 +1,47 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="agy_section_title">Google Antigravity</string>
+    <string name="agy_provider_name">Google Antigravity</string>
+    <string name="agy_account_subtitle">Linux 沙盒內執行的官方 Google Antigravity CLI</string>
+    <string name="agy_cli_version">Antigravity CLI %1$s</string>
+    <string name="agy_status_signed_in">已登入</string>
+    <string name="agy_status_signed_out">未登入</string>
+    <string name="agy_status_waiting_code">等待授權碼</string>
+    <string name="agy_status_submitting">正在驗證…</string>
+    <string name="agy_signin_button">使用 Google Antigravity 登入</string>
+    <string name="agy_signin_hint">使用官方 Google OAuth 與沙盒內的原生 Antigravity CLI，無需 API Key。</string>
+    <string name="agy_step_sandbox">正在準備 Linux 環境…</string>
+    <string name="agy_step_packages">正在檢查 Linux 工具…</string>
+    <string name="agy_step_cli">正在安裝官方 Antigravity CLI…</string>
+    <string name="agy_step_oauth">正在啟動 Google 登入…</string>
+    <string name="agy_notif_signin_title">正在登入 Google Antigravity</string>
+    <string name="agy_notif_signin_body">請在瀏覽器完成登入，然後回到 Mika 貼上授權碼。</string>
+    <string name="agy_code_title">貼上 Google 授權碼</string>
+    <string name="agy_code_instructions">在瀏覽器完成登入後，複製授權碼（4/…）或網址列中的 localhost 回呼連結並貼於下方。</string>
+    <string name="agy_code_label">授權碼或回呼連結</string>
+    <string name="agy_code_placeholder">4/0A... 或 http://localhost:...</string>
+    <string name="agy_paste_code">貼上</string>
+    <string name="agy_clipboard_empty">剪貼簿為空。</string>
+    <string name="agy_open_browser">開啟瀏覽器</string>
+    <string name="agy_verify_code">驗證登入</string>
+    <string name="agy_refresh_models">重新整理模型</string>
+    <string name="agy_models_count">可用模型 %1$d 個</string>
+    <string name="agy_models_empty">點擊載入可用模型</string>
+    <string name="agy_check_quota">檢查額度</string>
+    <string name="agy_checking_quota">正在查詢額度…</string>
+    <string name="agy_check_quota_hint">查看目前 Google Antigravity 額度狀態</string>
+    <string name="agy_sign_out">登出</string>
+    <string name="agy_sign_out_title">登出 Google Antigravity？</string>
+    <string name="agy_sign_out_body">此手機上的 Antigravity 登入權杖將會被移除，您可隨時重新登入。</string>
+    <string name="agy_onboarding_lead">登入您的 Google Antigravity 帳號，以啟用手機、瀏覽器與沙盒任務。</string>
+    <string name="agy_onboarding_note">此版本僅保留官方 Google Antigravity 登入，已停用所有 API Key 選項。</string>
+    <string name="agy_error_unsupported">目前裝置架構不支援（需要 arm64）。</string>
+    <string name="agy_error_sandbox_timeout">Linux 環境準備逾時，請重試。</string>
+    <string name="agy_error_packages">無法安裝所需 Linux 套件：%1$s</string>
+    <string name="agy_error_cli_install">無法安裝 Antigravity CLI：%1$s</string>
+    <string name="agy_error_no_url">無法取得 Google 登入連結：%1$s</string>
+    <string name="agy_error_signin_incomplete">登入未完成，請重試。</string>
+    <string name="agy_error_invalid_code">請貼上有效的授權碼（4/…）或回呼連結。</string>
+    <string name="agy_error_no_active_login">目前沒有進行中的登入，請重新點擊登入。</string>
+    <string name="agy_error_code_rejected">Google 未接受此授權碼或已逾時，請檢查後重試。</string>
+</resources>

@@ -73,6 +73,9 @@ class ProviderStore(
     internal val proactiveCalls: () -> Long = { 0L },
     /** 角色和组以外仍拥有配置的外部引用；组合根只提供 id 集，不让设置层依赖聊天或界面。 */
     internal val externalConfigReferences: () -> Set<String> = { emptySet() },
+    internal val antigravityRunner: com.wangzan101.mika.core.model.antigravity.AgyRunner? = null,
+    internal val antigravityModels: (suspend () -> ModelListResult)? = null,
+    internal val antigravitySignedIn: (() -> Boolean)? = null,
     /**
      * 建可调用的模型:配置、Key、服务商列表里给这个模型单独指定的接口(没有为 null,按配置的接口类型和地址)、请求头等。
      * 为 null 时用内置的适配器(测试里换成假的)。
@@ -213,6 +216,9 @@ class ProviderStore(
         const val OPENROUTER_SIGN_IN = "openrouter"
         /** 出错说明里怎么称呼这家的登录。 */
         internal const val XAI_ACCOUNT = "xAI"
+        const val ANTIGRAVITY_NAME = "Google Antigravity"
+        const val ANTIGRAVITY_BASE = "antigravity://cli"
+        const val ANTIGRAVITY_SIGN_IN = "antigravity"
 
         /**
          * 试调用:临时配置的 id、系统提示、那句话、试用的工具、回复上限。
@@ -234,6 +240,7 @@ class ProviderStore(
                     catalog.openAiCompat(baseUrl, apiKey, headers)
                 ProviderConfig.Kind.Anthropic -> catalog.anthropic(baseUrl, apiKey.orEmpty(), headers)
                 ProviderConfig.Kind.Gemini -> catalog.gemini(baseUrl, apiKey.orEmpty(), headers)
+                ProviderConfig.Kind.Antigravity -> ModelListResult.Failed(com.wangzan101.mika.core.model.ListFailure.NotSupported)
             }
 
         /**
@@ -241,7 +248,7 @@ class ProviderStore(
          * 订阅登录(xAI)固定走这一家的接口,不跟模型列表里写的别的协议走,免得把订阅转去另一个接口。
          */
         internal fun adapterFor(cfg: ProviderConfig, endpoint: ModelEndpoint?): Pair<ProviderConfig.Kind, String> =
-            if (endpoint == null || cfg.kind == ProviderConfig.Kind.Xai) cfg.kind to cfg.baseUrl
+            if (endpoint == null || cfg.kind == ProviderConfig.Kind.Xai || cfg.kind == ProviderConfig.Kind.Antigravity) cfg.kind to cfg.baseUrl
             else ProviderConfig.Kind.of(endpoint.protocol) to endpoint.adapterBaseUrl
 
         /** 产品里的那份(App 建):配置在 files/settings 下,Key 用 Android 密钥库加密,用量记到 [usage]。 */
@@ -249,10 +256,15 @@ class ProviderStore(
             context: Context, usage: UsageSink, userAgent: String, dailyUsage: (String) -> Long = { 0L },
             proactiveUsage: () -> Long = { 0L }, proactiveLimit: () -> Long = { ProactiveBudget.DEFAULT_DAILY_LIMIT },
             proactiveCalls: () -> Long = { 0L }, externalConfigReferences: () -> Set<String> = { emptySet() },
+            antigravityRunner: com.wangzan101.mika.core.model.antigravity.AgyRunner? = null,
+            antigravityModels: (suspend () -> ModelListResult)? = null,
+            antigravitySignedIn: (() -> Boolean)? = null,
         ): ProviderStore =
             ProviderStore(File(context.applicationContext.filesDir, "settings"), KeystoreKeyCipher(), usage,
                 dailyUsage = dailyUsage, userAgent = userAgent, proactiveUsage = proactiveUsage, proactiveLimit = proactiveLimit,
-                proactiveCalls = proactiveCalls, externalConfigReferences = externalConfigReferences)
+                proactiveCalls = proactiveCalls, externalConfigReferences = externalConfigReferences,
+                antigravityRunner = antigravityRunner, antigravityModels = antigravityModels,
+                antigravitySignedIn = antigravitySignedIn)
 
         /** App 内共用的那份(经 [Owner] 给出)。 */
         fun get(context: Context): ProviderStore = (context.applicationContext as? Owner)?.providers

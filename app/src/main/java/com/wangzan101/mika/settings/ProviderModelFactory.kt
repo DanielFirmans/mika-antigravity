@@ -217,6 +217,7 @@ fun ProviderStore.modelForRoleConfig(
         headers(p?.sessionHeader, session), reasoningEffort = effort, thinkingTypes = listed?.thinkingTypes,
         readTimeoutSeconds = settings?.readTimeoutSeconds,
         serviceTier = p?.requestedServiceTier(raw.model, listed?.endpoint),
+        sessionId = session.id,
     )).metered(source, usage, beforeCall = ::checkDailyBudget)
 }
 
@@ -352,5 +353,13 @@ private fun ProviderStore.adapter(cfg: ProviderConfig, apiKey: String?, endpoint
         ProviderConfig.Kind.Xai ->
             ResponsesModel(baseUrl, accountTokensFor(cfg.providerId), cfg.model, caps, http, headers = setup.headers,
                 reasoningEffort = setup.reasoningEffort, accountLogin = XAI_ACCOUNT)
+        ProviderConfig.Kind.Antigravity ->
+            com.wangzan101.mika.core.model.antigravity.AgyAgentModel(
+                modelId = cfg.model,
+                reasoningEffort = setup.reasoningEffort,
+                sessionKey = setup.sessionId.ifBlank { cfg.id },
+                runner = antigravityRunner ?: throw ModelError.SignInExpired("Google Antigravity"),
+                capabilities = caps.copy(toolCalls = true, vision = true),
+            )
     }
 }

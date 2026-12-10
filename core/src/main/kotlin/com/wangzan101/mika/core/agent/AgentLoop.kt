@@ -37,6 +37,7 @@ import com.wangzan101.mika.core.model.Role
 import com.wangzan101.mika.core.model.StopReason
 import com.wangzan101.mika.core.model.ToolSpec
 import com.wangzan101.mika.core.model.takeWhole
+import com.wangzan101.mika.core.model.unwrap
 import com.wangzan101.mika.core.proactive.ObservedContext
 import com.wangzan101.mika.core.run.record.Redactor
 import com.wangzan101.mika.core.run.record.RunEvent
@@ -274,7 +275,7 @@ class AgentLoop(
     @Volatile internal var lastEnd: TaskState? = null
     /** 本次运行动过手:调过查阅(记忆、知识、技能、历史、通知)以外的工具,或照路线回放过。纯问答为 false,收尾据此决定要不要判结局。 */
     @Volatile var handsOn: Boolean = false
-        private set
+        internal set
     internal val review = AnswerReview(tools, verifier, ::emit, ::now)
     /** 本任务每一步存下的画面编号(步 → 编号),回答的来源按它附上画面。 */
     internal val media = mutableMapOf<Int, MutableList<Int>>()
@@ -460,6 +461,10 @@ class AgentLoop(
         // 除用户原话以外的上下文都经它生成:统一外壳、统一预算
         ctx = ContextBuilder(ContextBudget.forWindow(model.capabilities.contextTokens), zone = zone)
         val (history, labels) = prepareHistory(opening)
+        val agy = model.unwrap() as? com.wangzan101.mika.core.model.antigravity.AgyAgentModel
+        if (agy != null) {
+            return AgyLoopDriver(this, agy, opening, guards, recorder, executor, history, labels, inbox).run()
+        }
         return LoopSession(opening, offer, allToolNames, guards, recorder, executor, history, labels, inbox).run()
     }
 

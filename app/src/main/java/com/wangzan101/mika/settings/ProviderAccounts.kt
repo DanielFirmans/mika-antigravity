@@ -168,3 +168,38 @@ internal fun ProviderStore.accountTokensFor(providerId: String): AccountTokens =
         )
     }
 }
+
+fun ProviderStore.antigravityProvider(): Provider? =
+    _providers.value.firstOrNull { it.kind == ProviderConfig.Kind.Antigravity }
+
+fun ProviderStore.connectAntigravity(models: List<ListedModel>): Provider = synchronized(this) {
+    val cleanModels = if (models.isNotEmpty()) {
+        models
+    } else {
+        com.wangzan101.mika.core.model.antigravity.AgyModelsParser.DEFAULT_MODELS.map { it.toListedModel() }
+    }
+    val p = connect(
+        ProviderStore.ANTIGRAVITY_NAME,
+        ProviderConfig.Kind.Antigravity,
+        ProviderStore.ANTIGRAVITY_BASE,
+        null,
+        cleanModels,
+        signIn = ProviderStore.ANTIGRAVITY_SIGN_IN,
+    )
+    if (!_roles.value.hasMain) {
+        val options = ModelOptions.ofProvider(p, list())
+        val defaultModel = ModelOptions.defaultMain(options) ?: options.firstOrNull()?.id
+        if (defaultModel != null) {
+            val caps = options.firstOrNull { it.id == defaultModel }?.capabilities ?: ModelOptions.baseOf(p)
+            if (use(com.wangzan101.mika.core.model.ModelRole.Main, p.id, defaultModel, caps)) {
+                choose(com.wangzan101.mika.core.model.ModelRole.Vision, RoleChoice.SameAsMain)
+                choose(com.wangzan101.mika.core.model.ModelRole.Light, RoleChoice.SameAsMain)
+            }
+        }
+    }
+    p
+}
+
+fun ProviderStore.disconnectAntigravity() = synchronized(this) {
+    _providers.value.filter { it.kind == ProviderConfig.Kind.Antigravity }.forEach { removeProvider(it.id) }
+}

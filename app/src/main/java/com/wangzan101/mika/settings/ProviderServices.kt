@@ -106,6 +106,7 @@ internal fun ProviderStore.meteredWith(
         headers(p?.sessionHeader, session), maxOutputTokens = cap, reasoningEffort = effort,
         thinkingTypes = listed?.thinkingTypes, readTimeoutSeconds = settings?.readTimeoutSeconds,
         serviceTier = p?.requestedServiceTier(cfg.model, listed?.endpoint),
+        sessionId = session.id,
     )).metered(source, usage, beforeRetry = beforeRetry, beforeCall = beforeCall)
 }
 
@@ -269,6 +270,10 @@ suspend fun ProviderStore.probe(
     model: String, endpoint: ModelEndpoint?, caps: Capabilities,
     providerId: String = "",
 ): ProbeResult {
+    if (kind == ProviderConfig.Kind.Antigravity) {
+        return if (antigravitySignedIn?.invoke() == true) ProbeResult.ToolCalled
+        else ProbeResult.Failed(ModelError.SignInExpired("Google Antigravity"))
+    }
     val probeKey = apiKey?.let { KeyPoolManager.shared.parseKeys(it).firstOrNull() ?: it }
     val cfg = ProviderConfig(PROBE_ID, kind, baseUrl, model, caps.copy(toolCalls = true), providerId = providerId)
     val m = modelFactory(cfg, probeKey, endpoint, ClientSetup(headers(sessionHeader, ModelSession.fresh()), PROBE_MAX_TOKENS))
@@ -296,6 +301,9 @@ suspend fun ProviderStore.listModels(kind: ProviderConfig.Kind, baseUrl: String,
 
 /** 重新列一个已连接服务商的模型:用存着的 Key;订阅登录用访问令牌(快过期先换新的)。 */
 suspend fun ProviderStore.listModels(p: Provider): ModelListResult {
+    if (p.kind == ProviderConfig.Kind.Antigravity) {
+        return antigravityModels?.invoke() ?: ModelListResult.Failed(ListFailure.Auth)
+    }
     if (p.kind != ProviderConfig.Kind.ChatGpt && p.kind != ProviderConfig.Kind.Xai) {
         val key = activeApiKey(p.id) ?: providerKeys(p.id).firstOrNull()
         return listModels(p.kind, p.baseUrl, key, p.sessionHeader)

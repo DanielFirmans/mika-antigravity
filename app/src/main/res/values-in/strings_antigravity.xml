@@ -1,0 +1,47 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="agy_section_title">Google Antigravity</string>
+    <string name="agy_provider_name">Google Antigravity</string>
+    <string name="agy_account_subtitle">CLI Google Antigravity resmi di sandbox Linux</string>
+    <string name="agy_cli_version">Antigravity CLI %1$s</string>
+    <string name="agy_status_signed_in">Sudah login</string>
+    <string name="agy_status_signed_out">Belum login</string>
+    <string name="agy_status_waiting_code">Menunggu kode</string>
+    <string name="agy_status_submitting">Memverifikasi…</string>
+    <string name="agy_signin_button">Login dengan Google Antigravity</string>
+    <string name="agy_signin_hint">Memakai Google OAuth resmi dan Antigravity CLI asli di sandbox Linux Mika. Tidak perlu API key.</string>
+    <string name="agy_step_sandbox">Menyiapkan runtime Linux…</string>
+    <string name="agy_step_packages">Memeriksa paket Linux…</string>
+    <string name="agy_step_cli">Menginstal Antigravity CLI resmi…</string>
+    <string name="agy_step_oauth">Membuka login Google…</string>
+    <string name="agy_notif_signin_title">Sedang login ke Google Antigravity</string>
+    <string name="agy_notif_signin_body">Selesaikan login di browser lalu tempel kodenya di Mika.</string>
+    <string name="agy_code_title">Tempel kode otorisasi Google</string>
+    <string name="agy_code_instructions">Selesaikan login di Chrome, lalu salin kode otorisasi (4/…) atau URL callback localhost dari bilah alamat browser dan tempel di bawah ini.</string>
+    <string name="agy_code_label">Kode atau URL callback</string>
+    <string name="agy_code_placeholder">4/0A... atau http://localhost:...</string>
+    <string name="agy_paste_code">Tempel</string>
+    <string name="agy_clipboard_empty">Clipboard kosong.</string>
+    <string name="agy_open_browser">Buka browser</string>
+    <string name="agy_verify_code">Verifikasi login</string>
+    <string name="agy_refresh_models">Segarkan model</string>
+    <string name="agy_models_count">%1$d model tersedia</string>
+    <string name="agy_models_empty">Ketuk untuk memuat daftar model</string>
+    <string name="agy_check_quota">Cek kuota</string>
+    <string name="agy_checking_quota">Mengecek kuota…</string>
+    <string name="agy_check_quota_hint">Cek sisa kuota Google Antigravity saat ini</string>
+    <string name="agy_sign_out">Logout</string>
+    <string name="agy_sign_out_title">Logout dari Google Antigravity?</string>
+    <string name="agy_sign_out_body">Token login Antigravity di HP ini akan dihapus. Anda bisa login ulang kapan saja.</string>
+    <string name="agy_onboarding_lead">Login dengan akun Google Antigravity Anda untuk menjalankan tugas HP, browser, dan sandbox.</string>
+    <string name="agy_onboarding_note">Hanya login Google Antigravity resmi yang aktif. Semua opsi API key sudah dinonaktifkan.</string>
+    <string name="agy_error_unsupported">Arsitektur perangkat ini tidak didukung (wajib arm64).</string>
+    <string name="agy_error_sandbox_timeout">Waktu persiapan runtime Linux habis. Silakan coba lagi.</string>
+    <string name="agy_error_packages">Gagal menginstal paket Linux yang dibutuhkan: %1$s</string>
+    <string name="agy_error_cli_install">Gagal menginstal Antigravity CLI: %1$s</string>
+    <string name="agy_error_no_url">Gagal memunculkan URL login Google: %1$s</string>
+    <string name="agy_error_signin_incomplete">Login belum selesai. Silakan coba lagi.</string>
+    <string name="agy_error_invalid_code">Tempel kode otorisasi (4/…) atau URL callback yang valid.</string>
+    <string name="agy_error_no_active_login">Tidak ada sesi login aktif. Ketuk Login lagi.</string>
+    <string name="agy_error_code_rejected">Google menolak kode tersebut atau waktu habis. Coba cek ulang.</string>
+</resources>

@@ -34,6 +34,7 @@ data class ReasoningOptions(val levels: List<String>, val fromProvider: Boolean)
                         ?.takeIf { it.isNotEmpty() }?.let { ReasoningOptions(it, fromProvider = false) }
                         ?: ReasoningOptions(manualLevels, fromProvider = false)
                 ProviderConfig.Kind.Anthropic, ProviderConfig.Kind.Gemini -> null
+                ProviderConfig.Kind.Antigravity -> ReasoningOptions(com.wangzan101.mika.core.model.antigravity.AgyModelInfo.DEFAULT_EFFORTS, fromProvider = false)
             }
         }
 

@@ -21,6 +21,8 @@ import com.wangzan101.mika.core.learn.memory.MemoryStore
 import com.wangzan101.mika.core.learn.memory.TaskMemoryRecorder
 import com.wangzan101.mika.core.learn.memory.UserUtterances
 import com.wangzan101.mika.core.model.ChatModel
+import com.wangzan101.mika.core.model.antigravity.AgyAgentModel
+import com.wangzan101.mika.core.model.unwrap
 import com.wangzan101.mika.core.proactive.NoticeRuns
 import com.wangzan101.mika.core.run.record.RunEvent
 import com.wangzan101.mika.core.learn.replay.RouteRecorder
@@ -101,6 +103,11 @@ internal class RunTeardown(
         val (main, light) = if (k != null) k.model to k.light else snapshot()?.let { it.oneShotMain to it.oneShotLight } ?: (null to null)
         val lang = com.wangzan101.mika.i18n.AppLanguage.resolved(service).tag
         val labels = ToolLabels()
+        if (main?.unwrap() is AgyAgentModel) {
+            return StopSummary.plain(k?.agent?.taskText ?: goal, events, draft, labels::label, {
+                ConfirmationNotifier.appLabel(service, it)
+            }, language = lang)
+        }
         return StopSummary(light ?: main, main, language = lang).summarize(k?.agent?.taskText ?: goal, events, draft, labels::label) {
             ConfirmationNotifier.appLabel(service, it)
         }
@@ -115,6 +122,7 @@ internal class RunTeardown(
     suspend fun settleOutcome(end: TaskState, conversations: ConversationStore): JudgedOutcome? {
         val k = kit() ?: return null
         if (end !is TaskState.Succeeded || !k.agent.handsOn) return null
+        if (k.model.unwrap() is AgyAgentModel) return null
         val judged = OutcomeJudge(k.light ?: k.model, k.model).judge(k.agent.taskText ?: goal, end.answer, k.priorTurns)
         val runId = state._runId.value
         if (runId != null) withContext(Dispatchers.IO) {
@@ -138,6 +146,7 @@ internal class RunTeardown(
     suspend fun learnAfter(end: TaskState, outcome: RunOutcome?, conversations: ConversationStore) {
         rememberTask()
         val k = kit() ?: return
+        if (k.model.unwrap() is AgyAgentModel) return
         val runId = state._runId.value
         val learning = RunLearning(
             k.switches, k.memory, memoryRuntime.skills(), k.catalog,

@@ -130,6 +130,7 @@ class ModelSetupViewModel(
             speech = speech?.choice?.value ?: SpeechChoice.Auto,
             systemSpeech = systemSpeech(),
             sttCatalog = stt?.takeIf { it.migrated }?.catalog?.state?.value,
+            antigravitySignedIn = store.antigravitySignedIn?.invoke() == true,
         )
     }
 

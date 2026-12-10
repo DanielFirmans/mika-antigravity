@@ -67,7 +67,8 @@ private open class MeteredModel(
     protected val sink: UsageSink,
     private val beforeCall: (UsageSource) -> Unit,
     private val beforeRetry: (UsageSource, Int) -> Unit,
-) : ChatModel {
+) : com.wangzan101.mika.core.model.WrappedChatModel {
+    override val wrappedModel: ChatModel get() = inner
     override val capabilities get() = inner.capabilities
     override val name: String get() = inner.name
 

@@ -67,9 +67,11 @@ fun ModelSetupViewModel.ensureListed() {
 }
 
 /** 退出了登录的列不了模型,等再登录。 */
-internal fun ModelSetupViewModel.listable(p: Provider) = if (p.signIn != null) store.hasKey(p.id) else when (p.kind) {
-    ProviderConfig.Kind.ChatGpt -> store.chatGptSession(p.id)?.signedIn == true
-    ProviderConfig.Kind.Xai -> store.accountSession(p.id)?.signedIn == true
+internal fun ModelSetupViewModel.listable(p: Provider) = when {
+    p.kind == ProviderConfig.Kind.Antigravity -> store.antigravitySignedIn?.invoke() == true
+    p.signIn != null -> store.hasKey(p.id)
+    p.kind == ProviderConfig.Kind.ChatGpt -> store.chatGptSession(p.id)?.signedIn == true
+    p.kind == ProviderConfig.Kind.Xai -> store.accountSession(p.id)?.signedIn == true
     else -> true
 }
 

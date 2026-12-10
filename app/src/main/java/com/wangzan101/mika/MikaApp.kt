@@ -5,7 +5,12 @@ import android.app.Application
 import android.content.ComponentCallbacks2
 import android.net.Uri
 import android.util.Log
+import com.wangzan101.mika.MikaApp
+import com.wangzan101.mika.antigravity.AgyManager
+import com.wangzan101.mika.antigravity.AgyProcessRunner
 import com.wangzan101.mika.R
+import com.wangzan101.mika.core.model.antigravity.AgyAgentModel
+import com.wangzan101.mika.core.model.unwrap
 import com.wangzan101.mika.voice.ondevice.OnDeviceEngines
 import com.wangzan101.mika.cap.phone.PhoneServices
 import com.wangzan101.mika.cap.sandbox.AndroidSandbox
@@ -249,6 +254,10 @@ class MikaApp : Application(), WebOwner, SandboxOwner, TaskEnvironment.Owner, Ph
     /** 本机的 token 用量账本:经模型配置建出的每个模型的每次调用都记在这里。 */
     val usage: UsageLedger by lazy { UsageLedger(java.io.File(filesDir, "usage-v1.json")) }
 
+    /** Official Google Antigravity CLI lifecycle and per-session isolated runner. */
+    val antigravity: AgyManager by lazy { AgyManager(this) }
+    val agyRunner: AgyProcessRunner by lazy { AgyProcessRunner(this) }
+
     /** 模型配置与 Key;建出的模型都套上计量,记到 [usage]。 */
     override val providers: ProviderStore by lazy {
         ProviderStore.create(this, usage, "Mika/${BuildConfig.VERSION_NAME}", usage::providerTokensToday,
@@ -258,6 +267,9 @@ class MikaApp : Application(), WebOwner, SandboxOwner, TaskEnvironment.Owner, Ph
                 conversations.referencedModelConfigIds() +
                     com.wangzan101.mika.voice.model.VoiceModelEnvironment.referencedThinkConfigIds(this)
             },
+            antigravityRunner = agyRunner,
+            antigravityModels = antigravity::refreshModels,
+            antigravitySignedIn = antigravity::isSignedInFast,
         ).also { store ->
             voiceSettings.reconcileTtsChoice(store)
             scope.launch(Dispatchers.Main.immediate) {
@@ -725,28 +737,48 @@ class MikaApp : Application(), WebOwner, SandboxOwner, TaskEnvironment.Owner, Ph
                     com.wangzan101.mika.frontdesk.deskModel(app,
                         com.wangzan101.mika.core.model.ModelSession.of(id), mainOverride,
                         conversations.runReasoningEffort(id))?.let { model ->
-                        com.wangzan101.mika.core.frontdesk.LlmBrain(
-                            model,
-                            com.wangzan101.mika.core.frontdesk.DeskPrompt.user(
-                                spoken = false, persona = com.wangzan101.mika.frontdesk.deskPersona(app),
-                                toolIndex = com.wangzan101.mika.core.assembly.DeskToolIndex.text,
-                            ),
-                            com.wangzan101.mika.core.frontdesk.DeskTools.specs(com.wangzan101.mika.core.frontdesk.DeskToolSet.User)
-                                .map(com.wangzan101.mika.core.frontdesk.LlmBrain::toolSpec),
-                            background = desks.background(id),
-                            log = { MikaLog.w("MikaDesk", it) },
+                        val systemPrompt = com.wangzan101.mika.core.frontdesk.DeskPrompt.user(
+                            spoken = false, persona = com.wangzan101.mika.frontdesk.deskPersona(app),
+                            toolIndex = com.wangzan101.mika.core.assembly.DeskToolIndex.text,
                         )
+                        val toolSpecs = com.wangzan101.mika.core.frontdesk.DeskTools.specs(com.wangzan101.mika.core.frontdesk.DeskToolSet.User)
+                            .map(com.wangzan101.mika.core.frontdesk.LlmBrain::toolSpec)
+                        val rawModel = model.unwrap()
+                        if (rawModel is AgyAgentModel) {
+                            com.wangzan101.mika.core.frontdesk.AgyDeskBrain(
+                                rawModel,
+                                systemPrompt,
+                                toolSpecs,
+                                background = desks.background(id),
+                                log = { MikaLog.w("MikaDesk", it) },
+                            )
+                        } else {
+                            com.wangzan101.mika.core.frontdesk.LlmBrain(
+                                model,
+                                systemPrompt,
+                                toolSpecs,
+                                background = desks.background(id),
+                                log = { MikaLog.w("MikaDesk", it) },
+                            )
+                        }
                     }
                 },
-                // 前台接的新对话不经任务那边起标题,这里按第一句话起一次;轻量模型在前,主模型兜底,用量记在这条对话上
+                // 前台接的新对话不经任务那边起标题,这里按第一句话起一次;Antigravity 模式直接在本地截短作为标题，避免额外进程开销
                 title = { id, first ->
-                    kotlinx.coroutines.withContext(conversations.meter(id)) {
-                        com.wangzan101.mika.chat.ConversationTitler.ensure(conversations, id, first, {
-                            val session = com.wangzan101.mika.core.model.ModelSession.of(id)
-                            val models = tasks.modelSnapshot(session = session, context = this@MikaApp,
-                                mainOverride = conversations.settings(id).main)
-                            listOfNotNull(models.oneShotLight, models.oneShotMain)
-                        }, language = AppLanguage.resolved(this@MikaApp).tag)
+                    if (providers.configFor(com.wangzan101.mika.core.model.ModelRole.Main)?.kind == com.wangzan101.mika.settings.ProviderConfig.Kind.Antigravity) {
+                        val plainTitle = first.lineSequence().map { it.trim() }.firstOrNull { it.isNotEmpty() }?.take(40)
+                        if (!plainTitle.isNullOrBlank() && conversations.title(id) == null) {
+                            conversations.setTitle(id, plainTitle)
+                        }
+                    } else {
+                        kotlinx.coroutines.withContext(conversations.meter(id)) {
+                            com.wangzan101.mika.chat.ConversationTitler.ensure(conversations, id, first, {
+                                val session = com.wangzan101.mika.core.model.ModelSession.of(id)
+                                val models = tasks.modelSnapshot(session = session, context = this@MikaApp,
+                                    mainOverride = conversations.settings(id).main)
+                                listOfNotNull(models.oneShotLight, models.oneShotMain)
+                            }, language = AppLanguage.resolved(this@MikaApp).tag)
+                        }
                     }
                 },
             ),
@@ -884,6 +916,7 @@ class MikaApp : Application(), WebOwner, SandboxOwner, TaskEnvironment.Owner, Ph
             SandboxState.get(this@MikaApp).status.first { it is SandboxStatus.Ready }
             val state = SandboxState.get(this@MikaApp)
             runCatching { SkillsSync.sync(SandboxDirs(this@MikaApp)) { state.status.value is SandboxStatus.Ready } }
+            runCatching { antigravity.refreshLocalStatus() }
         }
         val sinceProcessStart = android.os.SystemClock.elapsedRealtime() - android.os.Process.getStartElapsedRealtime()
         com.wangzan101.mika.diag.StartupReport.last = t.finish(sinceProcessStart).also { android.util.Log.i("MikaStartup", it.summary()) }
