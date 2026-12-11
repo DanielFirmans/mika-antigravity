@@ -282,6 +282,11 @@ class MikaApp : Application(), WebOwner, SandboxOwner, TaskEnvironment.Owner, Ph
         com.wangzan101.mika.secretary.BriefingManager(this)
     }
 
+    /** Push notifications + full-screen ("bandel") alarms at zero AI quota. */
+    val reminders: com.wangzan101.mika.reminders.ReminderManager by lazy {
+        com.wangzan101.mika.reminders.ReminderManager(this)
+    }
+
     /** 模型配置与 Key;建出的模型都套上计量,记到 [usage]。 */
     override val providers: ProviderStore by lazy {
         ProviderStore.create(this, usage, "Mika/${BuildConfig.VERSION_NAME}", usage::providerTokensToday,
@@ -765,8 +770,10 @@ class MikaApp : Application(), WebOwner, SandboxOwner, TaskEnvironment.Owner, Ph
                     com.wangzan101.mika.frontdesk.deskModel(app,
                         com.wangzan101.mika.core.model.ModelSession.of(id), mainOverride,
                         conversations.runReasoningEffort(id))?.let { model ->
+                        val pureGhost = conversations.ghostMode(id) == com.wangzan101.mika.chat.GhostMode.Pure
                         val systemPrompt = com.wangzan101.mika.core.frontdesk.DeskPrompt.user(
-                            spoken = false, persona = com.wangzan101.mika.frontdesk.deskPersona(app),
+                            spoken = false,
+                            persona = if (pureGhost) null else com.wangzan101.mika.frontdesk.deskPersona(app),
                             toolIndex = com.wangzan101.mika.core.assembly.DeskToolIndex.text,
                         )
                         val toolSpecs = com.wangzan101.mika.core.frontdesk.DeskTools.specs(com.wangzan101.mika.core.frontdesk.DeskToolSet.User)
@@ -793,7 +800,12 @@ class MikaApp : Application(), WebOwner, SandboxOwner, TaskEnvironment.Owner, Ph
                 },
                 // 前台接的新对话不经任务那边起标题,这里按第一句话起一次;Antigravity 模式直接在本地截短作为标题，避免额外进程开销
                 title = { id, first ->
-                    if (providers.configFor(com.wangzan101.mika.core.model.ModelRole.Main)?.kind == com.wangzan101.mika.settings.ProviderConfig.Kind.Antigravity) {
+                    if (conversations.isGhost(id)) {
+                        val plainTitle = first.lineSequence().map { it.trim() }.firstOrNull { it.isNotEmpty() }?.take(40)
+                        if (!plainTitle.isNullOrBlank() && conversations.title(id) == null) {
+                            conversations.setTitle(id, plainTitle)
+                        }
+                    } else if (providers.configFor(com.wangzan101.mika.core.model.ModelRole.Main)?.kind == com.wangzan101.mika.settings.ProviderConfig.Kind.Antigravity) {
                         val plainTitle = first.lineSequence().map { it.trim() }.firstOrNull { it.isNotEmpty() }?.take(40)
                         if (!plainTitle.isNullOrBlank() && conversations.title(id) == null) {
                             conversations.setTitle(id, plainTitle)
@@ -909,7 +921,7 @@ class MikaApp : Application(), WebOwner, SandboxOwner, TaskEnvironment.Owner, Ph
         // 小应用的通知数据来源开着时启用监听、请系统绑上(不看主动能力);退出期间不绑,重新打开时再对一遍
         if (!quit) scope.launch(Dispatchers.IO) { com.wangzan101.mika.miniapp.NoticeFeedListener.sync(this@MikaApp) }
         // 先对一下设备时区;退出期间不排闹钟,重新打开时再补排
-        if (!quit) scope.launch(Dispatchers.IO) { runCatching { TriggerRuntime.syncTimeZone(this@MikaApp); TriggerRuntime.rearm(this@MikaApp) } }
+        if (!quit) scope.launch(Dispatchers.IO) { runCatching { TriggerRuntime.syncTimeZone(this@MikaApp); TriggerRuntime.rearm(this@MikaApp); reminders.rescheduleAll() } }
         // 自动归档:太久没新消息的对话收进归档(设置里开着才跑);退出期间等下次打开再补
         if (!quit) t.step("auto archive") { autoArchiveNow() }
         // 给电脑跑的「经 USB 连接」脚本;顺带清掉上次开机留下的 USB 连接信息
@@ -1008,6 +1020,7 @@ class MikaApp : Application(), WebOwner, SandboxOwner, TaskEnvironment.Owner, Ph
             runCatching {
                 TriggerRuntime.syncTimeZone(this@MikaApp)
                 TriggerRuntime.rearm(this@MikaApp)
+                reminders.rescheduleAll()
             }.onFailure { MikaLog.w("MikaTrigger", "could not restore schedules after quit", it) }
         }
     }

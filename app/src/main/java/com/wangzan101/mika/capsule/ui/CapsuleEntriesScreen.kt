@@ -73,6 +73,7 @@ fun CapsuleEntriesScreen(onBack: () -> Unit) {
     }
     val shown = CapsuleLauncher.resolve(slots, saved, canTalk = speech != SpeechChoice.Off, miniApps = miniApps)
     var swapping by remember { mutableStateOf<Int?>(null) }
+    var addingSlot by remember { mutableStateOf(false) }
     val scroll = rememberScrollState()
     val reorder = rememberReorderableRowsState(
         ids = slots.map(CapsuleLauncher::key), scroll = scroll,
@@ -96,7 +97,7 @@ fun CapsuleEntriesScreen(onBack: () -> Unit) {
             ListRow(MikaIcons.EyeOff, stringResource(R.string.capsule_arc_hide), stringResource(R.string.capsule_entries_hide_detail), titleColor = c.ink3)
         }
 
-        GroupLabel(stringResource(R.string.capsule_entries_fixed))
+        GroupLabel(stringResource(R.string.capsule_entries_fixed_count, slots.size, CapsuleLauncher.MAX_SLOTS))
         GroupCard(note = stringResource(R.string.capsule_entries_fixed_foot)) {
             slots.forEachIndexed { index, slot ->
                 val id = CapsuleLauncher.key(slot)
@@ -115,6 +116,17 @@ fun CapsuleEntriesScreen(onBack: () -> Unit) {
                     }
                 }
             }
+            if (slots.size < CapsuleLauncher.MAX_SLOTS) {
+                ListRow(
+                    MikaIcons.Plus,
+                    stringResource(R.string.capsule_entries_add),
+                    subtitle = stringResource(R.string.capsule_entries_add_sub, CapsuleLauncher.MAX_SLOTS),
+                    first = slots.isEmpty(),
+                    titleColor = c.accent,
+                    onClick = { addingSlot = true },
+                    modifier = Modifier.testTag("capsule-entry-add"),
+                )
+            }
         }
 
         GroupCard(note = stringResource(R.string.capsule_entries_hold_to_talk_foot)) {
@@ -132,13 +144,29 @@ fun CapsuleEntriesScreen(onBack: () -> Unit) {
     val current = index?.let(slots::getOrNull)
     if (index != null && current != null) {
         val title = stringResource(R.string.capsule_entries_swap, slotLabel(current, savedTask(current, saved), miniApps))
-        val actions = CapsuleLauncher.candidates(slots, saved).map { candidate ->
+        val replaceActions = CapsuleLauncher.candidates(slots, saved).map { candidate ->
             SheetAction(slotLabel(candidate, savedTask(candidate, saved)), launchIcon(candidate.entry)) {
-                // 候选里没有已在四格里的,换上去总是四个不重复的(replace 另外再守一道)
                 flags.setCapsuleSlots(CapsuleLauncher.replace(slots, index, candidate))
             }
         }
+        val actions = if (slots.size > CapsuleLauncher.MIN_SLOTS) {
+            replaceActions + SheetAction(
+                stringResource(R.string.capsule_entries_remove),
+                MikaIcons.Trash,
+                destructive = true,
+            ) {
+                flags.setCapsuleSlots(CapsuleLauncher.remove(slots, index))
+            }
+        } else replaceActions
         ActionSheet(title, actions, onDismiss = { swapping = null })
+    }
+    if (addingSlot && slots.size < CapsuleLauncher.MAX_SLOTS) {
+        val candidates = CapsuleLauncher.candidates(slots, saved).map { candidate ->
+            SheetAction(slotLabel(candidate, savedTask(candidate, saved)), launchIcon(candidate.entry)) {
+                flags.setCapsuleSlots(CapsuleLauncher.add(slots, candidate))
+            }
+        }
+        ActionSheet(stringResource(R.string.capsule_entries_add), candidates, onDismiss = { addingSlot = false })
     }
 }
 

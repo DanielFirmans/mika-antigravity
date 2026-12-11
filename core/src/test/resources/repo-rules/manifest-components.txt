@@ -1,6 +1,7 @@
 activity	com.wangzan101.mika.assist.MikaAssistActivity
 activity	com.wangzan101.mika.miniapp.MiniAppActivity
 activity	com.wangzan101.mika.miniapp.MiniAppImportActivity
+activity	com.wangzan101.mika.reminders.ui.ReminderAlarmActivity
 activity	com.wangzan101.mika.self.SelfNotificationActivity
 activity	com.wangzan101.mika.selfcheck.SelfCheckTargetActivity
 activity	com.wangzan101.mika.takeover.TakeoverActivity
@@ -19,6 +20,7 @@ provider	com.wangzan101.mika.web.WebFilesProvider
 provider	rikka.shizuku.ShizukuProvider
 receiver	com.wangzan101.mika.calls.CallNotificationAction
 receiver	com.wangzan101.mika.calls.OwnerReplyReceiver
+receiver	com.wangzan101.mika.reminders.ReminderReceiver
 receiver	com.wangzan101.mika.secretary.BriefingAlarmReceiver
 receiver	com.wangzan101.mika.secretary.MikaHomeWidgetProvider
 receiver	com.wangzan101.mika.setup.BootRestoreReceiver

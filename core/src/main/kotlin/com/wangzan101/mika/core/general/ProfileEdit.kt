@@ -28,9 +28,10 @@ internal object ProfileEdit : AgentTool {
         "quote" to str("User's exact words in this run supporting this change."),
     ), listOf("op", "quote"))
 
-    override fun available(ctx: ToolContext) = ctx.config.profile != null && ctx.config.utterances != null
+    override fun available(ctx: ToolContext) = !ctx.config.memoryReadOnly && ctx.config.profile != null && ctx.config.utterances != null
 
     override suspend fun execute(a: Args, ctx: ToolContext): ToolExecution {
+        if (ctx.config.memoryReadOnly) return fail("memory_read_only", "Profile is read-only in this session.", recoverable = false)
         val op = a.str("op")!!
         val quote = a.str("quote", max = 1000)!!
         val utterances = ctx.config.utterances!!

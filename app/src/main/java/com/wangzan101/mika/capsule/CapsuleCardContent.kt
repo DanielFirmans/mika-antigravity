@@ -299,8 +299,21 @@ private const val SETTLE_FRAMES = 2
 /** 卡片此刻的缩放档位:由 [CapsuleController] 随设置流装进(缩放本身靠换 [LocalDensity],见 [Density.zoomed])。 */
 val LocalCapsuleCardScale = staticCompositionLocalOf { CapsuleCardScale.DEFAULT }
 
+internal class CapsuleCardResizeController(
+    val onStart: (startWidthDp: Float, startHeightDp: Float) -> Unit,
+    val onDelta: (dxDp: Float, dyDp: Float) -> Unit,
+    val onEnd: () -> Unit,
+)
+
+internal val LocalCapsuleCardResize = staticCompositionLocalOf<CapsuleCardResizeController?> { null }
+internal val LocalCapsuleCardCustomSize = staticCompositionLocalOf { 0 to 0 }
+
 /** 卡片缩放:dp 与 sp 等比放大(哪个分量起作用以 CapsuleCardScaleDensityTest 的实测为准)。 */
 internal fun Density.zoomed(factor: Float): Density = Density(density * factor, fontScale * factor)
 
 @Composable
-internal fun cardWidth() = LocalCapsuleCardScale.current.width(LocalConfiguration.current.screenWidthDp)
+internal fun cardWidth(): Dp {
+    val customW = LocalCapsuleCardCustomSize.current.first
+    if (customW > 0) return customW.dp
+    return LocalCapsuleCardScale.current.width(LocalConfiguration.current.screenWidthDp)
+}

@@ -219,7 +219,8 @@ internal fun CapsuleController.onArcItem(item: ArcItem) {
         null -> item is ArcItem.Status || item is ArcItem.Result
         LaunchEntry.AskScreen, LaunchEntry.Type, LaunchEntry.NewChat, LaunchEntry.Favorites -> true
         LaunchEntry.Saved -> saved != null && CapsuleLauncher.savedAction(saved) == SavedAction.Fill
-        LaunchEntry.Talk, LaunchEntry.VoiceCall, LaunchEntry.Teach, LaunchEntry.OpenMika, LaunchEntry.MiniApp -> false
+        LaunchEntry.Talk, LaunchEntry.VoiceCall, LaunchEntry.Teach, LaunchEntry.OpenMika, LaunchEntry.MiniApp,
+        LaunchEntry.GhostChat, LaunchEntry.MeetingNotes, LaunchEntry.QuickCapture, LaunchEntry.Briefing, LaunchEntry.Reminders -> false
     }
     // 先立起 launching:扇形一收起胶囊就要回来,这一下它得接着让开
     if (toCard) launching = true
@@ -250,6 +251,11 @@ internal fun CapsuleController.onArcItem(item: ArcItem) {
             LaunchEntry.Teach -> openTeach()
             LaunchEntry.OpenMika -> open(null)
             LaunchEntry.MiniApp -> openMiniApp(item.slot.taskId)
+            LaunchEntry.GhostChat -> openMainAction(com.wangzan101.mika.ui.MainActivity.EXTRA_OPEN_GHOST)
+            LaunchEntry.MeetingNotes -> openMainAction(com.wangzan101.mika.ui.MainActivity.EXTRA_OPEN_MEETING)
+            LaunchEntry.QuickCapture -> openMainAction(com.wangzan101.mika.ui.MainActivity.EXTRA_QUICK_CAPTURE)
+            LaunchEntry.Briefing -> openMainAction(com.wangzan101.mika.ui.MainActivity.EXTRA_OPEN_BRIEFING)
+            LaunchEntry.Reminders -> openMainAction(com.wangzan101.mika.ui.MainActivity.EXTRA_OPEN_REMINDERS)
         }
     }
 }

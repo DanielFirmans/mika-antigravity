@@ -17,10 +17,18 @@ object ArcLayout {
     const val BUTTON_DP = 46
 
     /** 圆弧半径(dp):比旧版更紧凑。 */
-    fun radiusDp(n: Int): Int = if (n >= 6) 128 else 96
+    fun radiusDp(n: Int): Int = when {
+        n >= 7 -> 148
+        n == 6 -> 128
+        else -> 96
+    }
 
     /** 圆弧跨的角度(度)。 */
-    fun spanDeg(n: Int): Int = if (n >= 6) 148 else 136
+    fun spanDeg(n: Int): Int = when {
+        n >= 7 -> 156
+        n == 6 -> 148
+        else -> 136
+    }
 
     const val VERTICAL_STEP_DP = 54
     const val VERTICAL_OFFSET_DP = 0

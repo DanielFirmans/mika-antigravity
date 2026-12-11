@@ -9,10 +9,12 @@ import com.wangzan101.mika.chat.ui.KeptPageCopy
 import com.wangzan101.mika.R
 import com.wangzan101.mika.i18n.tr
 import android.graphics.Bitmap
+import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.Image
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
+import androidx.compose.foundation.gestures.detectDragGestures
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -20,6 +22,7 @@ import androidx.compose.foundation.layout.ColumnScope
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.aspectRatio
+import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.heightIn
@@ -33,16 +36,22 @@ import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.key
+import androidx.compose.runtime.mutableFloatStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.StrokeCap
 import androidx.compose.ui.graphics.asImageBitmap
 import androidx.compose.ui.graphics.vector.ImageVector
+import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.layout.ContentScale
+import androidx.compose.ui.layout.onSizeChanged
 import androidx.compose.ui.platform.LocalConfiguration
+import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.collapse
@@ -74,15 +83,66 @@ import com.wangzan101.mika.ui.theme.MikaIcons
 import com.wangzan101.mika.ui.theme.MikaShapes
 import com.wangzan101.mika.ui.theme.MikaTheme
 
-/** 卡片的底:[fixed] 时就是 [height] 高(对话卡片),否则按内容高、最多 [height](任务卡片)。 */
+/** 卡片的底:[fixed] 时就是 [height] 高(对话卡片),否则按内容高、最多 [height](任务卡片)。右下角支持自由拖拽调整宽高。 */
 @Composable
 internal fun CardFrame(height: Dp, fixed: Boolean = true, content: @Composable ColumnScope.() -> Unit) {
     val c = MikaTheme.colors
-    Column(
-        Modifier.testTag("capsule-card").width(cardWidth()).then(if (fixed) Modifier.height(height) else Modifier.heightIn(max = height))
-            .glass(c, CardShape, need = false).padding(12.dp),
-        content = content,
-    )
+    val density = LocalDensity.current.density
+    val resize = LocalCapsuleCardResize.current
+    val customSize = LocalCapsuleCardCustomSize.current
+    val effectiveWidth = cardWidth()
+    var measuredWidthDp by remember { mutableFloatStateOf(effectiveWidth.value) }
+    var measuredHeightDp by remember { mutableFloatStateOf(if (height != Dp.Unspecified) height.value else 360f) }
+
+    val heightModifier = when {
+        fixed -> Modifier.height(height)
+        customSize.second > 0 && height != Dp.Unspecified -> Modifier.heightIn(min = 200.dp, max = height)
+        else -> Modifier.heightIn(max = height)
+    }
+
+    Box(
+        Modifier
+            .testTag("capsule-card")
+            .width(effectiveWidth)
+            .then(heightModifier)
+            .onSizeChanged {
+                measuredWidthDp = it.width / density
+                measuredHeightDp = it.height / density
+            }
+            .glass(c, CardShape, need = false),
+    ) {
+        Column(
+            modifier = (if (fixed) Modifier.fillMaxSize() else Modifier.fillMaxWidth()).padding(12.dp),
+            content = content,
+        )
+        if (resize != null) {
+            Box(
+                Modifier
+                    .align(Alignment.BottomEnd)
+                    .size(30.dp)
+                    .pointerInput(resize, density) {
+                        detectDragGestures(
+                            onDragStart = { resize.onStart(measuredWidthDp, measuredHeightDp) },
+                            onDrag = { change, dragAmount ->
+                                change.consume()
+                                resize.onDelta(dragAmount.x / density, dragAmount.y / density)
+                            },
+                            onDragEnd = { resize.onEnd() },
+                            onDragCancel = { resize.onEnd() },
+                        )
+                    }
+                    .testTag("capsule-card-resize"),
+                contentAlignment = Alignment.BottomEnd,
+            ) {
+                Canvas(Modifier.padding(end = 6.dp, bottom = 6.dp).size(10.dp)) {
+                    val stroke = 1.6.dp.toPx()
+                    val col = c.ink3.copy(alpha = 0.55f)
+                    drawLine(col, Offset(size.width * 0.35f, size.height), Offset(size.width, size.height * 0.35f), stroke, StrokeCap.Round)
+                    drawLine(col, Offset(size.width * 0.72f, size.height), Offset(size.width, size.height * 0.72f), stroke, StrokeCap.Round)
+                }
+            }
+        }
+    }
 }
 
 /** 标题栏(按着它能拖卡片,见 [CapsuleCard] 的 onHandle):左边 Mika 图标,中间标题和状态,右边收起。 */

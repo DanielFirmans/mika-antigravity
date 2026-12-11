@@ -182,6 +182,8 @@ class MainActivity : ComponentActivity() {
     private var requestedOpenBriefing by mutableStateOf(false)
     private var requestedQuickCapture by mutableStateOf(false)
     private var requestedQuickAsk by mutableStateOf(false)
+    private var requestedOpenGhost by mutableStateOf(false)
+    private var requestedOpenReminders by mutableStateOf(false)
     private var appLocked by mutableStateOf(false)
     private var backgroundedAtMs: Long = 0L
     private var requestedSharedDraft by mutableStateOf<SharedDraftRequest?>(null)
@@ -264,6 +266,10 @@ class MainActivity : ComponentActivity() {
                         onQuickCaptureOpened = { requestedQuickCapture = false },
                         openQuickAsk = requestedQuickAsk,
                         onQuickAskOpened = { requestedQuickAsk = false },
+                        openGhost = requestedOpenGhost,
+                        onGhostOpened = { requestedOpenGhost = false },
+                        openReminders = requestedOpenReminders,
+                        onRemindersOpened = { requestedOpenReminders = false },
                     )
                     if (appLocked) {
                         BiometricLockGate(
@@ -531,6 +537,14 @@ class MainActivity : ComponentActivity() {
             requestedQuickAsk = true
             intent.removeExtra(EXTRA_QUICK_ASK)
         }
+        if (intent.getBooleanExtra(EXTRA_OPEN_GHOST, false)) {
+            requestedOpenGhost = true
+            intent.removeExtra(EXTRA_OPEN_GHOST)
+        }
+        if (intent.getBooleanExtra(EXTRA_OPEN_REMINDERS, false)) {
+            requestedOpenReminders = true
+            intent.removeExtra(EXTRA_OPEN_REMINDERS)
+        }
     }
 
     companion object {
@@ -547,6 +561,8 @@ class MainActivity : ComponentActivity() {
         const val EXTRA_QUICK_CAPTURE = "quick_capture"
         const val EXTRA_OPEN_MEETING = "open_meeting"
         const val EXTRA_OPEN_BRIEFING = "open_briefing"
+        const val EXTRA_OPEN_GHOST = "open_ghost"
+        const val EXTRA_OPEN_REMINDERS = "open_reminders"
         private const val STATE_SHARE_IN_CURRENT = "share_in_current"
         private const val STATE_SHARE_HANDLED = "share_handled"
         private const val STATE_VERIFIED_SHARE_URIS = "verified_share_uris"
@@ -621,6 +637,10 @@ private fun MikaRoot(
     onQuickCaptureOpened: () -> Unit = {},
     openQuickAsk: Boolean = false,
     onQuickAskOpened: () -> Unit = {},
+    openGhost: Boolean = false,
+    onGhostOpened: () -> Unit = {},
+    openReminders: Boolean = false,
+    onRemindersOpened: () -> Unit = {},
 ) {
     val context = LocalContext.current
     var focusedCallHistoryId by remember { mutableStateOf<String?>(null) }
@@ -828,6 +848,19 @@ private fun MikaRoot(
             onQuickAskOpened()
         }
     }
+    LaunchedEffect(openGhost) {
+        if (openGhost) {
+            app.chat.openGhostConversation(com.wangzan101.mika.chat.GhostMode.WithMemory)
+            nav.reset()
+            onGhostOpened()
+        }
+    }
+    LaunchedEffect(openReminders) {
+        if (openReminders) {
+            nav.push(Route.Reminders)
+            onRemindersOpened()
+        }
+    }
     // 第一次打开:欢迎 → 配置模型 → 手机操作;配过模型的跳过前两步,手机操作已就绪或看过引导的跳过最后一步
     val onboardingState = remember { OnboardingState(context) }
     fun onboardingInputs() = Onboarding.Inputs(
@@ -1016,6 +1049,7 @@ private fun MikaRoot(
         Route.Obsidian -> com.wangzan101.mika.ui.components.PlainListTheme { ObsidianSettingsScreen(onBack = back) }
         Route.Meeting -> com.wangzan101.mika.ui.components.PlainListTheme { MeetingScreen(onBack = back, onOpenVoicePacks = { nav.push(Route.VoicePacks) }) }
         Route.Briefing -> com.wangzan101.mika.ui.components.PlainListTheme { BriefingScreen(onBack = back) }
+        Route.Reminders -> com.wangzan101.mika.ui.components.PlainListTheme { com.wangzan101.mika.reminders.ui.RemindersScreen(onBack = back) }
         Route.VoiceModel -> com.wangzan101.mika.ui.components.PlainListTheme { VoiceModelScreen(store, onBack = back, onOpenServices = { nav.push(Route.VoiceServices) }) }
         Route.VoiceCall -> VoiceCallScreen(voiceCall, onGone = { nav.leave(Route.VoiceCall) })
         Route.CallMode -> com.wangzan101.mika.ui.components.PlainListTheme { CallModeScreen(onBack = back, onOpenStt = { nav.push(Route.SpeechModel) }, onOpenThink = { nav.push(Route.CallThink) }, onOpenTts = { nav.push(Route.VoiceModel) }, onOpenRealtime = { nav.push(Route.RealtimeVoice) }) }
@@ -1224,6 +1258,7 @@ private fun MikaRoot(
                 onMeeting = { openFromSidebar(Route.Meeting) },
                 onQuickCapture = { showQuickCaptureDialog = true },
                 onBriefing = { openFromSidebar(Route.Briefing) },
+                onReminders = { openFromSidebar(Route.Reminders) },
                 frames = if (nav.current == Route.Chat) app.taskState.frames else null,
                 operationRun = app.taskState::run,
                 chatActive = nav.current == Route.Chat || nav.current == Route.Personal,

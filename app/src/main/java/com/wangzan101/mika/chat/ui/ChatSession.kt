@@ -60,11 +60,14 @@ internal class ChatSession(private val vm: ChatViewModel) {
 
     fun draftConversation(): String {
         draftStateChanged = true
-        return _ui.value.conversationId ?: store.newConversation().also { id ->
+        val mode = _ui.value.ghostMode
+        return _ui.value.conversationId ?: (
+            if (mode != com.wangzan101.mika.chat.GhostMode.Off) store.newGhostConversation(mode) else store.newConversation()
+        ).also { id ->
             workspaceResolver?.setDraftProject(id, _ui.value.projectId)
             vm.bindPendingMainModel(id)
             _ui.update { it.copy(conversationId = id) }
-            markCurrent(CurrentChat.Open(id))
+            if (mode == com.wangzan101.mika.chat.GhostMode.Off) markCurrent(CurrentChat.Open(id))
         }
     }
 
@@ -72,6 +75,7 @@ internal class ChatSession(private val vm: ChatViewModel) {
         draftStateChanged = true
         val ui = _ui.value
         val id = ui.conversationId ?: return
+        if (ui.ghostMode != com.wangzan101.mika.chat.GhostMode.Off || store.isGhost(id)) return
         val draft = ui.editing?.stashedDraft ?: run {
             val shared = ui.sharedDraft?.copy(text = ui.input)?.takeIf { it.text.isNotBlank() || it.attachments.isNotEmpty() }
             if (ui.sharedDraft != null) {
@@ -178,6 +182,7 @@ internal class ChatSession(private val vm: ChatViewModel) {
      * 写不进去不影响界面。
      */
     fun markCurrent(current: CurrentChat) {
+        if (current is CurrentChat.Open && store.isGhost(current.id)) return
         runCatching { store.setCurrent(current) }
     }
 

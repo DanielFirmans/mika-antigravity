@@ -356,7 +356,8 @@ class ChatViewModel(
 
     /** 尚未发送第一句话的草稿也能从侧栏找回来;已有历史的对话由侧栏沿用原标题。 */
     val draftConversations = combine(drafts, _ui) { saved, current ->
-        val all = saved + listOfNotNull(current.conversationId?.let { it to current.draft() }).toMap()
+        val all = (saved + listOfNotNull(current.conversationId?.let { it to current.draft() }).toMap())
+            .filterKeys { !store.isGhost(it) }
         all.filterValues { it.hasContent }.map { (id, draft) ->
             ConversationSummary(id,
                 ChatCopy.plainTitle(draft.input).takeIf { it.isNotBlank() }
@@ -470,6 +471,9 @@ class ChatViewModel(
     fun deleteProject(projectId: String) = chats.deleteProject(projectId)
     fun openConversation(id: String) = chats.openConversation(id)
     fun newConversation(projectId: String? = null) = chats.newConversation(projectId)
+    fun openGhostConversation(mode: com.wangzan101.mika.chat.GhostMode = com.wangzan101.mika.chat.GhostMode.WithMemory) = chats.openGhostConversation(mode)
+    fun switchGhostMode(mode: com.wangzan101.mika.chat.GhostMode) = chats.switchGhostMode(mode)
+    fun exitGhostMode() = chats.exitGhostMode()
     fun currentRunning(): Boolean = chats.currentRunning()
     fun deleteImpact(id: String): DeleteImpact = chats.deleteImpact(id)
     fun deleteConversation(id: String) = chats.deleteConversation(id)

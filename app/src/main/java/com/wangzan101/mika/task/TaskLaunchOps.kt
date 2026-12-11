@@ -218,6 +218,11 @@ internal fun TaskService.startNew(newGoal: String, requestedConversation: String
 
 /** 用户(或电脑)在新对话里交来的第一句话:后台请模型起一个标题记下(只起一次,起不出来就不记)。 */
 internal fun TaskService.nameConversation(store: ConversationStore, id: String, first: String, provenance: RunProvenance) {
+    if (store.isGhost(id)) {
+        val plain = first.lineSequence().map { it.trim() }.firstOrNull { it.isNotEmpty() }?.take(40)
+        if (!plain.isNullOrBlank()) store.setTitle(id, plain)
+        return
+    }
     if (provenance.origin != RunOrigin.Ui && provenance.origin != RunOrigin.Mcp && provenance.origin != RunOrigin.Channel) return
     scope.launch(Dispatchers.IO + store.meter(id)) {
         runCatching {

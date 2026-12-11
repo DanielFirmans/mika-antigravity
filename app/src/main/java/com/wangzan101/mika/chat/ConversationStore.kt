@@ -64,10 +64,87 @@ class ConversationStore(
 
     fun meter(id: String) = ConversationMeter { change -> updateUsage(id, change) }
 
+    private val ghostModes = mutableMapOf<String, GhostMode>()
+    private val ghostTurns = mutableMapOf<String, List<Pair<Turn, List<SharedFile>>>>()
+    private val ghostTitles = mutableMapOf<String, String>()
+    private val ghostSettings = mutableMapOf<String, ConversationSettings>()
+    private val ghostProjects = mutableMapOf<String, String>()
+    private val ghostDeskParents = mutableMapOf<String, String>()
+    private val ghostCalls = mutableMapOf<String, List<ConversationCall>>()
+    private val ghostUsages = mutableMapOf<String, ConversationUsage>()
+
+    /** Opens an ephemeral RAM-only conversation that leaves zero persistent files or history. */
+    @Synchronized
+    fun newGhostConversation(mode: GhostMode): String {
+        require(mode != GhostMode.Off) { "Ghost mode must be WithMemory or Pure" }
+        val id = UUID.randomUUID().toString()
+        val key = safe(id)
+        deleted -= key
+        ghostModes[key] = mode
+        ghostTurns[key] = emptyList()
+        return id
+    }
+
+    /** Marks an existing ID (e.g., desk sub-conversation) as belonging to a ghost session in RAM. */
+    @Synchronized
+    fun registerGhost(conversationId: String, mode: GhostMode) {
+        if (mode == GhostMode.Off) return
+        val key = safe(conversationId).ifEmpty { return }
+        deleted -= key
+        ghostModes[key] = mode
+        ghostTurns.putIfAbsent(key, emptyList())
+    }
+
+    @Synchronized
+    fun ghostMode(conversationId: String?): GhostMode =
+        conversationId?.let { safe(it) }?.let { ghostModes[it] } ?: GhostMode.Off
+
+    @Synchronized
+    fun isGhost(conversationId: String?): Boolean = ghostMode(conversationId) != GhostMode.Off
+
+    /** Switches a ghost session between [GhostMode.WithMemory] and [GhostMode.Pure]. */
+    @Synchronized
+    fun setGhostMode(conversationId: String, mode: GhostMode): Boolean {
+        val key = safe(conversationId).ifEmpty { return false }
+        if (mode == GhostMode.Off) {
+            clearGhostConversation(conversationId)
+            return true
+        }
+        ghostModes[key] = mode
+        ghostTurns.putIfAbsent(key, emptyList())
+        _changes.tryEmit(conversationId)
+        return true
+    }
+
+    /** Purges every RAM trace of a ghost session without writing anything to disk. */
+    @Synchronized
+    fun clearGhostConversation(conversationId: String) {
+        val key = safe(conversationId)
+        val existed = key in ghostModes || key in ghostTurns || key in ghostTitles ||
+            key in ghostSettings || key in ghostProjects || key in ghostDeskParents ||
+            key in ghostCalls || key in ghostUsages
+        ghostModes.remove(key)
+        ghostTurns.remove(key)
+        ghostTitles.remove(key)
+        ghostSettings.remove(key)
+        ghostProjects.remove(key)
+        ghostDeskParents.remove(key)
+        ghostCalls.remove(key)
+        ghostUsages.remove(key)
+        liveDeskParents.remove(key)
+        pendingSettings.remove(key)
+        if (existed) {
+            usageRevision.value++
+            _changes.tryEmit(conversationId)
+            _deletions.tryEmit(conversationId)
+        }
+    }
+
     private fun usageFile(id: String) = File(dir, "${file(id).name}.usage")
 
     @Synchronized
     internal fun usageSnapshot(id: String): ConversationUsage {
+        if (isGhost(id)) return ghostUsages[safe(id)] ?: ConversationUsage()
         val saved = usageFile(id)
         if (saved.isFile) return usageJson.decodeFromString(ConversationUsage.serializer(), saved.readText())
         val branch = branchOrigin(id)
@@ -94,6 +171,14 @@ class ConversationStore(
 
     private fun applyUsageUpdate(id: String, change: (ConversationUsage) -> ConversationUsage): Boolean {
         if (safe(id) in deleted) return false
+        if (isGhost(id)) {
+            val key = safe(id)
+            val old = ghostUsages[key] ?: ConversationUsage()
+            val next = change(old)
+            if (old == next) return false
+            ghostUsages[key] = next
+            return true
+        }
         val old = usageSnapshot(id)
         val next = change(old)
         if (old == next) return false
@@ -131,6 +216,10 @@ class ConversationStore(
         val target = when (chat) {
             is CurrentChat.Open -> if (safe(chat.id) in deleted) null else chat
             else -> chat
+        }
+        if (target is CurrentChat.Open && isGhost(target.id)) {
+            // Never record ephemeral ghost IDs in persistent `current` file.
+            return
         }
         if (target == _current.value) return
         dir.mkdirs()
@@ -181,6 +270,7 @@ class ConversationStore(
         synchronized(this) {
             val idx = metas!!
             val unsaved = pending.asSequence()
+                .filterNot { isGhost(it.id) }
                 .filter { p -> idx[safe(p.id)]?.let { withBody(safe(p.id), it) }?.first == null }
                 .filter { includeArchived || idx[safe(it.id)]?.archivedAt == null }
                 .filterNot { hiddenIn(idx, it.id) }
@@ -305,8 +395,10 @@ class ConversationStore(
 
     /** 对话起好的标题(见 [ConversationTitler]);没有、读不到为 null。标题放在对话文件旁边的 `.title` 文件里,不动对话文件的格式。 */
     @Synchronized
-    fun title(conversationId: String): String? =
-        runCatching { titleFile(conversationId).takeIf { it.isFile }?.readText()?.trim() }.getOrNull()?.takeIf(String::isNotEmpty)
+    fun title(conversationId: String): String? {
+        if (isGhost(conversationId)) return ghostTitles[safe(conversationId)]
+        return runCatching { titleFile(conversationId).takeIf { it.isFile }?.readText()?.trim() }.getOrNull()?.takeIf(String::isNotEmpty)
+    }
 
     /**
      * 删掉过的对话。删之后才到的「补写」(后台起好的标题、任务收尾后补的结局和交代)不再把它写回来;
@@ -353,6 +445,10 @@ class ConversationStore(
      */
     @Synchronized
     fun delete(conversationId: String) {
+        if (isGhost(conversationId)) {
+            clearGhostConversation(conversationId)
+            return
+        }
         // 先推进代次再删文件(同一把锁内):文件删到一半失败时主文件还在(它最后删);
         // 反过来的顺序则可能出现历史已经没了、代次还是旧的,旧任务的补写就能把对话写回来
         if (!writeEpoch(conversationId, readEpoch(conversationId) + 1)) {
@@ -403,6 +499,11 @@ class ConversationStore(
     private fun writeTitle(conversationId: String, title: String): Boolean {
         val t = title.trim()
         if (t.isEmpty() || safe(conversationId) in deleted) return false
+        if (isGhost(conversationId)) {
+            ghostTitles[safe(conversationId)] = t
+            _changes.tryEmit(conversationId)
+            return true
+        }
         dir.mkdirs()
         val ok = runCatching { titleFile(conversationId).writeText(t) }.isSuccess
         touch(conversationId) { it.copy(title = title(conversationId)) }
@@ -418,7 +519,7 @@ class ConversationStore(
     /** 置顶([pinned] 为真,记下时间 [at])或取消置顶。删掉的对话不动。改了返回 true。 */
     @Synchronized
     fun setPinned(conversationId: String, pinned: Boolean, at: Long = System.currentTimeMillis()): Boolean {
-        if (safe(conversationId) in deleted) return false
+        if (isGhost(conversationId) || safe(conversationId) in deleted) return false
         bumpArchiveVersion(conversationId)
         val f = pinFile(conversationId)
         val ok = if (pinned) {
@@ -446,7 +547,7 @@ class ConversationStore(
     /** 归档([archived] 为真,记下时间 [at])或取消归档。取消归档时另记下恢复时间,见 [restoredAt]。删掉的对话不动。改了返回 true。 */
     @Synchronized
     fun setArchived(conversationId: String, archived: Boolean, at: Long = System.currentTimeMillis()): Boolean {
-        if (safe(conversationId) in deleted) return false
+        if (isGhost(conversationId) || safe(conversationId) in deleted) return false
         bumpArchiveVersion(conversationId)
         val f = archiveFile(conversationId)
         val ok = if (archived) {
@@ -526,7 +627,7 @@ class ConversationStore(
     /** 记下对话从哪一页开始(之后在同一页上接着问时换成最新的那一页)。删掉的对话不动。写进去了返回 true。 */
     @Synchronized
     fun setPageOrigin(conversationId: String, origin: PageOrigin): Boolean {
-        if (safe(conversationId) in deleted) return false
+        if (isGhost(conversationId) || safe(conversationId) in deleted) return false
         dir.mkdirs()
         val json = buildJsonObject { put("url", origin.url); put("host", origin.host); put("title", origin.title) }
         val ok = runCatching { pageFile(conversationId).writeText(json.toString()) }.isSuccess
@@ -558,7 +659,7 @@ class ConversationStore(
      */
     @Synchronized
     fun setPersona(conversationId: String, personaId: String?, at: Long = System.currentTimeMillis()): Boolean {
-        if (safe(conversationId) in deleted) return false
+        if (isGhost(conversationId) || safe(conversationId) in deleted) return false
         val f = personaFile(conversationId)
         if (personaId == null) {
             val ok = !f.exists() || f.delete()
@@ -595,7 +696,7 @@ class ConversationStore(
     /** 前台派活开的子对话 [id] 属于哪个前台对话;不是子对话、读不到为 null。放在 `<id>.desk_parent` 里。 */
     @Synchronized
     fun deskParent(id: String): String? =
-        runCatching { deskParentFile(id).takeIf { it.isFile }?.readText()?.trim() }.getOrNull()?.let(::safe)?.takeIf(String::isNotEmpty)
+        ghostDeskParents[safe(id)] ?: runCatching { deskParentFile(id).takeIf { it.isFile }?.readText()?.trim() }.getOrNull()?.let(::safe)?.takeIf(String::isNotEmpty)
 
     /**
      * 前台对话 [parent] 派活开的子对话(存下来了、没删掉的)。删前台对话不连带删它们,它们回到对话列表里(见 [hiddenDeskChild]);
@@ -603,6 +704,11 @@ class ConversationStore(
      */
     fun deskChildren(parent: String): List<String> {
         val p = safe(parent).ifEmpty { return emptyList() }
+        if (isGhost(parent)) {
+            return synchronized(this) {
+                ghostDeskParents.filterValues { it == p }.keys.filter { it !in deleted }.sorted()
+            }
+        }
         ensureIndex()
         return synchronized(this) {
             metas!!.filter { (id, m) -> m.deskParent == p && m.saved && id !in deleted }.keys.sorted()
@@ -616,6 +722,14 @@ class ConversationStore(
     @Synchronized
     fun setDeskParent(child: String, parent: String) {
         if (safe(child) in deleted || safe(parent).isEmpty()) return
+        val parentGhost = ghostMode(parent)
+        if (parentGhost != GhostMode.Off) registerGhost(child, parentGhost)
+        if (isGhost(child) || isGhost(parent)) {
+            ghostDeskParents[safe(child)] = safe(parent)
+            liveDeskParents += safe(parent)
+            _changes.tryEmit(child)
+            return
+        }
         dir.mkdirs()
         liveDeskParents += safe(parent)
         val ok = runCatching { deskParentFile(child).writeText(safe(parent)) }.isSuccess
@@ -638,14 +752,28 @@ class ConversationStore(
      * 项目被删后如果旁文件意外还在,调用方经 [WorkspaceResolver] 核对后再用。
      */
     @Synchronized
-    fun projectId(conversationId: String): String? =
-        runCatching { projectFile(conversationId).takeIf { it.isFile }?.readText()?.trim() }
+    fun projectId(conversationId: String): String? {
+        if (isGhost(conversationId)) return ghostProjects[safe(conversationId)]
+        return runCatching { projectFile(conversationId).takeIf { it.isFile }?.readText()?.trim() }
             .getOrNull()?.takeIf(ProjectStore::isValidId)
+    }
 
     /** 绑定对话所属的项目;null 表示解除绑定(删掉旁文件)。删掉的对话或非法项目编号不动。写进去了返回 true。 */
     @Synchronized
     fun setProject(conversationId: String, projectId: String?): Boolean {
         if (safe(conversationId) in deleted) return false
+        if (isGhost(conversationId)) {
+            val key = safe(conversationId)
+            if (projectId == null) {
+                val existed = ghostProjects.remove(key) != null
+                if (existed) _changes.tryEmit(conversationId)
+                return true
+            }
+            if (!ProjectStore.isValidId(projectId)) return false
+            ghostProjects[key] = projectId
+            _changes.tryEmit(conversationId)
+            return true
+        }
         val f = projectFile(conversationId)
         if (projectId == null) {
             val existed = f.exists()
@@ -724,7 +852,9 @@ class ConversationStore(
 
     /** 这个对话自己的运行设置；没有旁文件或读不懂时全部跟随全局。 */
     @Synchronized
-    fun settings(conversationId: String): ConversationSettings = runCatching {
+    fun settings(conversationId: String): ConversationSettings {
+        if (isGhost(conversationId)) return ghostSettings[safe(conversationId)] ?: ConversationSettings()
+        return runCatching {
         val f = settingsFile(conversationId).takeIf { it.isFile } ?: return@runCatching ConversationSettings()
         val o = Json.parseToJsonElement(f.readText()) as? JsonObject ?: return@runCatching ConversationSettings()
         val main = (o["main"] as? JsonObject)?.let { choice ->
@@ -745,6 +875,12 @@ class ConversationStore(
     @Synchronized
     fun setSettings(conversationId: String, settings: ConversationSettings): Boolean {
         if (safe(conversationId) in deleted) return false
+        if (isGhost(conversationId)) {
+            val key = safe(conversationId)
+            if (settings == ConversationSettings()) ghostSettings.remove(key) else ghostSettings[key] = settings
+            _changes.tryEmit(conversationId)
+            return true
+        }
         val f = settingsFile(conversationId)
         val ok = runCatching {
             if (settings == ConversationSettings()) {
@@ -803,6 +939,7 @@ class ConversationStore(
 
     /** [branch] 和 [branchBefore] 共用:复制 [sourceId] 的前 [turn] 轮([includeTurn] 时连这一轮),再写标题、网页来源、分支来源。 */
     private fun copyBranch(sourceId: String, targetId: String, turn: Int, includeTurn: Boolean, title: String?, origin: BranchOrigin?): Boolean {
+        if (isGhost(sourceId) || isGhost(targetId)) return false
         val source = file(sourceId)
         if (!source.isFile) return false
         val records = read(source) ?: return false
@@ -854,16 +991,25 @@ class ConversationStore(
     private val callsJson = Json { ignoreUnknownKeys = true }
 
     /** 这个对话里的语音通话([ConversationCall]),按接通先后;没打过或读不懂时为空。 */
-    fun calls(conversationId: String): List<ConversationCall> = runCatching {
-        val f = callsFile(conversationId).takeIf { it.isFile } ?: return@runCatching emptyList()
-        callsJson.decodeFromString(ListSerializer(ConversationCall.serializer()), f.readText())
-    }.getOrDefault(emptyList())
+    @Synchronized
+    fun calls(conversationId: String): List<ConversationCall> {
+        if (isGhost(conversationId)) return ghostCalls[safe(conversationId)].orEmpty()
+        return runCatching {
+            val f = callsFile(conversationId).takeIf { it.isFile } ?: return@runCatching emptyList()
+            callsJson.decodeFromString(ListSerializer(ConversationCall.serializer()), f.readText())
+        }.getOrDefault(emptyList())
+    }
 
     /** 记下(或更新同一编号的)一通通话;和对话文件一起删。写完发一次 [changes]。 */
     @Synchronized
     fun recordCall(conversationId: String, call: ConversationCall) {
         if (safe(conversationId) in deleted) return
         val next = calls(conversationId).upsert(call)
+        if (isGhost(conversationId)) {
+            ghostCalls[safe(conversationId)] = next
+            _changes.tryEmit(conversationId)
+            return
+        }
         dir.mkdirs()
         val ok = runCatching {
             AtomicFiles.write(callsFile(conversationId), callsJson.encodeToString(ListSerializer(ConversationCall.serializer()), next), durable = false)
@@ -878,11 +1024,13 @@ class ConversationStore(
 
     /** 这个对话存过内容(有对话文件);空编号、读不到为 false。 */
     @Synchronized
-    fun exists(conversationId: String): Boolean = file(conversationId).isFile
+    fun exists(conversationId: String): Boolean =
+        if (isGhost(conversationId)) ghostTurns[safe(conversationId)]?.isNotEmpty() == true else file(conversationId).isFile
 
     /** 每一轮连同这一轮导出的文件(文件卡片)。 */
     @Synchronized
     fun records(conversationId: String): List<Pair<Turn, List<SharedFile>>> {
+        if (isGhost(conversationId)) return ghostTurns[safe(conversationId)].orEmpty()
         val f = file(conversationId)
         if (!f.isFile) return emptyList()
         return read(f).orEmpty()
@@ -928,6 +1076,16 @@ class ConversationStore(
      */
     @Synchronized
     fun append(conversationId: String, turn: Turn, files: List<SharedFile> = emptyList(), runEpoch: Long? = null) {
+        if (isGhost(conversationId)) {
+            synchronized(this) {
+                val key = safe(conversationId)
+                if (key in deleted) return
+                val cur = ghostTurns[key].orEmpty()
+                ghostTurns[key] = insertByTime(cur, turn to files)
+            }
+            _changes.tryEmit(conversationId)
+            return
+        }
         if (runEpoch != null && runEpoch != readEpoch(conversationId)) return
         bumpArchiveVersion(conversationId)
         deleted -= safe(conversationId)
@@ -975,6 +1133,18 @@ class ConversationStore(
     /** 改运行编号为 [runId] 的那一轮(任务结束后补上判的结局、记忆与技能提示);找不到就不动。 */
     @Synchronized
     fun updateTurn(conversationId: String, runId: String, transform: (Turn) -> Turn) {
+        if (isGhost(conversationId)) {
+            synchronized(this) {
+                val key = safe(conversationId)
+                val cur = ghostTurns[key].orEmpty()
+                val next = cur.map { (t, f) -> if (t.runId == runId) transform(t) to f else t to f }
+                if (next != cur) {
+                    ghostTurns[key] = next
+                    _changes.tryEmit(conversationId)
+                }
+            }
+            return
+        }
         val f = file(conversationId)
         if (!f.isFile) return
         val records = read(f) ?: return
@@ -987,6 +1157,20 @@ class ConversationStore(
     fun editTurnUserText(conversationId: String, turnIndex: Int, newUserText: String): Boolean {
         if (safe(conversationId) in deleted) return false
         if (newUserText.isBlank()) return false
+        if (isGhost(conversationId)) {
+            val key = safe(conversationId)
+            val records = ghostTurns[key] ?: return false
+            if (turnIndex !in records.indices) return false
+            if (records[turnIndex].first.userText == newUserText) return true
+            val updated = records.toMutableList()
+            updated[turnIndex] = updated[turnIndex].let { (t, fs) ->
+                val history = (t.editHistory + t.userText).takeLast(MAX_EDIT_HISTORY)
+                t.copy(userText = newUserText, edited = true, editHistory = history) to fs
+            }
+            ghostTurns[key] = updated
+            _changes.tryEmit(conversationId)
+            return true
+        }
         val f = file(conversationId)
         if (!f.isFile) return false
         val records = read(f) ?: return false
@@ -1005,6 +1189,14 @@ class ConversationStore(
     @Synchronized
     fun truncateFrom(conversationId: String, fromTurn: Int): Boolean {
         if (safe(conversationId) in deleted) return false
+        if (isGhost(conversationId)) {
+            val key = safe(conversationId)
+            val records = ghostTurns[key] ?: return false
+            if (fromTurn !in records.indices) return false
+            ghostTurns[key] = records.take(fromTurn)
+            _changes.tryEmit(conversationId)
+            return true
+        }
         val f = file(conversationId)
         if (!f.isFile) return false
         val records = read(f) ?: return false

@@ -35,6 +35,8 @@ internal fun CapsuleController.CardOverlay() {
         CompositionLocalProvider(
             LocalDensity provides LocalDensity.current.zoomed(scale.factor),
             LocalCapsuleCardScale provides scale,
+            LocalCapsuleCardResize provides cardResize,
+            LocalCapsuleCardCustomSize provides Pair(customCardWidthDp, customCardHeightDp),
         ) {
             val height = if (cardHeight > 0) with(LocalDensity.current) { cardHeight.toDp() } else Dp.Unspecified
             OverlayMotion(open = !closing, origin = ::cardOrigin, onClosed = ::closed, onOpened = {

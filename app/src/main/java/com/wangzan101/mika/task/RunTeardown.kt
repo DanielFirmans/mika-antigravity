@@ -121,6 +121,7 @@ internal class RunTeardown(
      * 没有要核对是否办成的动作。这些返回 null;判不成是 [RunOutcome.Unknown]。
      */
     suspend fun settleOutcome(end: TaskState, conversations: ConversationStore): JudgedOutcome? {
+        if (conversations.isGhost(conversationId)) return null
         val k = kit() ?: return null
         if (end !is TaskState.Succeeded || !k.agent.handsOn) return null
         if (k.model.unwrap() is AgyAgentModel) return null
@@ -145,6 +146,7 @@ internal class RunTeardown(
      * 在进程级的作用域里跑,服务退出也不中断。
      */
     suspend fun learnAfter(end: TaskState, outcome: RunOutcome?, conversations: ConversationStore) {
+        if (conversations.isGhost(conversationId)) return
         runCatching {
             (service.application as? MikaApp)?.obsidian?.syncConversationAsync(conversationId)
             Unit

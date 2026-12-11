@@ -45,6 +45,35 @@ class MainModelDisplayTest {
         assertEquals("qwen2.5:14b-instruct" to null, formatModelDisplay("qwen2.5:14b-instruct"))
     }
 
+    @Test fun compactsModelLabelsCleanlyWithoutRedundantPrefix() {
+        assertEquals("Neon 4" to "High", formatCompactModelLabel("gemini-4-neon-high"))
+        assertEquals("Hydrogen 4" to "High", formatCompactModelLabel("gemini-4-hydrogen-high"))
+        assertEquals("Carbon 4" to "Medium", formatCompactModelLabel("gemini-4-carbon-medium"))
+        assertEquals("Orch Neon" to "Extra High", formatCompactModelLabel("orchestrator-neon-xhigh"))
+        assertEquals("Orch Argon" to null, formatCompactModelLabel("Orchestrator (Argon)"))
+        assertEquals("Sonnet 5.5" to "High", formatCompactModelLabel("claude-sonnet-5-5-high"))
+        assertEquals("Opus 5.5" to "Medium", formatCompactModelLabel("claude-opus-5-5-medium"))
+    }
+
+    @Test fun collapsesEffortVariantsToSingleRowPerModelAndProvider() {
+        val opts = listOf(
+            MainModelOption(ModelChoice.Model("c1"), "gemini-4-neon-low", "Antigravity", providerId = "p1", modelId = "gemini-4-neon-low"),
+            MainModelOption(ModelChoice.Model("c2"), "gemini-4-neon-medium", "Antigravity", providerId = "p1", modelId = "gemini-4-neon-medium"),
+            MainModelOption(ModelChoice.Model("c3"), "gemini-4-neon-high", "Antigravity", providerId = "p1", modelId = "gemini-4-neon-high"),
+            MainModelOption(ModelChoice.Model("c4"), "gemini-4-neon-xhigh", "Antigravity", providerId = "p1", modelId = "gemini-4-neon-xhigh"),
+            MainModelOption(ModelChoice.Model("c5"), "gemini-4-carbon-medium", "Antigravity", providerId = "p1", modelId = "gemini-4-carbon-medium"),
+        )
+        val grouped = groupModelOptions(opts, overrideChoice = ModelChoice.Model("c4"))
+        assertEquals(2, grouped.size)
+        assertEquals(ModelChoice.Model("c4"), grouped[0].representative.choice)
+        assertEquals(true, grouped[0].selected)
+        assertEquals("Extra High", grouped[0].badge)
+        assertEquals(4, grouped[0].variants.size)
+        assertEquals(ModelChoice.Model("c5"), grouped[1].representative.choice)
+        assertEquals(false, grouped[1].selected)
+        assertEquals("Medium", grouped[1].badge)
+    }
+
     @Test fun exposesUnconfiguredProviderModelsAndResolvesOnPick() {
         val s = store()
         val p = s.connect(

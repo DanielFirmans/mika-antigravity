@@ -114,9 +114,15 @@ class DeskRegistry(
         return DeskToolExecutor(tasks, entry.ledger, words, clock, conversationId) { entry.desk.track(it.taskId, it.title) }
     }
 
-    /** 每次调模型前给前台备的背景:这条会话的任务板、这句话的相关记忆和用户的小应用。 */
-    fun background(conversationId: String): DeskBackground =
-        deskBackground({ desk(conversationId).active.value }, memory, miniApps)
+    /** 每次调模型前给前台备的背景:这条会话的任务板、这句话的相关记忆和用户的小应用。Pure Ghost 模式不注入任何记忆、Obsidian 或小应用。 */
+    fun background(conversationId: String): DeskBackground {
+        val pureGhost = conversations.ghostMode(conversationId) == com.wangzan101.mika.chat.GhostMode.Pure
+        return deskBackground(
+            { desk(conversationId).active.value },
+            if (pureGhost) ({ null }) else memory,
+            if (pureGhost) ({ null }) else miniApps,
+        )
+    }
 
     /**
      * 运行 [runKey] 以 [end] 收尾时,是不是有一个前台此刻正跟着这次运行、会把这个结局说出来(页面开着在聊天里说,

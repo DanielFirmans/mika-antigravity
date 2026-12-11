@@ -9,7 +9,7 @@ on:
       release_tag:
         description: "Release tag to create or update"
         required: true
-        default: "v0.1.58-antigravity.3"
+        default: "v0.1.58-antigravity.4"
         type: string
       source_run_id:
         description: "Existing Build APK run ID to publish without rebuilding"
@@ -98,17 +98,17 @@ jobs:
           ls -lh "${APKS[@]}"
 
           printf '%s\n' \
-            '## Mika Antigravity v3' \
+            '## Mika Antigravity v4 — Gelombang 1' \
             '' \
-            'Full **Antigravity-style UX & model picker overhaul**, **Direct Main-Screen Automation mode**, **Gemini Tap-to-Talk waveform voice input**, **Floating UI / IME gap fixes**, and **Fork Release Channel** updates (`DanielFirmans/mika-antigravity`).' \
+            '**Antigravity UI Polish, Readable Usage Quota, Free 2D Floating Resize, Two-Mode Incognito Ghost Chat, Uniform 2×3 Sidebar Shortcuts, 5-Slot Popup Customization & Bandel Full-Screen Reminders.**' \
             '' \
-            '### What'\''s New in v3 (`v0.1.58-antigravity.3`)' \
-            '- **Antigravity Model Picker & Usage Dashboard:** Browse and pick **all chat models** across **Google Antigravity**, **custom API providers**, **Local AI**, and **Model Groups**, complete with family icons, effort badges, an interactive **Reasoning Effort** gradient slider, and **View Usage** quota rings + daily token usage.' \
-            '- **Antigravity Prompt Composer & Empty State:** Sleek rounded dark prompt composer with focus accent border, circular `+` tool sheet button, inline model selector pill, high-contrast Send button, and active assistant nickname across the welcome screen & quick assistant.' \
-            '- **Screen Control Mode (`Settings -> During work`) + Bright Wake Lock:** Choose **Agent display (background)** for silent multi-tasking on a virtual display, or **Main screen (direct)** to automate directly on your visible screen (works with Accessibility alone), keeping the screen bright while working.' \
-            '- **Gemini-Style Tap-to-Talk Waveform Bar:** Toggle between **Hold to talk** and **Tap to talk** in **Settings -> Speech**; Tap mode displays a live soundwave visualizer with inline Cancel, Stop (fill draft), and Send controls.' \
-            '- **Floating Overlay, Focus Menu & HyperOS IME Fixes:** Arc & Vertical capsule buttons now sit flush at screen edge, expanded floating cards support full 2D drag (`X` and `Y`), the HyperOS Assistant panel eliminates the empty keyboard gap, and the Focus profile menu now uses compact `Edit` / `Customize` / `Delete` actions with icons and rounded corners.' \
-            '- **Fork-Branded About & Updater:** Removed upstream author contact links, added `Fork by DanielFirmans`, and pointed Source code, Guide, and APK update checks cleanly to `DanielFirmans/mika-antigravity`.' \
+            '### What'\''s New in v4 (`v0.1.58-antigravity.4`)' \
+            '- **Clean Antigravity Model Picker & Unified Gemini Reasoning Slider:** Collapsed duplicate reasoning-effort rows to **1 row per model**, added compact composer pill labels (`Neon 4`, `Orch Neon`, `Sonnet 5.5` + effort badge), fixed the composer pill layout squeeze, and unified the Gemini animated starfield gradient onto the Reasoning Effort slider across Gemini, Orch, and Claude models.' \
+            '- **Readable Antigravity Quota & Usage View:** Properly parses `command.data.groups[].buckets[]` (`weekly`, `5h`, `remaining_fraction`, `reset_time`), displaying clean grouped quota bars & countdowns instead of raw JSON.' \
+            '- **Free 2D Floating Overlay Resize:** Drag the bottom-right corner handle on expanded floating cards to freely adjust custom width & height (persisted across sessions).' \
+            '- **Two-Mode Incognito / Ghost Chat:** Start an ephemeral **RAM-only** conversation in either **Read Saved Memory (Read-Only)** or **Pure Session (Zero Memory/Profile/Vault)** mode with zero disk writes and instant one-tap exit.' \
+            '- **Uniform 2×3 Sidebar Shortcuts, Dynamic Nickname & 5-Slot Floating Popup:** Made all 6 sidebar shortcuts completely uniform in height/width, wired active assistant nickname (`Teach <Nickname>`), added an in-drawer shortcut customizer + reorder sheet, and expanded floating popup customization to **up to 5 features** including Ghost Chat, Reminders, Meeting Notes, Quick Capture & Briefing.' \
+            '- **Zero-Quota Reminders & Bandel Full-Screen Alarms:** Create push notification reminders or persistent **full-screen lock-screen alarms** (`AlarmManager` + `USE_FULL_SCREEN_INTENT`, looping ringtone & vibration until Dismiss or Snooze 10m) via UI or AI agent (`manage_reminder`), spending **0 AI quota** when firing.' \
             '' \
             '### Which APK should I install?' \
             '- **`app-arm64-v8a-perf.apk`** — Recommended for most modern Android phones including **Poco X6 / ARM64** (smaller size, release-level performance).' \

@@ -546,6 +546,23 @@ class FeatureFlags(private val prefs: SharedPreferences) {
     fun setCapsuleHoldToTalk(on: Boolean) { prefs.edit().putBoolean(CAPSULE_HOLD_TO_TALK, on).commit() }
     fun capsuleHoldToTalkChanges(): Flow<Boolean> = booleanChanges(CAPSULE_HOLD_TO_TALK, ::capsuleHoldToTalk)
 
+    /** Customizable up-to-6 sidebar shortcuts rendered uniformly in the drawer grid. */
+    fun drawerShortcuts(): List<com.wangzan101.mika.chat.DrawerShortcutId> =
+        com.wangzan101.mika.chat.DrawerShortcutsCatalog.parse(prefs.getString(DRAWER_SHORTCUTS, null))
+
+    fun setDrawerShortcuts(shortcuts: List<com.wangzan101.mika.chat.DrawerShortcutId>) {
+        prefs.edit().putString(DRAWER_SHORTCUTS, com.wangzan101.mika.chat.DrawerShortcutsCatalog.format(shortcuts)).commit()
+    }
+
+    fun drawerShortcutsChanges(): Flow<List<com.wangzan101.mika.chat.DrawerShortcutId>> = callbackFlow {
+        val listener = SharedPreferences.OnSharedPreferenceChangeListener { _, key ->
+            if (key == null || key == DRAWER_SHORTCUTS) trySend(drawerShortcuts())
+        }
+        prefs.registerOnSharedPreferenceChangeListener(listener)
+        send(drawerShortcuts())
+        awaitClose { prefs.unregisterOnSharedPreferenceChangeListener(listener) }
+    }.distinctUntilChanged()
+
     /** Layout style of the expanded floating capsule menu (half-circle Arc vs straight Vertical list). */
     fun capsuleMenuStyle(): CapsuleMenuStyle = CapsuleMenuStyle.parse(prefs.getString(CAPSULE_MENU_STYLE, null))
 
@@ -626,6 +643,20 @@ class FeatureFlags(private val prefs: SharedPreferences) {
 
     fun setCapsuleCardXFraction(fraction: Float) {
         prefs.edit().putFloat(CAPSULE_CARD_X, fraction.coerceIn(0f, 1f)).apply()
+    }
+
+    /** Custom floating card width in zoomed dp (`0` = scale default). */
+    fun capsuleCardWidthDp(): Int = prefs.getInt(CAPSULE_CARD_WIDTH_DP, 0).coerceAtLeast(0)
+
+    fun setCapsuleCardWidthDp(dp: Int) {
+        prefs.edit().putInt(CAPSULE_CARD_WIDTH_DP, dp.coerceAtLeast(0)).apply()
+    }
+
+    /** Custom floating card height in zoomed dp (`0` = automatic screen fraction). */
+    fun capsuleCardHeightDp(): Int = prefs.getInt(CAPSULE_CARD_HEIGHT_DP, 0).coerceAtLeast(0)
+
+    fun setCapsuleCardHeightDp(dp: Int) {
+        prefs.edit().putInt(CAPSULE_CARD_HEIGHT_DP, dp.coerceAtLeast(0)).apply()
     }
 
     /** Chat composer voice input mode: Hold-to-talk (default) vs Gemini-style Tap-to-talk. */
@@ -748,6 +779,9 @@ class FeatureFlags(private val prefs: SharedPreferences) {
         private const val CAPSULE_HEIGHT = "capsule_height"
         private const val CAPSULE_CARD_HEIGHT = "capsule_card_height"
         private const val CAPSULE_CARD_X = "capsule_card_x"
+        private const val CAPSULE_CARD_WIDTH_DP = "capsule_card_width_dp"
+        private const val CAPSULE_CARD_HEIGHT_DP = "capsule_card_height_dp"
+        private const val DRAWER_SHORTCUTS = "drawer_shortcuts"
         private const val VOICE_INPUT_MODE = "voice_input_mode"
         private const val SCREEN_CONTROL_MODE = "screen_control_mode"
 

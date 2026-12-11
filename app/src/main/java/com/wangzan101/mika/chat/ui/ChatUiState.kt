@@ -250,6 +250,7 @@ enum class FollowUpMode { Steer, Queue }
 
 data class ChatUi(
     val conversationId: String? = null,
+    val ghostMode: com.wangzan101.mika.chat.GhostMode = com.wangzan101.mika.chat.GhostMode.Off,
     val exchanges: List<Exchange> = emptyList(),
     /** 所属项目分组 id;新对话还没发第一句话时只保存在草稿/界面状态,发送首条消息时写入旁文件。 */
     val projectId: String? = null,
@@ -324,6 +325,7 @@ data class EditingMessage(
  */
 internal fun ChatUi.rebuildForConversation(
     conversationId: String?,
+    ghostMode: com.wangzan101.mika.chat.GhostMode = com.wangzan101.mika.chat.GhostMode.Off,
     exchanges: List<Exchange> = emptyList(),
     takeoverStage: Takeover.Stage = Takeover.Stage.None,
     input: String = "",
@@ -332,6 +334,7 @@ internal fun ChatUi.rebuildForConversation(
     projectId: String? = null,
 ) = copy(
     conversationId = conversationId,
+    ghostMode = ghostMode,
     exchanges = exchanges,
     projectId = projectId,
     blocked = null,

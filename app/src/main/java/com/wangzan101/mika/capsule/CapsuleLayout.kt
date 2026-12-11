@@ -68,7 +68,16 @@ internal fun CapsuleController.placeCard() {
     val w = cardWindow ?: return
     val c = card ?: return
     val a = cardArea() ?: return
-    windowOn?.overlays()?.area()?.let { cardHeight = CardDocking.maxHeight(it.height, a, room()) }
+    windowOn?.overlays()?.area()?.let { area ->
+        val availH = maxOf(dp(220), a.bottom - a.top - 2 * room())
+        cardHeight = if (customCardHeightDp > 0) {
+            val scaleFactor = (last?.cardScale ?: CapsuleCardScale.DEFAULT).factor
+            val customPx = kotlin.math.round(customCardHeightDp * context.resources.displayMetrics.density * scaleFactor).toInt()
+            customPx.coerceIn(dp(220), availH)
+        } else {
+            CardDocking.maxHeight(area.height, a, room())
+        }
+    }
     val base = area(ime = false) ?: a
     val expected = if (c is CardView.Chat) cardHeight + 2 * room() else dp(PILL_DP)
     cardY = CardDocking.y(cardFraction, base, a, cardFull(base), maxOf(w.height, expected))
@@ -83,7 +92,11 @@ internal fun CapsuleController.placeCard() {
 
 /** 最高的卡片(对话卡片)在没让输入法的范围 [base] 里的窗口高(含阴影边):卡片上边的比例按它算。 */
 internal fun CapsuleController.cardFull(base: DockArea): Int =
-    CardDocking.maxHeight(windowOn?.overlays()?.area()?.height ?: 0, base, room()) + 2 * room()
+    if (customCardHeightDp > 0) {
+        maxOf(cardHeight, CardDocking.maxHeight(windowOn?.overlays()?.area()?.height ?: 0, base, room())) + 2 * room()
+    } else {
+        CardDocking.maxHeight(windowOn?.overlays()?.area()?.height ?: 0, base, room()) + 2 * room()
+    }
 
 /**
  * 能拖哪里:胶囊和那一条整个能拖;卡片只有按着标题栏能拖(中间上下滑是滚动),放大画面时不能拖。

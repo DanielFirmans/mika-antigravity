@@ -81,6 +81,9 @@ fun ChatDrawer(
     onMeeting: () -> Unit = {},
     onQuickCapture: () -> Unit = {},
     onBriefing: () -> Unit = {},
+    onReminders: () -> Unit = {},
+    onGhostMemory: () -> Unit = {},
+    onGhostPure: () -> Unit = {},
     onScreens: () -> Unit = {},
     onSettings: () -> Unit,
     onOpen: (DrawerConversation) -> Unit,
@@ -155,8 +158,23 @@ fun ChatDrawer(
         }
         if (!searchActive && !selecting && !archivedView) {
             // 三项主要能力常驻在顶上;其余功能在设置里
-            DrawerShortcuts(onBrowser, onTeach, onCalls, Modifier.padding(horizontal = 12.dp, vertical = 6.dp))
-            DrawerSecretaryShortcuts(onMeeting, onQuickCapture, onBriefing, Modifier.padding(start = 12.dp, end = 12.dp, bottom = 4.dp))
+            DrawerShortcuts(
+                assistantNickname = assistantNickname,
+                onBrowser = onBrowser,
+                onTeach = onTeach,
+                onCalls = onCalls,
+                onMeeting = onMeeting,
+                onQuickCapture = onQuickCapture,
+                onBriefing = onBriefing,
+                onReminders = onReminders,
+                onGhostMemory = onGhostMemory,
+                onGhostPure = onGhostPure,
+                onPlans = onPlans,
+                onMemory = onMemory,
+                onPersonal = onPersonal,
+                onScreens = onScreens,
+                modifier = Modifier.padding(horizontal = 12.dp, vertical = 6.dp),
+            )
             if (permanent) onShowScreen?.let {
                 Column(Modifier.padding(horizontal = 12.dp)) { NavEntry(MikaIcons.Screens, stringResource(R.string.screens_preview), onClick = it) }
             }

@@ -30,11 +30,14 @@ internal class ToolConfig(
     val memory: MemoryStore?,
     val profile: ProfileStore?,
     val utterances: UserUtterances?,
+    /** When true, memory/profile can only be read (search/snapshot), never mutated. */
+    val memoryReadOnly: Boolean = false,
     val conversationId: String?,
     val imageOps: ImageOps?,
     /** 存下一个定时任务,并说明能不能准时(见 [Scheduled])。 */
     val scheduleTrigger: ((TriggerDefinition) -> Scheduled)? = null,
     val scheduleAdmin: ScheduleAdmin? = null,
+    val reminders: com.wangzan101.mika.core.trigger.ReminderPort? = null,
     val runSpec: RunSpec? = null,
     val childHost: ChildRunHost? = null,
     /** 这个对话里用户发来的屏幕;没有时不提供 view_user_screen。 */

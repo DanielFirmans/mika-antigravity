@@ -174,6 +174,10 @@ class CapsuleController(
     internal var cardHeight by mutableIntStateOf(0)
     internal var cardFraction = flags.capsuleCardFraction()
     internal var cardXFraction = flags.capsuleCardXFraction()
+    internal var customCardWidthDp by mutableIntStateOf(flags.capsuleCardWidthDp())
+    internal var customCardHeightDp by mutableIntStateOf(flags.capsuleCardHeightDp())
+    private var resizeAccW = 0f
+    private var resizeAccH = 0f
     /** 卡片标题栏在窗口里的位置:只有按着它能拖卡片。 */
     internal var cardHandle: Rect? = null
     /** 用户屏幕上输入法的上边;没弹出为 null。胶囊和卡片都让开它。 */
@@ -445,6 +449,30 @@ class CapsuleController(
         }
     }
 
+    internal val cardResize = CapsuleCardResizeController(
+        onStart = { startW, startH ->
+            resizeAccW = if (customCardWidthDp > 0) customCardWidthDp.toFloat() else startW
+            resizeAccH = if (customCardHeightDp > 0) customCardHeightDp.toFloat() else startH
+        },
+        onDelta = { dxDp, dyDp ->
+            val a = cardArea()
+            val scaleFactor = (last?.cardScale ?: CapsuleCardScale.DEFAULT).factor
+            val effDensity = (context.resources.displayMetrics.density * scaleFactor).coerceAtLeast(1f)
+            val maxW = if (a != null) ((a.edgeRight - a.edgeLeft - 2 * room()) / effDensity).coerceAtLeast(MIN_RESIZE_W_DP) else 480f
+            val maxH = if (a != null) ((a.bottom - a.top - 2 * room()) / effDensity).coerceAtLeast(MIN_RESIZE_H_DP) else 720f
+            resizeAccW = (resizeAccW + dxDp).coerceIn(MIN_RESIZE_W_DP, maxW)
+            resizeAccH = (resizeAccH + dyDp).coerceIn(MIN_RESIZE_H_DP, maxH)
+            customCardWidthDp = kotlin.math.round(resizeAccW).toInt()
+            customCardHeightDp = kotlin.math.round(resizeAccH).toInt()
+            placeCard()
+        },
+        onEnd = {
+            if (customCardWidthDp > 0) flags.setCapsuleCardWidthDp(customCardWidthDp)
+            if (customCardHeightDp > 0) flags.setCapsuleCardHeightDp(customCardHeightDp)
+            place()
+        },
+    )
+
     /** 拖胶囊(左右上下)或「你来处理」那一条(只上下);卡片见 [cardDrag]。 */
     internal val drag = object : OverlayDrag {
         override fun start() {
@@ -630,6 +658,8 @@ class CapsuleController(
         /** 截屏前收起卡片里的输入法,最多等它这么久下去。 */
         const val IME_GONE_MS = 700L
         const val IME_POLL_MS = 30L
+        const val MIN_RESIZE_W_DP = 220f
+        const val MIN_RESIZE_H_DP = 240f
     }
 }
 

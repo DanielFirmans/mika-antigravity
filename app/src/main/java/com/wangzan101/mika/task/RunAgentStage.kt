@@ -70,9 +70,10 @@ internal suspend fun TaskRun.assembleAgent(a: RunAssembly, m: RunModels, ph: Run
     val runApproval = t.runApproval
     val promptHook = t.promptHook
     val tools = t.tools
+    val pureGhost = com.wangzan101.mika.chat.ConversationStore.shared(service).ghostMode(conversationId) == com.wangzan101.mika.chat.GhostMode.Pure
     // 主动能力从通知里攒下、够格带进任务的那一段:只给用户在手机上发起的任务(不给定时、渠道、电脑交来的,也不给条件检查和子任务);
     // 主动能力没开时不去碰它(连对象都不建)
-    val observed = if (OriginCapabilities.of(provenance.origin).notices && !conditionCheck && FeatureFlags.get(service).proactive()) {
+    val observed = if (OriginCapabilities.of(provenance.origin).notices && !conditionCheck && !pureGhost && FeatureFlags.get(service).proactive()) {
         try {
             (service.application as MikaApp).proactive.observedForTasks()
         } catch (e: kotlinx.coroutines.CancellationException) {
@@ -85,7 +86,7 @@ internal suspend fun TaskRun.assembleAgent(a: RunAssembly, m: RunModels, ph: Run
 
     // 开局的小应用索引(设计稿 §10.2):用户在场的来源列全部、数据来源的 Run 只列它自己那个;绑定了小应用的对话后面接它的名片。
     // 定时、条件检查不给(子任务的循环在 RunToolStage 里另建,也不给);读不出来就当没有,不挡任务
-    val miniAppIndex = if (com.wangzan101.mika.miniapp.MiniApps.indexWanted(provenance.origin, runSpec.miniappScope, conditionCheck)) {
+    val miniAppIndex = if (!pureGhost && com.wangzan101.mika.miniapp.MiniApps.indexWanted(provenance.origin, runSpec.miniappScope, conditionCheck)) {
         withContext(Dispatchers.IO) {
             runCatching { com.wangzan101.mika.miniapp.MiniApps.get(service).index(goal, conversationId, runSpec.miniappScope) }
                 .onFailure { MikaLog.w(TAG, "could not build the mini app index", it) }.getOrNull()

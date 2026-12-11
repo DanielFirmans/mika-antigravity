@@ -63,6 +63,9 @@ internal suspend fun TaskRun.assembleModels(snapshot: TaskModelSnapshot): RunMod
 }
 
 internal suspend fun TaskRun.assembleRecord(a: RunAssembly): RunRecord {
+    if (com.wangzan101.mika.chat.ConversationStore.shared(service).isGhost(conversationId)) {
+        return RunRecord(RunSink.NONE, null)
+    }
     var record by a::record
     var runStore by a::runStore
     val resources = a.resources
@@ -94,15 +97,22 @@ internal suspend fun TaskRun.assembleMemory(m: RunModels, ph: RunPhone): RunMemo
     // 装了哪些 App:每个任务读一次,读不到就当没有;参考资料用
     val apps = try { phoneScreen.listApps() } catch (e: CancellationException) { throw e } catch (e: Exception) { emptyList() }
     val speed = FeatureFlags.get(service).speedFlags()
+    val ghostMode = com.wangzan101.mika.chat.ConversationStore.shared(service).ghostMode(conversationId)
+    val isGhost = ghostMode != com.wangzan101.mika.chat.GhostMode.Off
+    val pureGhost = ghostMode == com.wangzan101.mika.chat.GhostMode.Pure
     // 记忆与个人技能:进程内同一份;总开关关着就不给记忆(不检索、不注入、不提取、没有记忆工具)
     val switches = memoryRuntime.settings().switches.value.let { sw ->
         sw.copy(learnSkills = env.evalHooks.learnSkills ?: sw.learnSkills, autoRemember = env.evalHooks.rememberMemory ?: sw.autoRemember)
     }.let { sw ->
-        // 不是主人在说话:和记忆总开关关着一样(不检索、不注入、不提取、没有记忆工具),也不学技能、不记任务摘要
-        if (guest) sw.copy(useMemory = false, autoRemember = false, learnSkills = false, rememberTasks = false) else sw
+        // 不是主人在说话或 Pure Ghost:不检索、不注入、不提取、没有记忆工具;WithMemory Ghost 只读不写
+        when {
+            guest || pureGhost -> sw.copy(useMemory = false, autoRemember = false, learnSkills = false, rememberTasks = false)
+            ghostMode == com.wangzan101.mika.chat.GhostMode.WithMemory -> sw.copy(autoRemember = false, learnSkills = false, rememberTasks = false)
+            else -> sw
+        }
     }
     val memory = if (switches.useMemory) withContext(Dispatchers.IO) { memoryRuntime.store() } else null
-    val taskMemory = if (switches.taskMemoryEnabled) withContext(Dispatchers.IO) { memoryRuntime.taskMemory() } else null
+    val taskMemory = if (switches.taskMemoryEnabled && !isGhost) withContext(Dispatchers.IO) { memoryRuntime.taskMemory() } else null
     val profileSnapshot = if (switches.useMemory) withContext(Dispatchers.IO) {
         runCatching { memoryRuntime.profile().snapshot() }.onFailure { Log.w(TAG, "profile unavailable", it) }.getOrDefault(emptyList())
     } else emptyList()
@@ -110,7 +120,7 @@ internal suspend fun TaskRun.assembleMemory(m: RunModels, ph: RunPhone): RunMemo
     val utterances = UserUtterances()
     // 改名前沉淀的个人技能:里面的旧工具名载入时换成现在的
     // 插件技能取任务开始时的快照:任务中途启停插件,下一次任务才生效
-    val catalog = if (guest) skills else GuideCatalog.withPersonal(
+    val catalog = if (guest || pureGhost) skills else GuideCatalog.withPersonal(
         skills, memoryRuntime.skills(), legacyNames()::rewrite,
         plugins = (service.application as MikaApp).plugins.skillsSnapshot(),
     )
@@ -190,12 +200,14 @@ internal suspend fun TaskRun.assemblePrompt(a: RunAssembly, priorTurns: List<Tur
     // 人格是设置里选的在用的那一套,对所有对话一样;条件检查是内部只读 JSON 检查,不继承人格。
     // 评测换掉模型来源时也不带(和备援链一样):这台设备上选了什么人格不该改变评测结果。
     // 对话旁文件里以前存的绑定不再读。
-    val personasEnabled = !conditionCheck && env.modelFactory === TaskEnvironment.defaultModelFactory
-    val persona = if (!personasEnabled || !FeatureFlags.get(service).persona()) null
-    else (service.application as MikaApp).personas.active()
     val mikaApp = service.application as MikaApp
+    val ghostMode = ConversationStore.shared(service).ghostMode(conversationId)
+    val pureGhost = ghostMode == com.wangzan101.mika.chat.GhostMode.Pure
+    val personasEnabled = !conditionCheck && !pureGhost && env.modelFactory === TaskEnvironment.defaultModelFactory
+    val persona = if (!personasEnabled || !FeatureFlags.get(service).persona()) null
+    else mikaApp.personas.active()
     val focus = if (!personasEnabled) null else mikaApp.focusProfiles.active()
-    val obsidianSnippet = if (personasEnabled && mikaApp.obsidian.canSearchVault()) {
+    val obsidianSnippet = if (!conditionCheck && !pureGhost && mikaApp.obsidian.canSearchVault()) {
         withContext(Dispatchers.IO) { mikaApp.obsidian.searchVault(goal, maxChars = 900) }
     } else null
     // 称呼是助理的自称(默认 Mika):身份句和人格层的固定头都用它。

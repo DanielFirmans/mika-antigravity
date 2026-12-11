@@ -61,6 +61,9 @@ internal suspend fun TaskRun.assembleTools(a: RunAssembly, m: RunModels, ph: Run
     val basePrompt = pr.basePrompt
     val personaLabel = pr.personaLabel
     val runSpec = pr.runSpec
+    val ghostMode = com.wangzan101.mika.chat.ConversationStore.shared(service).ghostMode(conversationId)
+    val isGhost = ghostMode != com.wangzan101.mika.chat.GhostMode.Off
+    val pureGhost = ghostMode == com.wangzan101.mika.chat.GhostMode.Pure
     // 外部 MCP server 只在主任务接;子任务/条件检查/评测不接,避免绕过父任务审批、影响评测可复现
     if (!conditionCheck && !guest) {
         // 连上的当场归 resources:收尾(含取消、失败、连到一半被停)关作用域时一起关,stdio server 的进程和沙箱租约跟着放掉
@@ -173,7 +176,10 @@ internal suspend fun TaskRun.assembleTools(a: RunAssembly, m: RunModels, ph: Run
         } else null,
         stableRefs = speed.inlineScreen, inlineScreen = speed.inlineScreen,
         adaptiveVision = speed.adaptiveVision,
-        deepLinks = speed.deepLinks, memory = memory, profile = if (memory != null) memoryRuntime.profile() else null,
+        deepLinks = speed.deepLinks,
+        memory = memory,
+        profile = if (memory != null && !isGhost) memoryRuntime.profile() else null,
+        memoryReadOnly = isGhost,
         taskMemory = taskMemory,
         utterances = utterances, conversationId = conversationId,
         web = web,
@@ -219,22 +225,23 @@ internal suspend fun TaskRun.assembleTools(a: RunAssembly, m: RunModels, ph: Run
         onSandboxScript = { phoneRuntime.sandboxNote(StatusCopy.sandboxScript(phoneRuntime.sandboxOnline())) },
         imageOps = BitmapImageOps, runSpec = runSpec,
         userScreens = userScreens,
-        // 定时计划:手机上和消息渠道里都能建;渠道里建的记下渠道,到点结果发回那里
+        // 定时计划:手机上和消息渠道里都能建;渠道里建的记下渠道,到点结果发回那里;Ghost 模式禁止新建/管理持久化日程或学习技能
         scheduleTrigger = when {
-            !allowed.schedule -> null
+            isGhost || !allowed.schedule -> null
             provenance.origin != RunOrigin.Channel -> { trigger -> TriggerRuntime.schedule(service, trigger) }
             else -> channelPeer?.let { peer -> { trigger -> TriggerRuntime.schedule(service, trigger.copy(channelPeer = peer)) } }
         },
-        scheduleAdmin = if (allowed.scheduleAdmin) LocalScheduleAdmin(service) else null,
+        scheduleAdmin = if (allowed.scheduleAdmin && !isGhost) LocalScheduleAdmin(service) else null,
+        reminders = if (allowed.schedule && !isGhost) com.wangzan101.mika.reminders.AppReminderPort((service.application as MikaApp).reminders) else null,
         childHost = childRunner,
-        // 用户要求时写下或改写个人技能(和自学收下的放在同一处,设置里立刻能看到)
-        personalSkills = memoryRuntime.skills(),
+        // 用户要求时写下或改写个人技能(和自学收下的放在同一处,设置里立刻能看到);Ghost 模式禁写个人技能
+        personalSkills = if (isGhost) null else memoryRuntime.skills(),
         // 用户在对话里给链接时导入别人的技能(进待确认)
-        skillFetch = com.wangzan101.mika.skills.SkillSources.fetch,
+        skillFetch = if (isGhost) null else com.wangzan101.mika.skills.SkillSources.fetch,
         // 这个对话之前几轮的运行记录(只读;history_read 只认 runSpec 里这个对话的轮次)
-        runRecords = RunStore(service).reader(),
-        // 这两天的通知原文和存着的各天、各周、各月的归纳(主动能力攒下的):只给用户在手机上发起的任务;主动能力没开时不去碰它
-        notices = if (allowed.notices && !conditionCheck && FeatureFlags.get(service).proactive()) {
+        runRecords = if (isGhost) null else RunStore(service).reader(),
+        // 这两天的通知原文和存着的各天、各周、各月的归纳(主动能力攒下的):只给用户在手机上发起的任务;主动能力没开或 Pure Ghost 时不去碰它
+        notices = if (allowed.notices && !conditionCheck && !pureGhost && FeatureFlags.get(service).proactive()) {
             (service.application as MikaApp).proactive.noticeSource()
         } else null,
         // 机主结果推送:只给用户明说「发我微信 / Telegram / Discord / Slack」的手机 UI 主任务;绑定快照、复查与同文幂等都在发送器一侧

@@ -99,6 +99,12 @@ internal fun CapsuleController.openTeach(hint: String? = null) {
     runCatching { context.startActivity(intent) }.onFailure { Log.w(TAG, "could not open teaching from capsule", it) }
 }
 
+/** Opens a dedicated MainActivity route/mode triggered by an extra flag from a floating popup shortcut. */
+internal fun CapsuleController.openMainAction(extraFlag: String) {
+    val intent = TaskService.openAppIntent(context).putExtra(extraFlag, true)
+    runCatching { context.startActivity(intent) }.onFailure { Log.w(TAG, "could not open $extraFlag from capsule", it) }
+}
+
 /** 点在窗口外面:先关掉放大的画面,再收起卡片;正常显示的一颗收起贴边(和空闲到时同一条路)。 */
 internal fun CapsuleController.outside() {
     val v = view

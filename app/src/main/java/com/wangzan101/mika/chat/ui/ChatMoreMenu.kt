@@ -3,10 +3,13 @@ package com.wangzan101.mika.chat.ui
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.navigationBarsPadding
+import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
@@ -16,10 +19,12 @@ import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.material3.DropdownMenu
 import androidx.compose.material3.DropdownMenuItem
 import androidx.compose.material3.ExperimentalMaterial3Api
+import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Icon
 import androidx.compose.material3.ModalBottomSheet
 import androidx.compose.material3.Text
 import androidx.compose.material3.rememberModalBottomSheetState
+import com.wangzan101.mika.chat.GhostMode
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
@@ -89,6 +94,7 @@ internal fun TopBarIcon(
     label: String,
     tag: String,
     badge: Boolean = false,
+    tint: androidx.compose.ui.graphics.Color? = null,
     onClick: () -> Unit,
 ) {
     val c = MikaTheme.colors
@@ -98,12 +104,137 @@ internal fun TopBarIcon(
             .testTag(tag),
         contentAlignment = Alignment.Center,
     ) {
-        Icon(icon, label, Modifier.size(MikaSize.Icon), tint = c.ink)
+        Icon(icon, label, Modifier.size(MikaSize.Icon), tint = tint ?: c.ink)
         if (badge) {
             Box(
                 Modifier.align(Alignment.TopEnd).padding(top = 9.dp, end = 9.dp).size(8.dp)
                     .background(c.bg, CircleShape).padding(1.dp).background(c.accent, CircleShape),
             )
+        }
+    }
+}
+
+/**
+ * Top bar two-mode incognito (Ghost) button + dropdown menu:
+ * 1) [GhostMode.WithMemory] (read saved memory read-only, save nothing)
+ * 2) [GhostMode.Pure] (blank session with zero memory/profile/vault)
+ */
+@Composable
+internal fun GhostModeTopBarButton(
+    mode: GhostMode,
+    onSelectMode: (GhostMode) -> Unit,
+    onExit: () -> Unit,
+) {
+    val c = MikaTheme.colors
+    var open by remember { mutableStateOf(false) }
+    val active = mode != GhostMode.Off
+    val label = stringResource(R.string.ghost_mode)
+    Box {
+        TopBarIcon(
+            icon = MikaIcons.EyeOff,
+            label = label,
+            tag = "chat-ghost-toggle",
+            badge = active,
+            tint = if (active) c.accent else c.ink,
+        ) { open = true }
+        DropdownMenu(open, { open = false }, shape = TopBarShape) {
+            DropdownMenuItem(
+                text = {
+                    Column {
+                        Text(stringResource(R.string.ghost_mode_with_memory), style = MikaType.BodyStrong, color = if (mode == GhostMode.WithMemory) c.accent else c.ink)
+                        Text(stringResource(R.string.ghost_mode_with_memory_desc), style = MikaType.Hint, color = c.ink3)
+                    }
+                },
+                leadingIcon = { Icon(MikaIcons.Eye, null, Modifier.size(18.dp), tint = if (mode == GhostMode.WithMemory) c.accent else c.ink2) },
+                trailingIcon = if (mode == GhostMode.WithMemory) ({ Icon(MikaIcons.Check, null, Modifier.size(16.dp), tint = c.accent) }) else null,
+                onClick = { open = false; onSelectMode(GhostMode.WithMemory) },
+                modifier = Modifier.testTag("ghost-opt-memory"),
+            )
+            DropdownMenuItem(
+                text = {
+                    Column {
+                        Text(stringResource(R.string.ghost_mode_pure), style = MikaType.BodyStrong, color = if (mode == GhostMode.Pure) c.accent else c.ink)
+                        Text(stringResource(R.string.ghost_mode_pure_desc), style = MikaType.Hint, color = c.ink3)
+                    }
+                },
+                leadingIcon = { Icon(MikaIcons.EyeOff, null, Modifier.size(18.dp), tint = if (mode == GhostMode.Pure) c.accent else c.ink2) },
+                trailingIcon = if (mode == GhostMode.Pure) ({ Icon(MikaIcons.Check, null, Modifier.size(16.dp), tint = c.accent) }) else null,
+                onClick = { open = false; onSelectMode(GhostMode.Pure) },
+                modifier = Modifier.testTag("ghost-opt-pure"),
+            )
+            if (active) {
+                HorizontalDivider(color = c.hair.copy(alpha = 0.5f))
+                DropdownMenuItem(
+                    text = { Text(stringResource(R.string.ghost_exit), color = c.bad) },
+                    leadingIcon = { Icon(MikaIcons.Close, null, Modifier.size(18.dp), tint = c.bad) },
+                    onClick = { open = false; onExit() },
+                    modifier = Modifier.testTag("ghost-opt-exit"),
+                )
+            }
+        }
+    }
+}
+
+/** Compact Mika glass status pill displayed below TopBar while an ephemeral Ghost chat is active. */
+@Composable
+internal fun GhostModeBannerPill(
+    mode: GhostMode,
+    backdrop: GlassBackdrop?,
+    onSwitchMode: (GhostMode) -> Unit,
+    onExit: () -> Unit,
+    modifier: Modifier = Modifier,
+) {
+    if (mode == GhostMode.Off) return
+    val c = MikaTheme.colors
+    val nextMode = if (mode == GhostMode.WithMemory) GhostMode.Pure else GhostMode.WithMemory
+    Row(
+        modifier.fillMaxWidth().padding(bottom = 4.dp),
+        horizontalArrangement = androidx.compose.foundation.layout.Arrangement.Center,
+    ) {
+        GlassSurface(backdrop = backdrop, modifier = Modifier.testTag("chat-ghost-pill")) {
+            Row(
+                Modifier.padding(start = 10.dp, end = 6.dp, top = 4.dp, bottom = 4.dp),
+                verticalAlignment = Alignment.CenterVertically,
+                horizontalArrangement = androidx.compose.foundation.layout.Arrangement.spacedBy(6.dp),
+            ) {
+                Row(
+                    Modifier
+                        .clip(androidx.compose.foundation.shape.RoundedCornerShape(8.dp))
+                        .clickable(onClickLabel = stringResource(R.string.ghost_switch_mode)) { onSwitchMode(nextMode) }
+                        .padding(horizontal = 4.dp, vertical = 2.dp),
+                    verticalAlignment = Alignment.CenterVertically,
+                    horizontalArrangement = androidx.compose.foundation.layout.Arrangement.spacedBy(5.dp),
+                ) {
+                    Icon(
+                        if (mode == GhostMode.WithMemory) MikaIcons.Eye else MikaIcons.EyeOff,
+                        contentDescription = null,
+                        modifier = Modifier.size(13.dp),
+                        tint = c.accent,
+                    )
+                    Text(
+                        stringResource(
+                            if (mode == GhostMode.WithMemory) R.string.ghost_banner_with_memory else R.string.ghost_banner_pure,
+                        ),
+                        style = MikaType.Hint,
+                        color = c.ink,
+                    )
+                }
+                Box(
+                    Modifier
+                        .clip(CircleShape)
+                        .background(c.surface2)
+                        .clickable(onClickLabel = stringResource(R.string.ghost_exit), onClick = onExit)
+                        .padding(horizontal = 8.dp, vertical = 3.dp)
+                        .testTag("chat-ghost-exit"),
+                    contentAlignment = Alignment.Center,
+                ) {
+                    Row(verticalAlignment = Alignment.CenterVertically) {
+                        Icon(MikaIcons.Close, null, Modifier.size(11.dp), tint = c.ink2)
+                        Spacer(Modifier.width(3.dp))
+                        Text(stringResource(R.string.ghost_exit), style = MikaType.Hint, color = c.ink2)
+                    }
+                }
+            }
         }
     }
 }

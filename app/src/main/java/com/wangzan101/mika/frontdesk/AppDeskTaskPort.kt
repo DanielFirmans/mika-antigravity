@@ -109,6 +109,10 @@ class AppDeskTaskPort(
      */
     private fun openChild(parentConversation: String): String =
         conversations.newConversation().also { child ->
+            val parentGhost = conversations.ghostMode(parentConversation)
+            if (parentGhost != com.wangzan101.mika.chat.GhostMode.Off) {
+                conversations.registerGhost(child, parentGhost)
+            }
             conversations.setDeskParent(child, parentConversation)
             runCatching { projectOf(parentConversation) }.getOrNull()?.let { conversations.setProject(child, it) }
         }

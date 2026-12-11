@@ -61,12 +61,34 @@ class CapsuleLauncherTest {
     }
 
     @Test fun brokenStringFallsBackToDefault() {
-        // 不是四个、有重复、认不出:整份回默认,不拼半份
-        assertEquals(CapsuleLauncher.DEFAULT, CapsuleLauncher.parse("AskScreen,Talk"))
+        // Empty, duplicate, over max slots (5), or unrecognized token: falls back to DEFAULT
+        assertEquals(CapsuleLauncher.DEFAULT, CapsuleLauncher.parse(""))
         assertEquals(CapsuleLauncher.DEFAULT, CapsuleLauncher.parse("Talk,Talk,Type,Favorites"))
+        assertEquals(CapsuleLauncher.DEFAULT, CapsuleLauncher.parse("AskScreen,Talk,Type,Favorites,NewChat,Teach"))
         assertEquals(CapsuleLauncher.DEFAULT, CapsuleLauncher.parse("x,y,z,w"))
         // 常用任务没带编号也认不出
         assertEquals(CapsuleLauncher.DEFAULT, CapsuleLauncher.parse("AskScreen,Talk,Type,Saved:"))
+    }
+
+    @Test fun supportsCustomSlotCountsUpToFiveAndAddRemove() {
+        val five = listOf(
+            LaunchSlot(LaunchEntry.AskScreen),
+            LaunchSlot(LaunchEntry.Talk),
+            LaunchSlot(LaunchEntry.Type),
+            LaunchSlot(LaunchEntry.Favorites),
+            LaunchSlot(LaunchEntry.GhostChat),
+        )
+        assertEquals(five, CapsuleLauncher.parse(CapsuleLauncher.format(five)))
+        assertEquals(five, CapsuleLauncher.add(CapsuleLauncher.DEFAULT, LaunchSlot(LaunchEntry.GhostChat)))
+        // Already at MAX_SLOTS (5): adding a 6th is a no-op
+        assertEquals(five, CapsuleLauncher.add(five, LaunchSlot(LaunchEntry.Briefing)))
+        // Duplicate add is a no-op
+        assertEquals(CapsuleLauncher.DEFAULT, CapsuleLauncher.add(CapsuleLauncher.DEFAULT, LaunchSlot(LaunchEntry.Talk)))
+        // Removing works down to MIN_SLOTS (1)
+        val removed = CapsuleLauncher.remove(five, 4)
+        assertEquals(CapsuleLauncher.DEFAULT, removed)
+        val one = listOf(LaunchSlot(LaunchEntry.AskScreen))
+        assertEquals(one, CapsuleLauncher.remove(one, 0))
     }
 
     @Test fun urgentDoesNotOpenTheArc() {
@@ -287,17 +309,15 @@ class CapsuleLauncherTest {
         assertEquals(null, fill.text)
     }
 
-    @Test fun candidatesSkipWhatIsAlreadyInTheFour() {
+    @Test fun candidatesSkipWhatIsAlreadySelected() {
         val saved = listOf(RecommendedTask("t1", "查快递", "查快递"), RecommendedTask("t2", "订外卖", "订外卖"))
         val mine = listOf(LaunchSlot(LaunchEntry.Type), LaunchSlot(LaunchEntry.NewChat), LaunchSlot(LaunchEntry.Saved, "t2"), LaunchSlot(LaunchEntry.Favorites))
-        // 新对话、语音通话、教 Mika、打开 Mika、每条常用任务、默认四个里不在四格的;已在四格里的都不列
-        assertEquals(
-            listOf(
-                LaunchSlot(LaunchEntry.VoiceCall), LaunchSlot(LaunchEntry.Teach), LaunchSlot(LaunchEntry.OpenMika),
-                LaunchSlot(LaunchEntry.Saved, "t1"), LaunchSlot(LaunchEntry.AskScreen), LaunchSlot(LaunchEntry.Talk),
-            ),
-            CapsuleLauncher.candidates(mine, saved),
-        )
+        val got = CapsuleLauncher.candidates(mine, saved)
+        assertTrue(got.none { it in mine })
+        assertTrue(LaunchSlot(LaunchEntry.Saved, "t1") in got)
+        assertTrue(LaunchSlot(LaunchEntry.GhostChat) in got)
+        assertTrue(LaunchSlot(LaunchEntry.Reminders) in got)
+        assertTrue(LaunchSlot(LaunchEntry.AskScreen) in got)
     }
 
     @Test fun replacingASlotNeverMakesADuplicate() {

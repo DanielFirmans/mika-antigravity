@@ -1,5 +1,14 @@
 package com.wangzan101.mika.chat.ui
 
+import androidx.compose.animation.animateColorAsState
+import androidx.compose.animation.core.LinearEasing
+import androidx.compose.animation.core.RepeatMode
+import androidx.compose.animation.core.animateFloat
+import androidx.compose.animation.core.animateFloatAsState
+import androidx.compose.animation.core.infiniteRepeatable
+import androidx.compose.animation.core.rememberInfiniteTransition
+import androidx.compose.animation.core.snap
+import androidx.compose.animation.core.tween
 import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
@@ -42,6 +51,7 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.draw.clipToBounds
 import androidx.compose.ui.geometry.CornerRadius
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.geometry.Size
@@ -50,6 +60,8 @@ import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.Path
 import androidx.compose.ui.graphics.StrokeCap
 import androidx.compose.ui.graphics.drawscope.Stroke
+import androidx.compose.ui.graphics.drawscope.clipRect
+import androidx.compose.ui.graphics.lerp
 import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.layout.onSizeChanged
 import androidx.compose.ui.platform.LocalContext
@@ -69,6 +81,7 @@ import com.wangzan101.mika.ui.theme.MikaIcons
 import com.wangzan101.mika.ui.theme.MikaShapes
 import com.wangzan101.mika.ui.theme.MikaTheme
 import com.wangzan101.mika.ui.theme.MikaType
+import com.wangzan101.mika.ui.theme.animationsOff
 import java.time.Duration
 import java.time.Instant
 import java.time.OffsetDateTime
@@ -77,11 +90,27 @@ import kotlin.math.cos
 import kotlin.math.roundToInt
 import kotlin.math.sin
 
-private val EffortViolet = Color(0xFF7B7CFF)
-private val SliderStartBlue = Color(0xFF5C7CFA)
-private val SliderMidViolet = Color(0xFF8B5CF6)
+private val EffortBlue = Color(0xFF4D93F8)
+private val EffortViolet = Color(0xFF8B5CF6)
+private val SliderStartBlue = Color(0xFF4D93F8)
+private val SliderMidViolet = Color(0xFF9333EA)
 private val SliderEndPurple = Color(0xFFA855F7)
+private val SliderTrackGlow = Color(0xFFA855F7)
 private val ClaudeCoral = Color(0xFFE07A5F)
+
+private data class StarParticle(val yFrac: Float, val phase: Float, val brightness: Float, val speedScale: Float)
+
+private val GEMINI_STARFIELD: List<StarParticle> = List(22) { idx ->
+    val golden = 0.6180339887498949
+    val h1 = (((idx + 1) * 2654435761L) % 4294967296L).toInt().ushr(8).mod(1000) / 1000f
+    val h2 = (((idx + 1) * 29L * 2654435761L) % 4294967296L).toInt().ushr(8).mod(1000) / 1000f
+    StarParticle(
+        yFrac = 0.12f + 0.76f * ((idx * 7 % 22) / 21f),
+        phase = (((idx + 1) * golden) % 1.0).toFloat(),
+        brightness = 0.5f + 0.5f * h1,
+        speedScale = 0.85f + 0.3f * h2,
+    )
+}
 
 /** Antigravity-styled model switcher pill inside the composer bottom bar. */
 @Composable
@@ -90,7 +119,9 @@ fun MainModelChip(ui: MainModelUi, onClick: () -> Unit, onReset: () -> Unit, mod
     val rawLabel = ui.label ?: ui.globalLabel ?: return
     val c = MikaTheme.colors
     val customOverride = ui.override != null || ui.fallback
-    val (formattedName, builtInBadge) = remember(rawLabel) { formatModelDisplay(rawLabel) }
+    val (formattedName, builtInBadge) = remember(rawLabel, ui.group) {
+        if (ui.group) rawLabel to null else formatCompactModelLabel(rawLabel)
+    }
     val activeEffort = (ui.effort ?: ui.globalEffort)?.takeIf { ui.efforts.isNotEmpty() }
     val effortText = remember(activeEffort, builtInBadge) {
         (activeEffort ?: builtInBadge)?.let(::formatEffortLabel)
@@ -119,7 +150,7 @@ fun MainModelChip(ui: MainModelUi, onClick: () -> Unit, onReset: () -> Unit, mod
     ) {
         ModelFamilyIcon(modelId = rawLabel, isGroup = ui.group, size = 15.dp)
         Row(
-            Modifier.widthIn(max = 188.dp),
+            Modifier.widthIn(max = 260.dp),
             verticalAlignment = Alignment.CenterVertically,
             horizontalArrangement = Arrangement.spacedBy(5.dp),
         ) {
@@ -177,9 +208,17 @@ fun MainModelSheet(
     }
 
     val activeModelId = ui.label ?: ui.globalLabel
-    val activeBaseName = activeModelId?.let { formatModelDisplay(it).first }
-    val siblingEffortOptions = remember(ui.options, ui.override, activeModelId, activeBaseName) {
-        if (ui.efforts.isNotEmpty() || activeBaseName == null) emptyList()
+    val activeBaseKey = activeModelId?.let(::modelEffortBaseKey)
+    val activeEffortBadge = activeModelId?.let { formatModelDisplay(it).second }
+    val groupedRows = remember(ui.options, ui.override, activeEffortBadge, ui.effort, ui.globalEffort) {
+        groupModelOptions(
+            options = ui.options,
+            overrideChoice = ui.override,
+            preferredEffort = ui.effort ?: ui.globalEffort ?: activeEffortBadge,
+        )
+    }
+    val siblingEffortOptions = remember(ui.options, ui.override, activeModelId, activeBaseKey) {
+        if (ui.efforts.isNotEmpty() || activeBaseKey == null) emptyList()
         else {
             val selectedOpt = ui.options.firstOrNull { it.choice != null && it.choice == ui.override }
                 ?: ui.options.firstOrNull { (it.modelId ?: it.title) == activeModelId }
@@ -187,7 +226,7 @@ fun MainModelSheet(
             ui.options.filter { opt ->
                 !opt.group &&
                     (pid == null || opt.providerId == pid) &&
-                    formatModelDisplay(opt.modelId ?: opt.title).first == activeBaseName &&
+                    modelEffortBaseKey(opt.modelId ?: opt.title) == activeBaseKey &&
                     formatModelDisplay(opt.modelId ?: opt.title).second != null
             }.distinctBy { formatModelDisplay(it.modelId ?: it.title).second }
                 .sortedBy { siblingEffortRank(formatModelDisplay(it.modelId ?: it.title).second) }
@@ -249,7 +288,7 @@ fun MainModelSheet(
                     AntigravityModelRow(
                         title = stringResource(R.string.chat_model_chip_follow),
                         effortBadge = null,
-                        subtitle = ui.globalLabel?.let { stringResource(R.string.chat_model_follow_note, formatModelDisplay(it).first) }
+                        subtitle = ui.globalLabel?.let { stringResource(R.string.chat_model_follow_note, formatCompactModelLabel(it).first) }
                             ?: stringResource(R.string.chat_model_follow_none),
                         selected = isDefaultSelected,
                         modelId = ui.globalLabel,
@@ -259,24 +298,24 @@ fun MainModelSheet(
                     )
                 }
                 items(
-                    items = ui.options,
-                    key = { opt -> opt.choice?.toString() ?: "p:${opt.providerId}:${opt.modelId ?: opt.title}" },
-                ) { option ->
+                    items = groupedRows,
+                    key = { g ->
+                        val o = g.representative
+                        if (o.group) o.choice?.toString() ?: o.title
+                        else "g:${o.providerId}:${modelEffortBaseKey(o.modelId ?: o.title)}"
+                    },
+                ) { grouped ->
+                    val option = grouped.representative
                     val rawName = option.modelId ?: option.title
-                    val (formattedName, builtInBadge) = remember(rawName, option.group) {
-                        if (option.group) option.title to null else formatModelDisplay(rawName)
-                    }
-                    val selected = if (ui.override != null) {
-                        ui.override == option.choice
-                    } else {
-                        false
+                    val formattedName = remember(rawName, option.group) {
+                        if (option.group) option.title else formatCompactModelLabel(rawName).first
                     }
                     val sub = if (option.group) stringResource(R.string.chat_model_group_members, option.memberCount) else option.subtitle
                     AntigravityModelRow(
                         title = formattedName,
-                        effortBadge = builtInBadge?.let(::formatEffortLabel),
+                        effortBadge = grouped.badge?.let(::formatEffortLabel),
                         subtitle = sub,
-                        selected = selected,
+                        selected = grouped.selected,
                         modelId = rawName,
                         isGroup = option.group,
                         providerKind = option.providerKind,
@@ -429,9 +468,32 @@ private fun ReasoningEffortSliderSection(
     onSelectIndex: (Int) -> Unit,
 ) {
     val c = MikaTheme.colors
+    val context = LocalContext.current
+    val reduceMotion = remember(context) { animationsOff(context) }
     var widthPx by remember { mutableIntStateOf(0) }
     val clampedIndex = selectedIndex.coerceIn(0, (stopsCount - 1).coerceAtLeast(0))
-    val fraction = if (stopsCount <= 1) 1f else clampedIndex.toFloat() / (stopsCount - 1).toFloat()
+    val targetFraction = if (stopsCount <= 1) 1f else clampedIndex.toFloat() / (stopsCount - 1).toFloat()
+    val animatedFraction by animateFloatAsState(
+        targetValue = targetFraction,
+        animationSpec = if (reduceMotion) snap() else tween(durationMillis = 120),
+        label = "effort-thumb-fraction",
+    )
+    // Scale Gemini starfield speed, star density & glow with reasoning intensity across all models.
+    val energy = (0.20f + 0.80f * animatedFraction).coerceIn(0.2f, 1f)
+    val labelColor by animateColorAsState(
+        targetValue = lerp(EffortBlue, SliderEndPurple, targetFraction),
+        animationSpec = if (reduceMotion) snap() else tween(durationMillis = 180),
+        label = "effort-label-color",
+    )
+    val phase = if (reduceMotion) 0.25f else rememberInfiniteTransition(label = "gemini-effort-fx").animateFloat(
+        initialValue = 0f,
+        targetValue = 1f,
+        animationSpec = infiniteRepeatable(
+            animation = tween(durationMillis = 3600, easing = LinearEasing),
+            repeatMode = RepeatMode.Restart,
+        ),
+        label = "gemini-effort-phase",
+    ).value
 
     fun pickFromX(x: Float) {
         if (widthPx <= 0 || stopsCount <= 1) return
@@ -456,7 +518,7 @@ private fun ReasoningEffortSliderSection(
             Text(
                 text = activeLabel,
                 style = MikaType.Body.copy(fontWeight = FontWeight.SemiBold),
-                color = EffortViolet,
+                color = labelColor,
             )
         }
         Canvas(
@@ -464,6 +526,7 @@ private fun ReasoningEffortSliderSection(
                 .fillMaxWidth()
                 .height(34.dp)
                 .clip(RoundedCornerShape(17.dp))
+                .clipToBounds()
                 .onSizeChanged { widthPx = it.width }
                 .pointerInput(stopsCount, widthPx) {
                     detectTapGestures { pos -> pickFromX(pos.x) }
@@ -480,7 +543,7 @@ private fun ReasoningEffortSliderSection(
             val r = h / 2f
             val pad = r
             val usable = (size.width - 2 * pad).coerceAtLeast(1f)
-            val thumbX = pad + fraction * usable
+            val thumbX = pad + animatedFraction * usable
 
             // Inactive background capsule
             drawRoundRect(
@@ -490,8 +553,14 @@ private fun ReasoningEffortSliderSection(
                 cornerRadius = CornerRadius(r, r),
             )
 
-            // Active gradient fill bar up to thumb center
+            // Active gradient fill bar up to thumb center + subtle violet glow halo
             val fillRight = (thumbX + r * 0.4f).coerceAtMost(size.width)
+            drawRoundRect(
+                color = SliderTrackGlow.copy(alpha = 0.18f * energy),
+                topLeft = Offset.Zero,
+                size = Size((fillRight + 3.dp.toPx()).coerceAtMost(size.width), h),
+                cornerRadius = CornerRadius(r, r),
+            )
             drawRoundRect(
                 brush = Brush.horizontalGradient(
                     colors = listOf(SliderStartBlue, SliderMidViolet, SliderEndPurple),
@@ -503,16 +572,43 @@ private fun ReasoningEffortSliderSection(
                 cornerRadius = CornerRadius(r, r),
             )
 
-            // Subtle starlight specks along active gradient portion
-            val starOffsets = listOf(0.14f to 0.34f, 0.27f to 0.72f, 0.41f to 0.45f, 0.56f to 0.68f, 0.70f to 0.36f, 0.84f to 0.62f)
-            for ((rx, ry) in starOffsets) {
-                val sx = rx * size.width
-                if (sx < thumbX - r * 0.6f) {
-                    drawCircle(
-                        color = Color.White.copy(alpha = 0.72f),
-                        radius = 1.6.dp.toPx(),
-                        center = Offset(sx, ry * h),
+            // Clipped Gemini energy sweep & animated drifting starfield for every model
+            clipRect(left = 0f, top = 0f, right = fillRight, bottom = h) {
+                if (!reduceMotion && fillRight > h) {
+                    val sweepSpan = fillRight + h * 1.4f
+                    val sweepPhase = (phase * 1.5f) % 1f
+                    val sweepStart = -h * 0.7f + sweepPhase * sweepSpan
+                    drawRect(
+                        brush = Brush.linearGradient(
+                            colors = listOf(Color.Transparent, Color.White.copy(alpha = 0.24f * energy), Color.Transparent),
+                            start = Offset(sweepStart, 0f),
+                            end = Offset(sweepStart + h * 1.1f, h),
+                        ),
+                        topLeft = Offset(0f, 0f),
+                        size = Size(fillRight, h),
                     )
+                }
+
+                val activeStars = (GEMINI_STARFIELD.size * (0.35f + 0.65f * energy)).roundToInt().coerceIn(5, GEMINI_STARFIELD.size)
+                val speedFactor = 0.6f + 1.2f * energy
+                for (i in 0 until activeStars) {
+                    val star = GEMINI_STARFIELD[i]
+                    val t = if (reduceMotion) star.phase else (star.phase + phase * speedFactor * star.speedScale) % 1f
+                    val sx = (fillRight - r * 0.35f) * (1f - t)
+                    if (sx > 2.dp.toPx() && sx < thumbX - r * 0.45f) {
+                        val edgeFade = when {
+                            t < 0.14f -> t / 0.14f
+                            t > 0.85f -> (1f - t) / 0.15f
+                            else -> 1f
+                        }.coerceIn(0f, 1f)
+                        val starAlpha = (0.45f + 0.5f * star.brightness) * (0.55f + 0.45f * energy) * edgeFade
+                        val radiusPx = (1.1f + 0.9f * star.brightness).dp.toPx()
+                        drawCircle(
+                            color = Color(0xFFF5F3FF).copy(alpha = starAlpha),
+                            radius = radiusPx,
+                            center = Offset(sx, star.yFrac * h),
+                        )
+                    }
                 }
             }
 
@@ -521,14 +617,19 @@ private fun ReasoningEffortSliderSection(
                 for (i in 0 until stopsCount) {
                     val dotX = pad + (i.toFloat() / (stopsCount - 1)) * usable
                     drawCircle(
-                        color = if (i <= clampedIndex) Color.White.copy(alpha = 0.65f) else c.ink3.copy(alpha = 0.5f),
+                        color = if (i <= clampedIndex) Color.White.copy(alpha = 0.72f) else c.ink3.copy(alpha = 0.5f),
                         radius = 2.dp.toPx(),
                         center = Offset(dotX, h / 2f),
                     )
                 }
             }
 
-            // White circular thumb
+            // Luminous white circular thumb
+            drawCircle(
+                color = Color.Black.copy(alpha = 0.25f),
+                radius = r - 2.dp.toPx(),
+                center = Offset(thumbX, h / 2f + 1.dp.toPx()),
+            )
             drawCircle(
                 color = Color.White,
                 radius = r - 3.dp.toPx(),
@@ -655,25 +756,37 @@ private fun AccountQuotaSection(acct: AgyAccountUi, showAccountLabel: Boolean) {
         }
         val entries = quota?.models.orEmpty()
         if (entries.isEmpty()) {
-            val summary = quota?.summary?.takeIf { it.isNotBlank() }
+            val summary = quota?.summary?.takeIf { it.isNotBlank() && !it.trimStart().startsWith("{") }
                 ?: if (acct.quotaLoading) stringResource(R.string.model_usage_refresh)
                 else stringResource(R.string.model_usage_empty)
             Text(summary, style = MikaType.Caption, color = c.ink2)
         } else {
-            val geminiEntries = entries.filter { it.name.contains("gemini", ignoreCase = true) }
-            val claudeGptEntries = entries.filter {
-                it.name.contains("claude", ignoreCase = true) || it.name.contains("gpt", ignoreCase = true)
-            }
-            val otherEntries = entries.filter { it !in geminiEntries && it !in claudeGptEntries }
+            val groupedByName = entries.filter { !it.group.isNullOrBlank() }.groupBy { it.group!! }
+            if (groupedByName.isNotEmpty()) {
+                groupedByName.forEach { (groupName, groupEntries) ->
+                    val localizedTitle = when {
+                        groupName.contains("gemini", ignoreCase = true) -> stringResource(R.string.model_usage_gemini)
+                        groupName.contains("claude", ignoreCase = true) || groupName.contains("gpt", ignoreCase = true) -> stringResource(R.string.model_usage_claude_gpt)
+                        else -> groupName
+                    }
+                    QuotaFamilyBlock(localizedTitle, groupEntries)
+                }
+            } else {
+                val geminiEntries = entries.filter { it.name.contains("gemini", ignoreCase = true) }
+                val claudeGptEntries = entries.filter {
+                    it.name.contains("claude", ignoreCase = true) || it.name.contains("gpt", ignoreCase = true)
+                }
+                val otherEntries = entries.filter { it !in geminiEntries && it !in claudeGptEntries }
 
-            if (geminiEntries.isNotEmpty()) {
-                QuotaFamilyBlock(stringResource(R.string.model_usage_gemini), geminiEntries)
-            }
-            if (claudeGptEntries.isNotEmpty()) {
-                QuotaFamilyBlock(stringResource(R.string.model_usage_claude_gpt), claudeGptEntries)
-            }
-            if (otherEntries.isNotEmpty()) {
-                QuotaFamilyBlock(acct.label, otherEntries)
+                if (geminiEntries.isNotEmpty()) {
+                    QuotaFamilyBlock(stringResource(R.string.model_usage_gemini), geminiEntries)
+                }
+                if (claudeGptEntries.isNotEmpty()) {
+                    QuotaFamilyBlock(stringResource(R.string.model_usage_claude_gpt), claudeGptEntries)
+                }
+                if (otherEntries.isNotEmpty()) {
+                    QuotaFamilyBlock(acct.label, otherEntries)
+                }
             }
         }
     }
@@ -754,7 +867,7 @@ internal fun ModelFamilyIcon(
     }
     val lower = modelId?.lowercase(Locale.ROOT).orEmpty()
     when {
-        "gemini" in lower -> {
+        "gemini" in lower || "orch" in lower -> {
             Canvas(Modifier.size(size)) {
                 val cx = this.size.width / 2f
                 val cy = this.size.height / 2f

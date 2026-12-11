@@ -504,6 +504,11 @@ fun ChatScreen(
                                 TopBarIcon(MikaIcons.Menu, stringResource(R.string.chat_menu), "chat-menu", badge = others.isNotEmpty(), onClick = onOpenDrawer)
                             }
                             TopBarIcon(MikaIcons.New, stringResource(R.string.chat_new), "chat-new") { vm.newConversation() }
+                            GhostModeTopBarButton(
+                                mode = ui.ghostMode,
+                                onSelectMode = vm::switchGhostMode,
+                                onExit = vm::exitGhostMode,
+                            )
                         }
                     }
                     GlassSurface(backdrop = backdrop, modifier = Modifier.align(Alignment.Center), shape = TopBarShape) {
@@ -531,6 +536,12 @@ fun ChatScreen(
                         }
                     }
                 }
+                GhostModeBannerPill(
+                    mode = ui.ghostMode,
+                    backdrop = backdrop,
+                    onSwitchMode = vm::switchGhostMode,
+                    onExit = vm::exitGhostMode,
+                )
                 if (currentProject != null) {
                     Row(
                         Modifier.fillMaxWidth().padding(bottom = 4.dp),

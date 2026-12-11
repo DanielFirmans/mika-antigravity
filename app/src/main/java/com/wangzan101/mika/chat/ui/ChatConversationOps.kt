@@ -42,35 +42,47 @@ internal class ChatConversationOps(private val vm: ChatViewModel, private val se
      * 切到某个对话(任务在跑也能切):载入它的历史;它有任务在跑就让服务显示那个任务,并接上它此刻的状态。
      */
     fun switchTo(conversationId: String) {
-        if (conversationId == _ui.value.conversationId) return
-        if (_ui.value.conversationId == null) vm.clearUnnumberedMainChoice()
+        val prevId = _ui.value.conversationId
+        if (conversationId == prevId) return
+        if (prevId == null) vm.clearUnnumberedMainChoice()
         vm.drafting.cancelPendingSharedDraft()
         session.keepDraft()
         lingerJob?.cancel()
-        if (conversationId != _ui.value.conversationId) vm.live.parkLive()
+        if (conversationId != prevId) vm.live.parkLive()
+        if (prevId != null && store.isGhost(prevId)) {
+            vm.live.unpark(prevId)
+            store.clearGhostConversation(prevId)
+        }
         val past = session.saved(conversationId)
         liveIndex = -1
+        val ghost = store.ghostMode(conversationId)
         // 没有任务的对话不带别的任务的接管进度;输入内容只恢复目标对话自己的草稿。
-        _ui.update { session.restoreDraft(it.rebuildForConversation(conversationId = conversationId, exchanges = past, projectId = session.projectFor(conversationId))) }
+        _ui.update { session.restoreDraft(it.rebuildForConversation(conversationId = conversationId, ghostMode = ghost, exchanges = past, projectId = session.projectFor(conversationId))) }
         vm.refreshMainModel()
-        session.markCurrent(CurrentChat.Open(conversationId))
+        if (ghost == com.wangzan101.mika.chat.GhostMode.Off) session.markCurrent(CurrentChat.Open(conversationId))
         if (conversationId !in activeConversations.value) { vm.live.unpark(conversationId); actions.drainFollowUps(conversationId); return }
         vm.live.follow(conversationId, vm.live.unpark(conversationId))
     }
 
     /** 打开个人助手或工作流拥有的对话:只切换展示,不启动另一项工作,并保留用户草稿。 */
     fun openWorkflowConversation(conversationId: String) {
-        if (conversationId == _ui.value.conversationId) { vm.live.refresh(); return }
-        if (_ui.value.conversationId == null) vm.clearUnnumberedMainChoice()
+        val prevId = _ui.value.conversationId
+        if (conversationId == prevId) { vm.live.refresh(); return }
+        if (prevId == null) vm.clearUnnumberedMainChoice()
         vm.drafting.cancelPendingSharedDraft()
         session.keepDraft()
         lingerJob?.cancel()
         vm.live.parkLive()
+        if (prevId != null && store.isGhost(prevId)) {
+            vm.live.unpark(prevId)
+            store.clearGhostConversation(prevId)
+        }
         val past = session.saved(conversationId)
         liveIndex = -1
-        _ui.update { session.restoreDraft(it.rebuildForConversation(conversationId = conversationId, exchanges = past, projectId = session.projectFor(conversationId))) }
+        val ghost = store.ghostMode(conversationId)
+        _ui.update { session.restoreDraft(it.rebuildForConversation(conversationId = conversationId, ghostMode = ghost, exchanges = past, projectId = session.projectFor(conversationId))) }
         vm.refreshMainModel()
-        session.markCurrent(CurrentChat.Open(conversationId))
+        if (ghost == com.wangzan101.mika.chat.GhostMode.Off) session.markCurrent(CurrentChat.Open(conversationId))
         if (conversationId !in activeConversations.value) { vm.live.unpark(conversationId); return }
         vm.live.follow(conversationId, vm.live.unpark(conversationId))
     }
@@ -143,13 +155,18 @@ internal class ChatConversationOps(private val vm: ChatViewModel, private val se
     }
 
     fun newConversation(projectId: String? = null) {
-        if (_ui.value.conversationId == null) vm.clearUnnumberedMainChoice()
+        val prevId = _ui.value.conversationId
+        if (prevId == null) vm.clearUnnumberedMainChoice()
         val validProject = projectId?.takeIf { projectStore == null || projectStore.get(it) != null }
         vm.drafting.cancelPendingSharedDraft()
         session.keepDraft()
         // 别的任务可能还在跑:先给新对话编号,它的状态就不会被当成这个对话的
         lingerJob?.cancel()
         vm.live.parkLive()
+        if (prevId != null && store.isGhost(prevId)) {
+            vm.live.unpark(prevId)
+            store.clearGhostConversation(prevId)
+        }
         liveIndex = -1
         val fresh = store.newConversation()
         workspaceResolver?.setDraftProject(fresh, validProject)
@@ -157,6 +174,63 @@ internal class ChatConversationOps(private val vm: ChatViewModel, private val se
         vm.refreshMainModel()
         // 还没说过话:胶囊上是一张新对话卡片(编号等说出来再定,见 begin)
         session.markCurrent(CurrentChat.Fresh)
+    }
+
+    /** Starts an ephemeral RAM-only incognito (Ghost) conversation without saving to disk or memory. */
+    fun openGhostConversation(mode: com.wangzan101.mika.chat.GhostMode = com.wangzan101.mika.chat.GhostMode.WithMemory) {
+        if (mode == com.wangzan101.mika.chat.GhostMode.Off) {
+            exitGhostMode()
+            return
+        }
+        val prevId = _ui.value.conversationId
+        val prevInput = _ui.value.input
+        if (prevId == null) vm.clearUnnumberedMainChoice()
+        vm.drafting.cancelPendingSharedDraft()
+        session.keepDraft()
+        lingerJob?.cancel()
+        vm.live.parkLive()
+        if (prevId != null && store.isGhost(prevId)) {
+            vm.live.unpark(prevId)
+            store.clearGhostConversation(prevId)
+        }
+        liveIndex = -1
+        val ghostId = store.newGhostConversation(mode)
+        _ui.update {
+            it.rebuildForConversation(
+                conversationId = ghostId,
+                ghostMode = mode,
+                input = if (_ui.value.ghostMode != com.wangzan101.mika.chat.GhostMode.Off && _ui.value.exchanges.isEmpty()) prevInput else "",
+            )
+        }
+        vm.refreshMainModel()
+    }
+
+    /** Switches Ghost sub-mode (empty session updates in-place; active session starts clean in new mode). */
+    fun switchGhostMode(mode: com.wangzan101.mika.chat.GhostMode) {
+        if (mode == com.wangzan101.mika.chat.GhostMode.Off) {
+            exitGhostMode()
+            return
+        }
+        val current = _ui.value
+        val id = current.conversationId
+        if (id != null && store.isGhost(id) && current.exchanges.isEmpty()) {
+            store.setGhostMode(id, mode)
+            _ui.update { it.copy(ghostMode = mode) }
+            return
+        }
+        openGhostConversation(mode)
+    }
+
+    /** Wipes RAM state of the active Ghost conversation and returns to a clean normal chat. */
+    fun exitGhostMode() {
+        val currentId = _ui.value.conversationId
+        if (currentId != null && store.isGhost(currentId)) {
+            actions.cancel()
+            vm.desking?.stopAll()
+            vm.live.unpark(currentId)
+            store.clearGhostConversation(currentId)
+        }
+        newConversation()
     }
 
     /** 屏上这个对话此刻有没有任务在跑或排队。 */

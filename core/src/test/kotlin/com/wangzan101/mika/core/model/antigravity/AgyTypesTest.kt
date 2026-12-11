@@ -77,5 +77,41 @@ class AgyTypesTest {
         assertNotNull(quota)
         assertTrue(quota.summary.contains("Google AI Pro"))
         assertTrue(quota.summary.contains("85%"))
+
+        val groupedJson = """{
+            "conversation_id":"",
+            "status":"SUCCESS",
+            "command":{
+                "name":"usage",
+                "data":{
+                    "groups":[
+                        {
+                            "name":"Gemini Models",
+                            "buckets":[
+                                {"id":"gemini-weekly","window":"weekly","remaining_fraction":0.64576,"reset_time":"2026-12-17T13:59:37Z"},
+                                {"id":"gemini-5h","window":"5h","remaining_fraction":0.76114,"reset_time":"2026-12-11T10:16:48Z"}
+                            ]
+                        },
+                        {
+                            "name":"Claude and GPT models",
+                            "buckets":[
+                                {"id":"3p-weekly","window":"weekly","remaining_fraction":0.5,"reset_time":"2026-12-18T01:13:09Z"},
+                                {"id":"3p-5h","window":"5h","remaining_fraction":1}
+                            ]
+                        }
+                    ]
+                }
+            }
+        }""".trimIndent()
+        val parsed = AgyQuotaParser.parse(groupedJson)
+        assertEquals(4, parsed.models.size)
+        assertEquals("Gemini Models", parsed.models[0].group)
+        assertEquals("Weekly limit", parsed.models[0].name)
+        assertEquals(65, parsed.models[0].remainingPercent)
+        assertEquals("2026-12-17T13:59:37Z", parsed.models[0].resetAt)
+        assertEquals("Claude and GPT models", parsed.models[2].group)
+        assertEquals(50, parsed.models[2].remainingPercent)
+        assertEquals(100, parsed.models[3].remainingPercent)
+        assertTrue(!parsed.summary.contains("{"))
     }
 }

@@ -182,7 +182,9 @@ internal fun formatModelDisplay(rawId: String): Pair<String, String?> {
     val lower = base.lowercase(Locale.ROOT)
     val shouldHumanize = lower.startsWith("gemini-") ||
         lower.startsWith("claude-") ||
-        lower.startsWith("gpt-")
+        lower.startsWith("gpt-") ||
+        lower.startsWith("orchestrator-") ||
+        lower.startsWith("orch-")
     if (!shouldHumanize || '/' in base) {
         return trimmed to null
     }
@@ -200,11 +202,107 @@ internal fun formatModelDisplay(rawId: String): Pair<String, String?> {
         }
         out += when (cur.lowercase(Locale.ROOT)) {
             "gpt" -> "GPT"
+            "orch" -> "Orchestrator"
             else -> cur.replaceFirstChar { ch -> if (ch.isLowerCase()) ch.titlecase(Locale.ROOT) else ch.toString() }
         }
         i++
     }
     return out.joinToString(" ").ifEmpty { base } to badge
+}
+
+/**
+ * Formats compact Antigravity pill & sheet labels without redundant family names:
+ * - `gemini-4-neon-high` -> `("Neon 4", "High")`
+ * - `orchestrator-neon-xhigh` / `Orchestrator (Neon)` -> `("Orch Neon", "Extra High" / null)`
+ * - `claude-sonnet-5-5-high` -> `("Sonnet 5.5", "High")`
+ */
+internal fun formatCompactModelLabel(rawId: String): Pair<String, String?> {
+    val trimmed = rawId.trim()
+    if (trimmed.isEmpty()) return "" to null
+    if (trimmed.startsWith("Orchestrator", ignoreCase = true)) {
+        val inner = trimmed.removePrefix("Orchestrator").removePrefix("orchestrator").trim()
+            .removePrefix("(").removeSuffix(")").trim()
+        val label = if (inner.isEmpty()) "Orch" else "Orch $inner"
+        return label to null
+    }
+
+    val (full, badge) = formatModelDisplay(trimmed)
+    val tokens = full.split(' ').filter { it.isNotEmpty() }
+    val compact = when {
+        tokens.size >= 3 && tokens[0].equals("Gemini", ignoreCase = true) && tokens[1].any(Char::isDigit) -> {
+            // Turn "Gemini 4 Neon" into "Neon 4", "Gemini 2.5 Pro" into "Pro 2.5".
+            (tokens.drop(2) + tokens[1]).joinToString(" ")
+        }
+        tokens.size >= 2 && tokens[0].equals("Gemini", ignoreCase = true) -> {
+            tokens.drop(1).joinToString(" ")
+        }
+        tokens.size >= 2 && tokens[0].equals("Orchestrator", ignoreCase = true) -> {
+            "Orch " + tokens.drop(1).joinToString(" ")
+        }
+        tokens.size >= 2 && tokens[0].equals("Claude", ignoreCase = true) -> {
+            tokens.drop(1).joinToString(" ")
+        }
+        else -> full
+    }
+    return compact.ifEmpty { full } to badge
+}
+
+/** Canonical base key used to collapse effort-suffixed variants (`-low`, `-medium`, `-high`, `-xhigh`) into 1 picker row. */
+internal fun modelEffortBaseKey(rawId: String): String {
+    val trimmed = rawId.trim()
+    if ('/' in trimmed) return trimmed
+    val known = KNOWN_EFFORT_SUFFIXES.keys.firstOrNull { suffix ->
+        trimmed.endsWith("-$suffix", ignoreCase = true)
+    } ?: return trimmed
+    return trimmed.dropLast(known.length + 1)
+}
+
+internal data class GroupedModelOption(
+    val representative: MainModelOption,
+    val variants: List<MainModelOption>,
+    val selected: Boolean,
+    val badge: String?,
+)
+
+/** Groups sibling effort variants of each provider model into a single picker row. */
+internal fun groupModelOptions(
+    options: List<MainModelOption>,
+    overrideChoice: ModelChoice?,
+    preferredEffort: String? = null,
+): List<GroupedModelOption> {
+    data class BucketKey(val group: Boolean, val providerId: String?, val baseKey: String)
+    val grouped = LinkedHashMap<BucketKey, MutableList<MainModelOption>>()
+    for (opt in options) {
+        val key = if (opt.group) {
+            BucketKey(true, null, opt.choice?.toString() ?: opt.title)
+        } else {
+            BucketKey(false, opt.providerId, modelEffortBaseKey(opt.modelId ?: opt.title))
+        }
+        grouped.getOrPut(key) { ArrayList(4) }.add(opt)
+    }
+
+    val normalizedPref = preferredEffort?.lowercase(Locale.ROOT)?.let {
+        if (it == "xhigh") "extra high" else it
+    }
+    return grouped.values.map { variants ->
+        val selectedVariant = variants.firstOrNull { overrideChoice != null && overrideChoice == it.choice }
+        val rep = selectedVariant
+            ?: normalizedPref?.let { pref ->
+                variants.firstOrNull { v ->
+                    formatModelDisplay(v.modelId ?: v.title).second?.equals(pref, ignoreCase = true) == true
+                }
+            }
+            ?: variants.firstOrNull { formatModelDisplay(it.modelId ?: it.title).second.equals("High", ignoreCase = true) }
+            ?: variants.firstOrNull { formatModelDisplay(it.modelId ?: it.title).second.equals("Medium", ignoreCase = true) }
+            ?: variants.first()
+        val badge = if (rep.group) null else formatCompactModelLabel(rep.modelId ?: rep.title).second
+        GroupedModelOption(
+            representative = rep,
+            variants = variants,
+            selected = selectedVariant != null,
+            badge = badge,
+        )
+    }
 }
 
 private val KNOWN_EFFORT_SUFFIXES = linkedMapOf(

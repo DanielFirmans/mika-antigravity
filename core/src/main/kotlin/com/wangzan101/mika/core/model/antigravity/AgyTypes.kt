@@ -18,8 +18,10 @@ import kotlinx.serialization.json.JsonElement
 import kotlinx.serialization.json.JsonObject
 import kotlinx.serialization.json.JsonPrimitive
 import kotlinx.serialization.json.contentOrNull
+import kotlinx.serialization.json.doubleOrNull
 import kotlinx.serialization.json.intOrNull
 import kotlinx.serialization.json.jsonObject
+import kotlin.math.roundToInt
 
 /** Metadata for a model exposed by the official Google Antigravity CLI (`agy`). */
 data class AgyModelInfo(
@@ -147,6 +149,8 @@ data class AgyQuotaEntry(
     val name: String,
     val remainingPercent: Int? = null,
     val resetAt: String? = null,
+    val group: String? = null,
+    val window: String? = null,
 )
 
 data class AgyQuotaInfo(
@@ -166,27 +170,92 @@ object AgyQuotaParser {
         val parsed = runCatching { JSON.parseToJsonElement(jsonSlice) }.getOrNull()
         val entries = mutableListOf<AgyQuotaEntry>()
         if (parsed is JsonObject) {
-            val arr = (parsed["models"] ?: parsed["quotas"] ?: parsed["items"]) as? JsonArray
-            arr?.forEach { item ->
-                val o = item as? JsonObject ?: return@forEach
-                val name = ((o["model"] ?: o["name"] ?: o["id"]) as? JsonPrimitive)?.contentOrNull ?: return@forEach
-                val pct = ((o["remainingPercent"] ?: o["remaining_percent"] ?: o["remainingPercentage"] ?: o["remaining"]) as? JsonPrimitive)?.intOrNull
-                val reset = ((o["resetTime"] ?: o["reset_at"] ?: o["resetAt"]) as? JsonPrimitive)?.contentOrNull
-                entries += AgyQuotaEntry(name, pct, reset)
-            }
-            val plan = ((parsed["plan"] ?: parsed["tier"] ?: parsed["subscription"]) as? JsonPrimitive)?.contentOrNull
-            val parts = buildList {
-                if (!plan.isNullOrBlank()) add(plan)
-                entries.take(4).forEach { e ->
-                    val pct = e.remainingPercent?.let { "$it%" } ?: "?"
-                    add("${e.name}: $pct")
+            val commandData = (parsed["command"] as? JsonObject)?.get("data") as? JsonObject
+            val groups = (commandData?.get("groups") ?: parsed["groups"]) as? JsonArray
+            groups?.forEach { groupEl ->
+                val g = groupEl as? JsonObject ?: return@forEach
+                val groupName = g.str("name")?.takeIf { it.isNotBlank() }
+                val buckets = g["buckets"] as? JsonArray ?: return@forEach
+                buckets.forEach { bucketEl ->
+                    val b = bucketEl as? JsonObject ?: return@forEach
+                    val window = b.str("window") ?: b.str("id")
+                    val bucketName = when (window?.lowercase()) {
+                        "weekly" -> "Weekly limit"
+                        "5h" -> "5h limit"
+                        else -> (b.str("name") ?: window ?: "Limit")
+                            .removeSuffix(" Remaining")
+                            .removeSuffix(" remaining")
+                    }
+                    val fraction = b.numDouble("remaining_fraction") ?: b.numDouble("remainingFraction")
+                    val pct = fraction?.let { (it * 100.0).roundToInt().coerceIn(0, 100) }
+                        ?: b.numInt("remainingPercent")
+                        ?: b.numInt("remaining_percent")
+                        ?: b.numInt("remainingPercentage")
+                        ?: b.numInt("remaining")
+                    val reset = b.str("reset_time") ?: b.str("resetTime") ?: b.str("reset_at") ?: b.str("resetAt")
+                    entries += AgyQuotaEntry(
+                        name = bucketName,
+                        remainingPercent = pct,
+                        resetAt = reset,
+                        group = groupName,
+                        window = window,
+                    )
                 }
             }
-            if (parts.isNotEmpty()) return AgyQuotaInfo(parts.joinToString(" · "), clean, entries)
+
+            if (entries.isEmpty()) {
+                val arr = (parsed["models"] ?: parsed["quotas"] ?: parsed["items"]) as? JsonArray
+                arr?.forEach { item ->
+                    val o = item as? JsonObject ?: return@forEach
+                    val name = o.str("model") ?: o.str("name") ?: o.str("id") ?: return@forEach
+                    val pct = o.numInt("remainingPercent")
+                        ?: o.numInt("remaining_percent")
+                        ?: o.numInt("remainingPercentage")
+                        ?: o.numInt("remaining")
+                    val reset = o.str("resetTime") ?: o.str("reset_at") ?: o.str("resetAt")
+                    entries += AgyQuotaEntry(name, pct, reset)
+                }
+            }
+
+            val plan = parsed.str("plan") ?: parsed.str("tier") ?: parsed.str("subscription")
+            val summary = buildSummary(plan, entries, parsed)
+            return AgyQuotaInfo(summary, clean, entries)
         }
         val firstLine = clean.lineSequence().map { it.trim() }.firstOrNull { it.isNotEmpty() }.orEmpty()
         return AgyQuotaInfo(firstLine.ifEmpty { "OK" }, clean, entries)
     }
+
+    private fun buildSummary(plan: String?, entries: List<AgyQuotaEntry>, root: JsonObject): String {
+        val grouped = entries.filter { it.group != null }.groupBy { it.group!! }
+        if (grouped.isNotEmpty()) {
+            return grouped.entries.take(2).joinToString(" · ") { (group, list) ->
+                val shortGroup = group.replace(" Models", "").replace(" models", "")
+                val buckets = list.take(2).joinToString(", ") { e ->
+                    val label = if (e.window == "5h") "5h" else if (e.window == "weekly") "Weekly" else e.name
+                    val pct = e.remainingPercent?.let { "$it%" } ?: "?"
+                    "$label $pct"
+                }
+                "$shortGroup: $buckets"
+            }
+        }
+        val parts = buildList {
+            if (!plan.isNullOrBlank()) add(plan)
+            entries.take(4).forEach { e ->
+                val pct = e.remainingPercent?.let { "$it%" } ?: "?"
+                add("${e.name}: $pct")
+            }
+        }
+        if (parts.isNotEmpty()) return parts.joinToString(" · ")
+        val textResponse = root.str("response")?.trim()?.replace("\t", " ")
+        if (!textResponse.isNullOrBlank()) {
+            return textResponse.lineSequence().map { it.trim() }.filter { it.isNotEmpty() }.take(2).joinToString(" · ")
+        }
+        return root.str("status")?.takeIf { it.isNotBlank() } ?: "OK"
+    }
+
+    private fun JsonObject.str(key: String): String? = (this[key] as? JsonPrimitive)?.contentOrNull
+    private fun JsonObject.numInt(key: String): Int? = (this[key] as? JsonPrimitive)?.intOrNull
+    private fun JsonObject.numDouble(key: String): Double? = (this[key] as? JsonPrimitive)?.doubleOrNull
 }
 
 /** Parsed NDJSON event emitted by `agy --output-format stream-json`. */

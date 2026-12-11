@@ -51,6 +51,8 @@ private fun refused(ctx: ToolContext, a: Args, error: String, message: String): 
 
 /** 记忆和用户本次说过的话都给了才提供。 */
 private fun memoryOn(ctx: ToolContext) = ctx.config.memory != null && ctx.config.utterances != null
+private fun memoryReadOn(ctx: ToolContext) = ctx.config.memory != null && (ctx.config.utterances != null || ctx.config.memoryReadOnly)
+private fun memoryWriteOn(ctx: ToolContext) = !ctx.config.memoryReadOnly && memoryOn(ctx)
 
 internal object MemorySearch : AgentTool {
     override val verb = Verb.MemorySearch
@@ -61,7 +63,7 @@ internal object MemorySearch : AgentTool {
         Prompts.tool("memory_search"),
         mapOf("query" to str("Words to look for, 1-100 characters.")), listOf("query"))
 
-    override fun available(ctx: ToolContext) = memoryOn(ctx)
+    override fun available(ctx: ToolContext) = memoryReadOn(ctx)
 
     override suspend fun execute(a: Args, ctx: ToolContext): ToolExecution {
         val q = a.str("query", max = 100)!!
@@ -111,9 +113,10 @@ internal object MemorySave : AgentTool {
             },
         ), listOf("kind", "content", "quote"))
 
-    override fun available(ctx: ToolContext) = memoryOn(ctx)
+    override fun available(ctx: ToolContext) = memoryWriteOn(ctx)
 
     override suspend fun execute(a: Args, ctx: ToolContext): ToolExecution {
+        if (ctx.config.memoryReadOnly) return fail("memory_read_only", "Memory is read-only in this session.", recoverable = false)
         val kind = a.str("kind")!!.let { k -> MemoryKind.entries.find { it.name == k } ?: throw ArgError("kind", "must be fact, preference or procedure") }
         val content = a.str("content", max = MemoryStore.MAX_CONTENT)!!
         val quote = a.str("quote", max = 1000)!!
@@ -175,9 +178,10 @@ internal object MemoryEdit : AgentTool {
             },
         ), listOf("op", "id", "quote"))
 
-    override fun available(ctx: ToolContext) = memoryOn(ctx)
+    override fun available(ctx: ToolContext) = memoryWriteOn(ctx)
 
     override suspend fun execute(a: Args, ctx: ToolContext): ToolExecution {
+        if (ctx.config.memoryReadOnly) return fail("memory_read_only", "Memory is read-only in this session.", recoverable = false)
         val op = a.str("op")!!
         val id = a.str("id", max = 200)!!
         val quote = a.str("quote", max = 1000)!!

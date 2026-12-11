@@ -298,6 +298,11 @@ internal fun launchIcon(entry: LaunchEntry): ImageVector = when (entry) {
     LaunchEntry.OpenMika -> MikaIcons.External
     LaunchEntry.Saved -> MikaIcons.Bookmark
     LaunchEntry.MiniApp -> MikaIcons.Apps
+    LaunchEntry.GhostChat -> MikaIcons.EyeOff
+    LaunchEntry.MeetingNotes -> MikaIcons.Mic
+    LaunchEntry.QuickCapture -> MikaIcons.Spark
+    LaunchEntry.Briefing -> MikaIcons.Clock
+    LaunchEntry.Reminders -> MikaIcons.Bell
 }
 
 private val ArcText = TextStyle(fontSize = 12.5.sp, lineHeight = 16.sp, fontWeight = FontWeight.SemiBold)

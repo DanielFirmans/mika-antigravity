@@ -103,6 +103,8 @@ fun toolDispatcher(
     profile: ProfileStore? = null,
     /** 用户本次说过的话,memory_save / memory_edit 的引文据此校验;AgentLoop 往里加。 */
     utterances: UserUtterances? = null,
+    /** When true, memory and profile cannot be saved or modified during this run. */
+    memoryReadOnly: Boolean = false,
     /** 本次任务所在的对话;记进记忆的出处。 */
     conversationId: String? = null,
     /** Linux 沙箱;设备支持时提供沙箱工具(没准备好时工具调用会等它)。 */
@@ -128,6 +130,7 @@ fun toolDispatcher(
     /** 存下一个定时任务,并说明能不能准时(见 [Scheduled])。 */
     scheduleTrigger: ((TriggerDefinition) -> Scheduled)? = null,
     scheduleAdmin: ScheduleAdmin? = null,
+    reminders: com.wangzan101.mika.core.trigger.ReminderPort? = null,
     childHost: ChildRunHost? = null,
     /** 这个对话里用户发来的屏幕;给了而这次的话或之前几轮里带着屏幕时提供 view_user_screen。 */
     userScreens: UserScreenSource? = null,
@@ -211,8 +214,8 @@ fun toolDispatcher(
             !runSpec.readOnly && runSpec.provenance.origin != com.wangzan101.mika.core.run.RunOrigin.Child &&
             (runSpec.capabilities == null || "sandbox" in runSpec.capabilities)
     }?.let { com.wangzan101.mika.core.cap.sandbox.WorkspaceScreenshots(it, workspace) }
-    val config = ToolConfig(visionEnabled, skills, recordFrames, vision, inlineScreen, adaptiveVision, memory, profile, utterances, conversationId,
-        imageOps, scheduleTrigger, scheduleAdmin, runSpec, childHost, userScreens, personalSkills, selfConfig, runRecords, webSearch, self, selfOperate,
+    val config = ToolConfig(visionEnabled, skills, recordFrames, vision, inlineScreen, adaptiveVision, memory, profile, utterances, memoryReadOnly, conversationId,
+        imageOps, scheduleTrigger, scheduleAdmin, reminders, runSpec, childHost, userScreens, personalSkills, selfConfig, runRecords, webSearch, self, selfOperate,
         screenshotStore?.let { store -> { path, png -> store.save(path, png) } }, taskMemory = taskMemory, notices = notices, skillFetch = skillFetch, webFetch = webFetch)
     val providers: List<CapabilityProvider> = listOf(
         object : CapabilityProvider {

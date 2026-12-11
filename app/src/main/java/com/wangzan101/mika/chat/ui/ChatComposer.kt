@@ -336,8 +336,12 @@ internal fun Composer(
                                 Icon(MikaIcons.Plus, label, Modifier.size(18.dp), tint = c.ink)
                             }
                         }
-                        MainModelChip(mainModel, onClick = onMainModel, onReset = onResetMainModel, Modifier.weight(1f, fill = false))
-                        Spacer(Modifier.weight(1f))
+                        Box(
+                            Modifier.weight(1f),
+                            contentAlignment = Alignment.CenterStart,
+                        ) {
+                            MainModelChip(mainModel, onClick = onMainModel, onReset = onResetMainModel)
+                        }
                         // 话筒常驻:按住才听(或Tap模式单击),键盘出来以后长按输入框留给系统选字
                         if (vh != null) {
                             if (tapToTalk) {

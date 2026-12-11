@@ -11,7 +11,7 @@ import com.wangzan101.mika.settings.TaskTemplate
  * 点开胶囊后扇形里能放进固定四格的入口;[Saved] 是某一条常用任务、[MiniApp] 是某一个小应用(编号都在 [LaunchSlot.taskId])。
  * 只往后加:存下的写法按名字认,旧的写法照旧读得回。
  */
-enum class LaunchEntry { AskScreen, Talk, Type, Favorites, NewChat, VoiceCall, Teach, OpenMika, Saved, MiniApp;
+enum class LaunchEntry { AskScreen, Talk, Type, Favorites, NewChat, VoiceCall, Teach, OpenMika, Saved, MiniApp, GhostChat, MeetingNotes, QuickCapture, Briefing, Reminders;
     /** 这一格要带编号([LaunchSlot.taskId]):常用任务、小应用。 */
     val hasId: Boolean get() = this == Saved || this == MiniApp
 }
@@ -70,12 +70,14 @@ object CapsuleLauncher {
     /** 没设过、读不出时的四格:问这一屏、说话、打字、常用任务。 */
     val DEFAULT: List<LaunchSlot> = listOf(LaunchEntry.AskScreen, LaunchEntry.Talk, LaunchEntry.Type, LaunchEntry.Favorites).map { LaunchSlot(it) }
 
-    private const val SLOTS = 4
+    const val MIN_SLOTS = 1
+    const val MAX_SLOTS = 5
 
-    /** 读回存下的四格(格式见 [format]);读不出、不是四个、有重复时整份回 [DEFAULT],不拼半份。 */
+    /** Parses 1..5 unique popup slots; returns [DEFAULT] if empty, over-limit, duplicate, or invalid. */
     fun parse(raw: String?): List<LaunchSlot> {
-        val slots = raw?.split(',')?.map { slot(it) ?: return DEFAULT } ?: return DEFAULT
-        return if (slots.size == SLOTS && slots.distinct().size == SLOTS) slots else DEFAULT
+        val tokens = raw?.split(',')?.filter { it.isNotEmpty() } ?: return DEFAULT
+        val slots = tokens.map { slot(it) ?: return DEFAULT }
+        return if (slots.size in MIN_SLOTS..MAX_SLOTS && slots.distinct().size == slots.size) slots else DEFAULT
     }
 
     /** 存成 `AskScreen,Talk,Type,Saved:<编号>`;小应用那格是 `MiniApp:<编号>`。 */
@@ -200,20 +202,42 @@ object CapsuleLauncher {
     fun savedAction(task: RecommendedTask): SavedAction =
         if (task.fillIn && TaskTemplate.fields(task.prompt).isNotEmpty()) SavedAction.Fill else SavedAction.Send
 
-    /** 能换进固定四格、又不在默认四个里的入口(常用任务另算,见 [candidates])。 */
-    private val EXTRA = listOf(LaunchEntry.NewChat, LaunchEntry.VoiceCall, LaunchEntry.Teach, LaunchEntry.OpenMika).map { LaunchSlot(it) }
+    /** Additional built-in popup entries beyond [DEFAULT] (customizable up to [MAX_SLOTS]). */
+    private val EXTRA = listOf(
+        LaunchEntry.NewChat,
+        LaunchEntry.VoiceCall,
+        LaunchEntry.Teach,
+        LaunchEntry.OpenMika,
+        LaunchEntry.GhostChat,
+        LaunchEntry.MeetingNotes,
+        LaunchEntry.QuickCapture,
+        LaunchEntry.Briefing,
+        LaunchEntry.Reminders,
+    ).map { LaunchSlot(it) }
 
     /**
-     * 设置里点了一格时能换成什么:新对话、语音通话、教 Mika、打开 Mika、每条常用任务([saved])、默认四个里此刻不在四格的。
-     * 已在四格里的(包括点的这一格自己)不列,换上去不会和别格撞。
+     * 设置里点了一格时能换成什么:新对话、语音通话、教 Mika、打开 Mika、Ghost、会议记录、速记、简报、提醒、每条常用任务([saved])、默认里不在已选的。
+     * 已选的(包括点的这一格自己)不列,换上去不会和别格撞。
      */
     fun candidates(slots: List<LaunchSlot>, saved: List<RecommendedTask>): List<LaunchSlot> =
         (EXTRA + saved.map { LaunchSlot(LaunchEntry.Saved, it.id) } + DEFAULT).filter { it !in slots }.distinct()
 
-    /** 第 [index] 格换成 [slot]。[slot] 已在别格、[index] 不在四格里时原样返回:存下的总是四个不重复的(否则 [parse] 会整份回默认)。 */
+    /** 第 [index] 格换成 [slot]。[slot] 已在别格、[index] 越界时原样返回:存下总是唯一不重复。 */
     fun replace(slots: List<LaunchSlot>, index: Int, slot: LaunchSlot): List<LaunchSlot> {
         if (index !in slots.indices || slots.withIndex().any { (i, s) -> i != index && s == slot }) return slots
         return slots.toMutableList().also { it[index] = slot }
+    }
+
+    /** Appends [slot] if currently under [MAX_SLOTS] and not already present. */
+    fun add(slots: List<LaunchSlot>, slot: LaunchSlot): List<LaunchSlot> {
+        if (slots.size >= MAX_SLOTS || slot in slots) return slots
+        return slots + slot
+    }
+
+    /** Removes slot at [index] while preserving at least [MIN_SLOTS]. */
+    fun remove(slots: List<LaunchSlot>, index: Int): List<LaunchSlot> {
+        if (slots.size <= MIN_SLOTS || index !in slots.indices) return slots
+        return slots.filterIndexed { i, _ -> i != index }
     }
 
     /** 一格在设置列表里的编号(拖动排序用),和存下的写法一样,例如 `Type`、`Saved:<编号>`、`MiniApp:<编号>`;四格不重复,编号也不重复。 */
@@ -247,5 +271,10 @@ object CapsuleLauncher {
         LaunchEntry.Saved -> tr(R.string.recommendations_title)
         // 小应用那格用它的名字,见 [items];名字还没读到时用这个
         LaunchEntry.MiniApp -> tr(R.string.miniapp_flag_title)
+        LaunchEntry.GhostChat -> tr(R.string.ghost_mode_short)
+        LaunchEntry.MeetingNotes -> tr(R.string.drawer_meeting)
+        LaunchEntry.QuickCapture -> tr(R.string.drawer_quick_capture)
+        LaunchEntry.Briefing -> tr(R.string.drawer_briefing)
+        LaunchEntry.Reminders -> tr(R.string.reminders_title)
     }
 }
