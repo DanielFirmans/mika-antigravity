@@ -190,14 +190,24 @@ internal suspend fun TaskRun.assemblePrompt(a: RunAssembly, priorTurns: List<Tur
     // 人格是设置里选的在用的那一套,对所有对话一样;条件检查是内部只读 JSON 检查,不继承人格。
     // 评测换掉模型来源时也不带(和备援链一样):这台设备上选了什么人格不该改变评测结果。
     // 对话旁文件里以前存的绑定不再读。
-    val persona = if (conditionCheck || !FeatureFlags.get(service).persona() ||
-        env.modelFactory !== TaskEnvironment.defaultModelFactory) null
+    val personasEnabled = !conditionCheck && env.modelFactory === TaskEnvironment.defaultModelFactory
+    val persona = if (!personasEnabled || !FeatureFlags.get(service).persona()) null
     else (service.application as MikaApp).personas.active()
+    val mikaApp = service.application as MikaApp
+    val focus = if (!personasEnabled) null else mikaApp.focusProfiles.active()
+    val obsidianSnippet = if (personasEnabled && mikaApp.obsidian.canSearchVault()) {
+        withContext(Dispatchers.IO) { mikaApp.obsidian.searchVault(goal, maxChars = 900) }
+    } else null
     // 称呼是助理的自称(默认 Mika):身份句和人格层的固定头都用它。
     val assistant = PersonaPrompt.nickname(persona?.nickname)
-    // 人格拼在身份、准则、通用规则之后;子任务和主任务用同一份。
-    // 选项全默认、正文也为空时没有可拼的层。
-    val personaLayer = persona?.let { PersonaPrompt.layer(it.name, it.prompt, it.style, assistant) }
+    val mergedPrompt = listOfNotNull(
+        persona?.prompt?.takeIf { it.isNotBlank() },
+        focus?.promptBlock()?.takeIf { it.isNotBlank() },
+        obsidianSnippet?.let { "Relevant Obsidian Vault Notes:\n$it" },
+    ).joinToString("\n\n")
+    val style = persona?.style ?: com.wangzan101.mika.core.prompt.PersonaStyle.DEFAULT
+    val personaLayer = if (mergedPrompt.isBlank() && style.isDefault) null
+    else PersonaPrompt.layer(persona?.name ?: focus?.name ?: "Focus", mergedPrompt, style, assistant)
     val appLang = AppLanguage.current(service)
     val promptWithPersona = SystemPrompt.withPersona(SystemPrompt.identity(assistant), personaLayer)
     // 群里那一轮:告诉模型这是群聊、说话的是不是用户本人

@@ -64,6 +64,7 @@ class MikaColors(
     /** 图表的网格线。 */
     val grid: Color,
     val isDark: Boolean,
+    val isAmoled: Boolean = false,
 ) {
     /** 换一种强调色,其余不变;淡底的透明度和原来一样(浅色 10%、深色 16%)。 */
     fun withAccent(accent: Color, onAccent: Color) = MikaColors(
@@ -72,7 +73,7 @@ class MikaColors(
         ok = ok, okSoft = okSoft, warn = warn, warnSolid = warnSolid, warnSoft = warnSoft, bad = bad, badSoft = badSoft,
         neutralSoft = neutralSoft, answer = answer, greySoft = greySoft, glass = glass, glassEdge = glassEdge,
         cardShadow = cardShadow, floatShadow = floatShadow, thumb = thumb, series = series, seriesOther = seriesOther,
-        grid = grid, isDark = isDark,
+        grid = grid, isDark = isDark, isAmoled = isAmoled,
     )
 
     /**
@@ -80,32 +81,46 @@ class MikaColors(
      * 深色下回答是比页面亮一级的实色。实色不叠透明黑,避免发灰发脏。
      */
     fun forChat(): MikaColors {
-        val page = if (isDark) bg else surface
+        val page = when {
+            isAmoled -> Color(0xFF000000)
+            isDark -> bg
+            else -> surface
+        }
         return MikaColors(
             bg = page, surface = surface, fill = fill, ink = ink, ink2 = ink2, ink3 = ink3, inkSoft = inkSoft, hair = hair, edge = edge,
             accent = accent, accentSoft = accentSoft, onAccent = onAccent,
             ok = ok, okSoft = okSoft, warn = warn, warnSolid = warnSolid, warnSoft = warnSoft, bad = bad, badSoft = badSoft,
-            neutralSoft = neutralSoft, answer = if (isDark) Color(0xFF1C1C1F) else Color(0xFFF4F5F7), greySoft = greySoft,
+            neutralSoft = neutralSoft,
+            answer = when {
+                isAmoled -> Color(0xFF121215)
+                isDark -> Color(0xFF1C1C1F)
+                else -> Color(0xFFF4F5F7)
+            },
+            greySoft = greySoft,
             glass = if (isDark) glass else Color(0xF5FFFFFF), glassEdge = glassEdge,
             cardShadow = cardShadow, floatShadow = floatShadow, thumb = thumb, series = series, seriesOther = seriesOther,
-            grid = grid, isDark = isDark,
+            grid = grid, isDark = isDark, isAmoled = isAmoled,
         )
     }
 
     /**
      * 简约列表页(设置、AI 电话)的配色:浅灰页面上放纯白分组,分组不描边不投影。
-     * 深色下页面纯黑,分组深灰。
+     * 深色下页面纯黑,分组深灰(AMOLED 下分组更深黑以凸显对比)。
      */
     fun forPlainList(): MikaColors = MikaColors(
         bg = if (isDark) Color(0xFF000000) else Color(0xFFF2F2F4),
-        surface = if (isDark) Color(0xFF1C1C1E) else Color(0xFFFFFFFF),
+        surface = when {
+            isAmoled -> Color(0xFF0D0D10)
+            isDark -> Color(0xFF1C1C1E)
+            else -> Color(0xFFFFFFFF)
+        },
         fill = fill, ink = ink, ink2 = ink2, ink3 = ink3, inkSoft = inkSoft, hair = hair,
-        edge = Color.Transparent,
+        edge = if (isAmoled) Color(0x14FFFFFF) else Color.Transparent,
         accent = accent, accentSoft = accentSoft, onAccent = onAccent,
         ok = ok, okSoft = okSoft, warn = warn, warnSolid = warnSolid, warnSoft = warnSoft, bad = bad, badSoft = badSoft,
         neutralSoft = neutralSoft, answer = answer, greySoft = greySoft, glass = glass, glassEdge = glassEdge,
         cardShadow = Color.Transparent, floatShadow = floatShadow, thumb = thumb, series = series, seriesOther = seriesOther,
-        grid = grid, isDark = isDark,
+        grid = grid, isDark = isDark, isAmoled = isAmoled,
     )
 
     /** 用户气泡的底:淡强调色压成实色。 */
@@ -181,9 +196,48 @@ val DarkColors = MikaColors(
     isDark = true,
 )
 
-/** 按深浅色和强调色取整套颜色。蓝色就是 [LightColors] / [DarkColors] 本身;别的颜色只换强调色那三项。 */
-fun palette(dark: Boolean, accent: ThemeAccent): MikaColors {
-    val base = if (dark) DarkColors else LightColors
+val AmoledColors = MikaColors(
+    bg = Color(0xFF000000),
+    surface = Color(0xFF0B0B0D),
+    fill = Color(0x14FFFFFF),
+    ink = Color(0xFFF5F5F7),
+    ink2 = Color(0xFFA8A9B2),
+    ink3 = Color(0xFF6E7078),
+    inkSoft = Color(0xFFCCCCD4),
+    hair = Color(0x18FFFFFF),
+    edge = Color(0x14FFFFFF),
+    accent = Color(0xFF3D97FF),
+    accentSoft = Color(0x293D97FF),
+    onAccent = Color(0xFFFFFFFF),
+    ok = Color(0xFF3CCF7A),
+    okSoft = Color(0x243CCF7A),
+    warn = Color(0xFFFFB340),
+    warnSolid = Color(0xFFFF9F0A),
+    warnSoft = Color(0x29FF9F0A),
+    bad = Color(0xFFFF6961),
+    badSoft = Color(0x24FF6961),
+    neutralSoft = Color(0x14FFFFFF),
+    answer = Color(0xFF121215),
+    greySoft = Color(0x38767680),
+    glass = Color(0xD60C0C0E),
+    glassEdge = Color(0x18FFFFFF),
+    cardShadow = Color.Transparent,
+    floatShadow = Color(0xFF000000),
+    thumb = Color(0xFFFFFFFF),
+    series = listOf(Color(0xFF3987E5), Color(0xFFD95926), Color(0xFF199E70)),
+    seriesOther = Color(0xFF5A5B62),
+    grid = Color(0x14FFFFFF),
+    isDark = true,
+    isAmoled = true,
+)
+
+/** 按深浅色和强调色取整套颜色。蓝色就是 [LightColors] / [DarkColors] / [AmoledColors] 本身;别的颜色只换强调色那三项。 */
+fun palette(dark: Boolean, accent: ThemeAccent, amoled: Boolean = false): MikaColors {
+    val base = when {
+        dark && amoled -> AmoledColors
+        dark -> DarkColors
+        else -> LightColors
+    }
     if (accent == ThemeAccent.Blue) return base
     val (color, on) = accentTone(accent, dark)
     return base.withAccent(color, on)

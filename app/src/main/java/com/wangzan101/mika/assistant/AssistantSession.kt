@@ -3,12 +3,14 @@ package com.wangzan101.mika.assistant
 import android.content.Context
 import android.content.Intent
 import android.graphics.Bitmap
+import android.os.Build
 import android.os.Bundle
 import android.service.voice.VoiceInteractionSession
 import android.util.Log
 import android.view.View
 import android.view.WindowManager
 import android.widget.Toast
+import com.wangzan101.mika.settings.FeatureFlags
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.setValue
@@ -54,19 +56,22 @@ internal class AssistantUi {
     /** 还在等系统交来界面结构和截图、或在整理。 */
     var collecting by mutableStateOf(false)
     var screen by mutableStateOf<Screen?>(null)
-    /** 用户点了「不附这一屏」。 */
-    var attach by mutableStateOf(true)
+    /** User opted into attaching screen context (toggled via pill or auto-attach pref). */
+    var attach by mutableStateOf(false)
+    /** Auto-attach setting value for this session. */
+    var autoAttach by mutableStateOf(false)
     /** 这一屏的 App 在禁止名单里:包名和名字,等用户在面板上放行。 */
     var shareBlocked by mutableStateOf<Pair<String, String>?>(null)
     /** 面板上的一句提示(没听清、语音用不了……);[noteOpensMika] 时点它打开 Mika。 */
     var note by mutableStateOf<String?>(null)
     var noteOpensMika by mutableStateOf(false)
 
-    fun reset(collecting: Boolean) {
+    fun reset(collecting: Boolean, autoAttach: Boolean) {
         draft = ""
         this.collecting = collecting
         screen = null
-        attach = true
+        this.autoAttach = autoAttach
+        attach = autoAttach
         shareBlocked = null
         note = null
         noteOpensMika = false
@@ -99,14 +104,25 @@ class AssistantSession(context: Context) : VoiceInteractionSession(context) {
     private var waiting: Job? = null
     private var building: Deferred<Unit>? = null
 
+    private fun configureWindow() {
+        window?.window?.let { w ->
+            WindowCompat.setDecorFitsSystemWindows(w, false)
+            // On Android 11+ (API 30+), WindowInsets.ime already reports the exact IME inset
+            // when decorFitsSystemWindows is false; using ADJUST_NOTHING avoids double keyboard offset.
+            val softMode = if (Build.VERSION.SDK_INT >= 30) {
+                WindowManager.LayoutParams.SOFT_INPUT_ADJUST_NOTHING
+            } else {
+                @Suppress("DEPRECATION")
+                WindowManager.LayoutParams.SOFT_INPUT_ADJUST_RESIZE
+            }
+            w.setSoftInputMode(softMode)
+        }
+    }
+
     override fun onCreate() {
         super.onCreate()
         owners.start()
-        // 内容自己按系统栏和输入法让位(见面板的 imePadding)
-        window?.window?.let {
-            WindowCompat.setDecorFitsSystemWindows(it, false)
-            it.setSoftInputMode(WindowManager.LayoutParams.SOFT_INPUT_ADJUST_RESIZE)
-        }
+        configureWindow()
     }
 
     override fun onCreateContentView(): View = ComposeView(AppLanguage.wrap(context)).apply {
@@ -131,6 +147,7 @@ class AssistantSession(context: Context) : VoiceInteractionSession(context) {
 
     override fun onPrepareShow(args: Bundle?, showFlags: Int) {
         super.onPrepareShow(args, showFlags)
+        configureWindow()
         round++
         states.clear()
         expected = -1
@@ -139,13 +156,19 @@ class AssistantSession(context: Context) : VoiceInteractionSession(context) {
         building = null
         wantsAssist = showFlags and SHOW_WITH_ASSIST != 0
         wantsScreenshot = showFlags and SHOW_WITH_SCREENSHOT != 0
-        ui.reset(collecting = wantsAssist || wantsScreenshot)
+        val autoAttach = FeatureFlags.get(context).assistantAutoAttachScreen()
+        ui.reset(collecting = wantsAssist || wantsScreenshot, autoAttach = autoAttach)
         waiting?.cancel()
         // 系统没把东西交全(用户在系统里关了「使用屏幕上的文字」等)也不一直等
         if (ui.collecting) waiting = scope.launch {
             delay(WAIT_MS)
             build()
         }
+    }
+
+    override fun onShow(args: Bundle?, showFlags: Int) {
+        super.onShow(args, showFlags)
+        configureWindow()
     }
 
     override fun onHandleAssist(state: AssistState) {

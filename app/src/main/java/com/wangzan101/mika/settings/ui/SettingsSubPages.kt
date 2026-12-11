@@ -85,6 +85,7 @@ fun appearanceLabel(mode: ThemeMode): String = tr(
         ThemeMode.System -> R.string.appearance_system
         ThemeMode.Light -> R.string.appearance_light
         ThemeMode.Dark -> R.string.appearance_dark
+        ThemeMode.Amoled -> R.string.appearance_amoled
     },
 )
 

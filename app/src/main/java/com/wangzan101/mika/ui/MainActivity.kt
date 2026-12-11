@@ -129,10 +129,16 @@ import com.wangzan101.mika.chat.ui.isShareIntent
 import com.wangzan101.mika.chat.ui.readShare
 import com.wangzan101.mika.chat.ui.shareCanRead
 import com.wangzan101.mika.files.ui.FileLibraryScreen
+import com.wangzan101.mika.localai.ui.LocalAiScreen
 import com.wangzan101.mika.memory.ui.MemoryDataScreen
 import com.wangzan101.mika.memory.ui.MemoryViewModel
 import com.wangzan101.mika.memory.ui.Segment
+import com.wangzan101.mika.obsidian.ui.ObsidianSettingsScreen
+import com.wangzan101.mika.obsidian.ui.QuickCaptureDialog
 import com.wangzan101.mika.personal.ui.PersonalAgentScreen
+import com.wangzan101.mika.secretary.ui.BriefingScreen
+import com.wangzan101.mika.secretary.ui.MeetingScreen
+import com.wangzan101.mika.security.AppLockManager
 import com.wangzan101.mika.settings.ui.Fix
 import com.wangzan101.mika.settings.ui.LanguagePromptDialog
 import com.wangzan101.mika.settings.ui.PersonaScreen
@@ -172,6 +178,12 @@ class MainActivity : ComponentActivity() {
     private var voiceCallSignal by mutableIntStateOf(0)
     private var requestedCallStandby by mutableStateOf(false)
     private var openTeach by mutableStateOf(false)
+    private var requestedOpenMeeting by mutableStateOf(false)
+    private var requestedOpenBriefing by mutableStateOf(false)
+    private var requestedQuickCapture by mutableStateOf(false)
+    private var requestedQuickAsk by mutableStateOf(false)
+    private var appLocked by mutableStateOf(false)
+    private var backgroundedAtMs: Long = 0L
     private var requestedSharedDraft by mutableStateOf<SharedDraftRequest?>(null)
     private var shareJob: Job? = null
     private var shareSerial = 0L
@@ -204,6 +216,10 @@ class MainActivity : ComponentActivity() {
         takeVoiceCall(intent)
         takeCallStandby(intent)
         takeTeach(intent)
+        takeSecretaryExtras(intent)
+        if (savedInstanceState == null && FeatureFlags.get(this).biometricLock() && AppLockManager.canAuthenticate(this)) {
+            appLocked = true
+        }
         shareInCurrent = savedInstanceState?.getBoolean(STATE_SHARE_IN_CURRENT, false) ?: false
         shareHandled = savedInstanceState?.getBoolean(STATE_SHARE_HANDLED, false) ?: false
         verifiedShareUris = savedInstanceState?.getStringArrayList(STATE_VERIFIED_SHARE_URIS).orEmpty()
@@ -240,10 +256,41 @@ class MainActivity : ComponentActivity() {
                         onTeachOpened = { openTeach = false },
                         requestedCallStandby = requestedCallStandby,
                         onCallStandbyOpened = { requestedCallStandby = false },
+                        openMeeting = requestedOpenMeeting,
+                        onMeetingOpened = { requestedOpenMeeting = false },
+                        openBriefing = requestedOpenBriefing,
+                        onBriefingOpened = { requestedOpenBriefing = false },
+                        openQuickCapture = requestedQuickCapture,
+                        onQuickCaptureOpened = { requestedQuickCapture = false },
+                        openQuickAsk = requestedQuickAsk,
+                        onQuickAskOpened = { requestedQuickAsk = false },
                     )
+                    if (appLocked) {
+                        BiometricLockGate(
+                            onUnlock = {
+                                AppLockManager.authenticate(this@MainActivity, onSuccess = { appLocked = false })
+                            },
+                        )
+                    }
                 }
             }
         }
+    }
+
+    override fun onStart() {
+        super.onStart()
+        val prev = backgroundedAtMs
+        if (prev > 0L && System.currentTimeMillis() - prev > 15_000L &&
+            FeatureFlags.get(this).biometricLock() && AppLockManager.canAuthenticate(this)
+        ) {
+            appLocked = true
+        }
+        backgroundedAtMs = 0L
+    }
+
+    override fun onStop() {
+        super.onStop()
+        backgroundedAtMs = System.currentTimeMillis()
     }
 
     override fun onNewIntent(intent: Intent) {
@@ -264,6 +311,7 @@ class MainActivity : ComponentActivity() {
         takeVoiceCall(intent)
         takeCallStandby(intent)
         takeTeach(intent)
+        takeSecretaryExtras(intent)
         requestedSharedDraft?.let { app.sharedDrafts.discard(it.draft.attachments) }
         requestedSharedDraft = null
         // 界面已在后台存活时收到分享:放入当前打开的会话,而不是新建会话。
@@ -474,6 +522,25 @@ class MainActivity : ComponentActivity() {
         intent.removeExtra(EXTRA_OPEN_CALL_STANDBY)
     }
 
+    private fun takeSecretaryExtras(intent: Intent) {
+        if (intent.getBooleanExtra(EXTRA_OPEN_MEETING, false)) {
+            requestedOpenMeeting = true
+            intent.removeExtra(EXTRA_OPEN_MEETING)
+        }
+        if (intent.getBooleanExtra(EXTRA_OPEN_BRIEFING, false)) {
+            requestedOpenBriefing = true
+            intent.removeExtra(EXTRA_OPEN_BRIEFING)
+        }
+        if (intent.getBooleanExtra(EXTRA_QUICK_CAPTURE, false)) {
+            requestedQuickCapture = true
+            intent.removeExtra(EXTRA_QUICK_CAPTURE)
+        }
+        if (intent.getBooleanExtra(EXTRA_QUICK_ASK, false)) {
+            requestedQuickAsk = true
+            intent.removeExtra(EXTRA_QUICK_ASK)
+        }
+    }
+
     companion object {
         const val EXTRA_OPEN_CONVERSATION = "open_conversation"
         /** 开一个新对话，输入框里预填这段文字（不发出）。 */
@@ -484,6 +551,10 @@ class MainActivity : ComponentActivity() {
         const val EXTRA_OPEN_TEACH = "open_teach"
         const val EXTRA_TEACH_GOAL = "teach_goal"
         const val EXTRA_OPEN_VOICE_CALL = "open_voice_call"
+        const val EXTRA_QUICK_ASK = "quick_ask"
+        const val EXTRA_QUICK_CAPTURE = "quick_capture"
+        const val EXTRA_OPEN_MEETING = "open_meeting"
+        const val EXTRA_OPEN_BRIEFING = "open_briefing"
         private const val STATE_SHARE_IN_CURRENT = "share_in_current"
         private const val STATE_SHARE_HANDLED = "share_handled"
         private const val STATE_VERIFIED_SHARE_URIS = "verified_share_uris"
@@ -550,6 +621,14 @@ private fun MikaRoot(
     onTeachOpened: () -> Unit,
     requestedCallStandby: Boolean = false,
     onCallStandbyOpened: () -> Unit = {},
+    openMeeting: Boolean = false,
+    onMeetingOpened: () -> Unit = {},
+    openBriefing: Boolean = false,
+    onBriefingOpened: () -> Unit = {},
+    openQuickCapture: Boolean = false,
+    onQuickCaptureOpened: () -> Unit = {},
+    openQuickAsk: Boolean = false,
+    onQuickAskOpened: () -> Unit = {},
 ) {
     val context = LocalContext.current
     var focusedCallHistoryId by remember { mutableStateOf<String?>(null) }
@@ -731,6 +810,32 @@ private fun MikaRoot(
             onTeachOpened()
         }
     }
+    var showQuickCaptureDialog by rememberSaveable { mutableStateOf(false) }
+    LaunchedEffect(openMeeting) {
+        if (openMeeting) {
+            nav.push(Route.Meeting)
+            onMeetingOpened()
+        }
+    }
+    LaunchedEffect(openBriefing) {
+        if (openBriefing) {
+            nav.push(Route.Briefing)
+            onBriefingOpened()
+        }
+    }
+    LaunchedEffect(openQuickCapture) {
+        if (openQuickCapture) {
+            showQuickCaptureDialog = true
+            onQuickCaptureOpened()
+        }
+    }
+    LaunchedEffect(openQuickAsk) {
+        if (openQuickAsk) {
+            app.chat.newConversation()
+            nav.reset()
+            onQuickAskOpened()
+        }
+    }
     // 第一次打开:欢迎 → 配置模型 → 手机操作;配过模型的跳过前两步,手机操作已就绪或看过引导的跳过最后一步
     val onboardingState = remember { OnboardingState(context) }
     fun onboardingInputs() = Onboarding.Inputs(
@@ -794,6 +899,7 @@ private fun MikaRoot(
                         goOnboarding(Onboarding.next(OnboardingStep.Model, onboardingInputs()))
                     } else nav.back()
                 },
+                onOpenLocalAi = { nav.push(Route.LocalAi) },
             )
         }
         Route.Chat, Route.Personal -> {
@@ -896,6 +1002,10 @@ private fun MikaRoot(
                 mcpServers = app.mcpServers,
                 openPhoneOps = openPhoneOps, onPhoneOpsOpened = { openPhoneOps = false },
                 openPause = openPause, onPauseOpened = { openPause = false },
+                onOpenLocalAi = { nav.push(Route.LocalAi) },
+                onOpenObsidian = { nav.push(Route.Obsidian) },
+                onOpenMeeting = { nav.push(Route.Meeting) },
+                onOpenBriefing = { nav.push(Route.Briefing) },
                 onOpenModelRoute = { route ->
                     nav.push(when (route) {
                         SettingsModelRoute.Usage -> Route.Usage
@@ -909,7 +1019,11 @@ private fun MikaRoot(
                 }) }
         }
         // 设置里点进去的独立页面同样用简约列表样式
-        Route.Models -> com.wangzan101.mika.ui.components.PlainListTheme { ModelsScreen(store, onBack = back, onOpenSpeech = { nav.push(Route.SpeechModel) }, onOpenVoice = { nav.push(Route.VoiceModel) }, onOpenImage = { nav.push(Route.ImageModel) }, onOpenVideo = { nav.push(Route.VideoModel) }, onOpenUsage = { nav.push(Route.Usage) }, onOpenVoiceCatalog = { nav.push(Route.VoiceServices) }, onOpenCallMode = { nav.push(Route.CallMode) }) }
+        Route.Models -> com.wangzan101.mika.ui.components.PlainListTheme { ModelsScreen(store, onBack = back, onOpenSpeech = { nav.push(Route.SpeechModel) }, onOpenVoice = { nav.push(Route.VoiceModel) }, onOpenImage = { nav.push(Route.ImageModel) }, onOpenVideo = { nav.push(Route.VideoModel) }, onOpenUsage = { nav.push(Route.Usage) }, onOpenVoiceCatalog = { nav.push(Route.VoiceServices) }, onOpenCallMode = { nav.push(Route.CallMode) }, onOpenLocalAi = { nav.push(Route.LocalAi) }) }
+        Route.LocalAi -> com.wangzan101.mika.ui.components.PlainListTheme { LocalAiScreen(onBack = back) }
+        Route.Obsidian -> com.wangzan101.mika.ui.components.PlainListTheme { ObsidianSettingsScreen(onBack = back) }
+        Route.Meeting -> com.wangzan101.mika.ui.components.PlainListTheme { MeetingScreen(onBack = back, onOpenVoicePacks = { nav.push(Route.VoicePacks) }) }
+        Route.Briefing -> com.wangzan101.mika.ui.components.PlainListTheme { BriefingScreen(onBack = back) }
         Route.VoiceModel -> com.wangzan101.mika.ui.components.PlainListTheme { VoiceModelScreen(store, onBack = back, onOpenServices = { nav.push(Route.VoiceServices) }) }
         Route.VoiceCall -> VoiceCallScreen(voiceCall, onGone = { nav.leave(Route.VoiceCall) })
         Route.CallMode -> com.wangzan101.mika.ui.components.PlainListTheme { CallModeScreen(onBack = back, onOpenStt = { nav.push(Route.SpeechModel) }, onOpenThink = { nav.push(Route.CallThink) }, onOpenTts = { nav.push(Route.VoiceModel) }, onOpenRealtime = { nav.push(Route.RealtimeVoice) }) }
@@ -1115,6 +1229,9 @@ private fun MikaRoot(
                 onBrowser = { openFromSidebar(Route.Browser) },
                 onTeach = { app.teach.prefill(""); openFromSidebar(Route.Teach) },
                 onCalls = { openFromSidebar(Route.Calls) },
+                onMeeting = { openFromSidebar(Route.Meeting) },
+                onQuickCapture = { showQuickCaptureDialog = true },
+                onBriefing = { openFromSidebar(Route.Briefing) },
                 frames = if (nav.current == Route.Chat) app.taskState.frames else null,
                 operationRun = app.taskState::run,
                 chatActive = nav.current == Route.Chat || nav.current == Route.Personal,
@@ -1158,6 +1275,42 @@ private fun MikaRoot(
     val restored by BackupRestoreGate.restored.collectAsState()
     restored?.let { manifest ->
         BackupRestoredDialog(manifest, onCloseApp = { com.wangzan101.mika.MikaQuit.quit(context) })
+    }
+    if (showQuickCaptureDialog) {
+        QuickCaptureDialog(onDismiss = { showQuickCaptureDialog = false })
+    }
+}
+
+@Composable
+private fun BiometricLockGate(onUnlock: () -> Unit) {
+    LaunchedEffect(Unit) { onUnlock() }
+    val c = MikaTheme.colors
+    androidx.compose.material3.Surface(
+        modifier = Modifier.fillMaxSize(),
+        color = c.bg,
+    ) {
+        Column(
+            modifier = Modifier.fillMaxSize().padding(24.dp),
+            horizontalAlignment = Alignment.CenterHorizontally,
+            verticalArrangement = androidx.compose.foundation.layout.Arrangement.Center,
+        ) {
+            androidx.compose.material3.Icon(
+                com.wangzan101.mika.ui.theme.MikaIcons.Lock,
+                contentDescription = null,
+                modifier = Modifier.padding(bottom = 16.dp),
+                tint = c.accent,
+            )
+            androidx.compose.material3.Text(
+                text = stringResource(R.string.biometric_lock_title),
+                style = com.wangzan101.mika.ui.theme.MikaType.BodyStrong,
+                color = c.ink,
+            )
+            androidx.compose.foundation.layout.Spacer(Modifier.padding(vertical = 8.dp))
+            com.wangzan101.mika.ui.components.MikaButton(
+                text = stringResource(R.string.biometric_unlock_button),
+                onClick = onUnlock,
+            )
+        }
     }
 }
 

@@ -7,6 +7,7 @@ import com.wangzan101.mika.capsule.CapsuleDock
 import com.wangzan101.mika.capsule.CardDocking
 import com.wangzan101.mika.capsule.CapsuleIdleOpacity
 import com.wangzan101.mika.capsule.CapsuleLauncher
+import com.wangzan101.mika.capsule.CapsuleMenuStyle
 import com.wangzan101.mika.capsule.CapsuleMode
 import com.wangzan101.mika.capsule.DockSide
 import com.wangzan101.mika.capsule.LaunchSlot
@@ -308,6 +309,52 @@ class FeatureFlags(private val prefs: SharedPreferences) {
         prefs.edit().putLong(LOGO_VERSION, version).commit()
     }
 
+    /** App font selection: Device default, bundled geometric sans, or imported custom TTF/OTF. */
+    fun appFont(): AppFont = AppFont.parse(prefs.getString(APP_FONT, null))
+
+    fun setAppFont(font: AppFont) {
+        prefs.edit().putString(APP_FONT, font.name).commit()
+    }
+
+    fun appFontChanges(): Flow<AppFont> = callbackFlow {
+        val listener = SharedPreferences.OnSharedPreferenceChangeListener { _, key ->
+            if (key == null || key == APP_FONT) trySend(appFont())
+        }
+        prefs.registerOnSharedPreferenceChangeListener(listener)
+        send(appFont())
+        awaitClose { prefs.unregisterOnSharedPreferenceChangeListener(listener) }
+    }.distinctUntilChanged()
+
+    fun customFontVersion(): Long = prefs.getLong(CUSTOM_FONT_VERSION, 0L)
+
+    fun setCustomFontVersion(version: Long) {
+        prefs.edit().putLong(CUSTOM_FONT_VERSION, version).commit()
+    }
+
+    fun customFontVersionChanges(): Flow<Long> = callbackFlow {
+        val listener = SharedPreferences.OnSharedPreferenceChangeListener { _, key ->
+            if (key == null || key == CUSTOM_FONT_VERSION) trySend(customFontVersion())
+        }
+        prefs.registerOnSharedPreferenceChangeListener(listener)
+        send(customFontVersion())
+        awaitClose { prefs.unregisterOnSharedPreferenceChangeListener(listener) }
+    }.distinctUntilChanged()
+
+    fun customFontName(): String? = prefs.getString(CUSTOM_FONT_NAME, null)
+
+    fun setCustomFontName(name: String?) {
+        val e = prefs.edit()
+        if (name == null) e.remove(CUSTOM_FONT_NAME) else e.putString(CUSTOM_FONT_NAME, name)
+        e.commit()
+    }
+
+    /** Optional biometric / device credential lock when opening the app. */
+    fun biometricLock(): Boolean = prefs.getBoolean(BIOMETRIC_LOCK, false)
+
+    fun setBiometricLock(on: Boolean) {
+        prefs.edit().putBoolean(BIOMETRIC_LOCK, on).commit()
+    }
+
     /**
      * 允许 Mika 改自己的设置(见 core 的 SelfConfig):模型与 Key、删数据不在允许之列。
      * 默认关;开着的时候任务里才有 settings_list、settings_set 这两件工具。
@@ -483,6 +530,31 @@ class FeatureFlags(private val prefs: SharedPreferences) {
     fun setCapsuleHoldToTalk(on: Boolean) { prefs.edit().putBoolean(CAPSULE_HOLD_TO_TALK, on).commit() }
     fun capsuleHoldToTalkChanges(): Flow<Boolean> = booleanChanges(CAPSULE_HOLD_TO_TALK, ::capsuleHoldToTalk)
 
+    /** Layout style of the expanded floating capsule menu (half-circle Arc vs straight Vertical list). */
+    fun capsuleMenuStyle(): CapsuleMenuStyle = CapsuleMenuStyle.parse(prefs.getString(CAPSULE_MENU_STYLE, null))
+
+    fun setCapsuleMenuStyle(style: CapsuleMenuStyle) {
+        prefs.edit().putString(CAPSULE_MENU_STYLE, style.name).commit()
+    }
+
+    fun capsuleMenuStyleChanges(): Flow<CapsuleMenuStyle> = callbackFlow {
+        val listener = SharedPreferences.OnSharedPreferenceChangeListener { _, key ->
+            if (key == null || key == CAPSULE_MENU_STYLE) trySend(capsuleMenuStyle())
+        }
+        prefs.registerOnSharedPreferenceChangeListener(listener)
+        send(capsuleMenuStyle())
+        awaitClose { prefs.unregisterOnSharedPreferenceChangeListener(listener) }
+    }.distinctUntilChanged()
+
+    /** Whether invoking the default digital assistant automatically attaches a screenshot (default false). */
+    fun assistantAutoAttachScreen(): Boolean = prefs.getBoolean(ASSISTANT_AUTO_ATTACH_SCREEN, false)
+
+    fun setAssistantAutoAttachScreen(on: Boolean) {
+        prefs.edit().putBoolean(ASSISTANT_AUTO_ATTACH_SCREEN, on).commit()
+    }
+
+    fun assistantAutoAttachScreenChanges(): Flow<Boolean> = booleanChanges(ASSISTANT_AUTO_ATTACH_SCREEN, ::assistantAutoAttachScreen)
+
     /**
      * 用户点了「完全退出」,要到下次打开 Mika 的界面为止([com.wangzan101.mika.MikaQuit])。
      * 在这期间进程可能被无障碍服务重新拉起:胶囊不画、后台服务不补起、自动恢复也不做,直到用户自己打开 App。
@@ -609,6 +681,12 @@ class FeatureFlags(private val prefs: SharedPreferences) {
         private const val CAPSULE_CARD_SCALE = "capsule_card_scale"
         private const val CAPSULE_SLOTS = "capsule_slots"
         private const val CAPSULE_HOLD_TO_TALK = "capsule_hold_to_talk"
+        private const val CAPSULE_MENU_STYLE = "capsule_menu_style"
+        private const val ASSISTANT_AUTO_ATTACH_SCREEN = "assistant_auto_attach_screen"
+        private const val APP_FONT = "app_font"
+        private const val CUSTOM_FONT_VERSION = "custom_font_version"
+        private const val CUSTOM_FONT_NAME = "custom_font_name"
+        private const val BIOMETRIC_LOCK = "biometric_lock"
         private const val QUIT_REQUESTED = "quit_requested"
         private const val QUIT_KEEPS_SCHEDULES = "quit_keeps_schedules"
         private const val EXIT_AFTER_SCHEDULED = "exit_after_scheduled"

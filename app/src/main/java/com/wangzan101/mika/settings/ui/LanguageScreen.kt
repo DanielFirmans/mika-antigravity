@@ -14,9 +14,11 @@ import androidx.compose.ui.platform.LocalFocusManager
 import androidx.compose.ui.text.input.ImeAction
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.platform.LocalContext
+import com.wangzan101.mika.settings.AppFont
 import com.wangzan101.mika.settings.FeatureFlags
 import com.wangzan101.mika.settings.ThemeAccent
 import com.wangzan101.mika.settings.ThemeMode
+import com.wangzan101.mika.ui.theme.AppFonts
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.size
@@ -87,6 +89,19 @@ fun LanguageScreen(language: AppLanguage, onLanguage: (AppLanguage) -> Unit, onB
             if (!LogoImage.import(context, uri)) Toast.makeText(context, R.string.skin_failed, Toast.LENGTH_SHORT).show()
         }
     }
+    val appFont by remember(flags) { flags.appFontChanges() }.collectAsState(flags.appFont())
+    val customFontVersion by remember(flags) { flags.customFontVersionChanges() }.collectAsState(flags.customFontVersion())
+    val customFontName = remember(customFontVersion) { AppFonts.customFontDisplayName(context) }
+    val pickFont = rememberLauncherForActivityResult(ActivityResultContracts.OpenDocument()) { uri ->
+        if (uri != null) scope.launch {
+            val ok = AppFonts.importCustomFont(context, uri)
+            Toast.makeText(
+                context,
+                if (ok) R.string.font_custom_imported else R.string.font_custom_failed,
+                Toast.LENGTH_SHORT,
+            ).show()
+        }
+    }
     val focusManager = LocalFocusManager.current
     val bringIntoViewRequester = remember { BringIntoViewRequester() }
     PageScaffold(stringResource(R.string.appearance_title), onBack, modifier = Modifier.imePadding()) {
@@ -146,6 +161,41 @@ fun LanguageScreen(language: AppLanguage, onLanguage: (AppLanguage) -> Unit, onB
                 if (logoVersion != 0L) ListRow(null, stringResource(R.string.logo_reset), onClick = { LogoImage.clear(context) })
             }
         }
+        GroupLabel(stringResource(R.string.font_group))
+        GroupCard {
+            Column(Modifier.fillMaxWidth().focusHighlightTarget(SettingsFocusKey.APP_FONT)) {
+                RadioRow(
+                    stringResource(R.string.font_device),
+                    selected = appFont == AppFont.Device,
+                    first = true,
+                    subtitle = stringResource(R.string.font_device_sub),
+                    onClick = { if (appFont != AppFont.Device) flags.setAppFont(AppFont.Device) },
+                )
+                RadioRow(
+                    stringResource(R.string.font_google_sans),
+                    selected = appFont == AppFont.GoogleSans,
+                    subtitle = stringResource(R.string.font_google_sans_sub),
+                    onClick = { if (appFont != AppFont.GoogleSans) flags.setAppFont(AppFont.GoogleSans) },
+                )
+                RadioRow(
+                    stringResource(R.string.font_custom),
+                    selected = appFont == AppFont.Custom,
+                    subtitle = customFontName ?: stringResource(R.string.font_custom_sub),
+                    onClick = {
+                        if (AppFonts.hasCustomFont(context)) flags.setAppFont(AppFont.Custom)
+                        else pickFont.launch(arrayOf("font/ttf", "font/otf", "application/x-font-ttf", "application/octet-stream", "*/*"))
+                    },
+                )
+                ListRow(
+                    null,
+                    stringResource(R.string.font_pick_file),
+                    onClick = { pickFont.launch(arrayOf("font/ttf", "font/otf", "application/x-font-ttf", "application/octet-stream", "*/*")) },
+                )
+                if (AppFonts.hasCustomFont(context)) {
+                    ListRow(null, stringResource(R.string.font_clear_custom), onClick = { AppFonts.clearCustomFont(context) })
+                }
+            }
+        }
         GroupLabel(stringResource(R.string.language_title))
         var langQuery by remember { mutableStateOf("") }
         var langSearchFocused by remember { mutableStateOf(false) }
@@ -181,7 +231,7 @@ fun LanguageScreen(language: AppLanguage, onLanguage: (AppLanguage) -> Unit, onB
                     onValueChange = { langQuery = it },
                     modifier = Modifier.fillMaxWidth().onFocusChanged { langSearchFocused = it.isFocused },
                     singleLine = true,
-                    textStyle = MikaType.Caption.copy(color = c.ink),
+                    textStyle = MikaType.Caption.copy(color = c.ink, fontFamily = MikaTheme.fontFamily),
                     cursorBrush = SolidColor(c.accent),
                     keyboardOptions = KeyboardOptions(imeAction = ImeAction.Search),
                     keyboardActions = KeyboardActions(onSearch = { focusManager.clearFocus() }),

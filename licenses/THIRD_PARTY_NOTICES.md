@@ -614,3 +614,10 @@ AUTHORS OR COPYRIGHT HOLDERS BE LIABLE FOR ANY CLAIM, DAMAGES OR OTHER LIABILITY
 CONTRACT, TORT OR OTHERWISE, ARISING FROM, OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS
 IN THE SOFTWARE.
 ```
+
+## Plus Jakarta Sans
+
+- Project: https://github.com/tokotype/PlusJakartaSans
+- File: `app/src/main/res/font/plus_jakarta_sans.ttf`
+- License: SIL Open Font License 1.1 (OFL-1.1)
+- Usage: Bundled geometric sans font option for the UI.

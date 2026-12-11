@@ -16,10 +16,10 @@ class ArcLayoutTest {
     private fun right(n: Int, cy: Int = 1200) = ArcLayout.spots(n, DockSide.Right, 1000, cy, top, bottom, density)
 
     @Test fun fiveAndSixUseDifferentRadius() {
-        assertEquals(124, ArcLayout.radiusDp(5))
-        assertEquals(165, ArcLayout.radiusDp(6))
-        assertEquals(150, ArcLayout.spanDeg(5))
-        assertEquals(160, ArcLayout.spanDeg(6))
+        assertEquals(96, ArcLayout.radiusDp(5))
+        assertEquals(128, ArcLayout.radiusDp(6))
+        assertEquals(136, ArcLayout.spanDeg(5))
+        assertEquals(148, ArcLayout.spanDeg(6))
     }
 
     @Test fun rightSideFansLeftward() {
@@ -31,9 +31,9 @@ class ArcLayoutTest {
         assertEquals(spots.sortedBy { it.y }, spots)
         // 地方够:不挪、不缩,中间那个正对胶囊中心,最外面那个离圆心整整一个半径
         assertEquals(1200, spots[2].y)
-        assertEquals(1000 - 124 * 3, spots[2].x)
+        assertEquals(1000 - 96 * 3, spots[2].x)
         val outer = hypot((spots[0].x - 1000).toDouble(), (spots[0].y - 1200).toDouble())
-        assertEquals(124.0 * 3, outer, 1.0)
+        assertEquals(96.0 * 3, outer, 1.0)
     }
 
     @Test fun leftSideMirrors() {
@@ -132,5 +132,21 @@ class ArcLayoutTest {
         val pill = IntRect(1084 - 600, 1200 - 84, 1084, 1200 + 84)
         val p = ArcFrame.of(right(5), DockSide.Right, 1000, 1200, 1080, inner = 36, half = half, pad = 24, keep = pill)!!
         assertTrue(1080 - p.placement.x - p.cover.x <= pill.left)
+    }
+
+    @Test fun verticalStyleAlignsStraightDownAndMirrors() {
+        val rSpots = ArcLayout.spots(5, DockSide.Right, 1000, 500, top, bottom, density, CapsuleMenuStyle.Vertical)
+        val lSpots = ArcLayout.spots(5, DockSide.Left, 80, 500, top, bottom, density, CapsuleMenuStyle.Vertical)
+        assertEquals(5, rSpots.size)
+        assertEquals(1, rSpots.map { it.x }.distinct().size)
+        assertEquals(1, lSpots.map { it.x }.distinct().size)
+        assertTrue(rSpots[0].x < 1000 && lSpots[0].x > 80)
+        rSpots.zip(lSpots).forEach { (r, l) ->
+            assertEquals(-(r.x - 1000), l.x - 80)
+            assertEquals(r.y, l.y)
+        }
+        rSpots.zipWithNext().forEach { (a, b) ->
+            assertTrue(b.y - a.y >= ArcLayout.BUTTON_DP * density)
+        }
     }
 }

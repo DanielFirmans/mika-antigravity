@@ -169,22 +169,35 @@ internal fun ProviderStore.accountTokensFor(providerId: String): AccountTokens =
     }
 }
 
-fun ProviderStore.antigravityProvider(): Provider? =
-    _providers.value.firstOrNull { it.kind == ProviderConfig.Kind.Antigravity }
+fun ProviderStore.antigravityProvider(accountId: String = com.wangzan101.mika.antigravity.AgyPaths.DEFAULT_ACCOUNT_ID): Provider? {
+    val targetBase = com.wangzan101.mika.antigravity.AgyPaths.baseUrlForAccount(accountId)
+    return _providers.value.firstOrNull {
+        it.kind == ProviderConfig.Kind.Antigravity && it.baseUrl == targetBase
+    }
+}
 
-fun ProviderStore.connectAntigravity(models: List<ListedModel>): Provider = synchronized(this) {
+fun ProviderStore.antigravityProviders(): List<Provider> =
+    _providers.value.filter { it.kind == ProviderConfig.Kind.Antigravity }
+
+fun ProviderStore.connectAntigravity(
+    models: List<ListedModel>,
+    accountId: String = com.wangzan101.mika.antigravity.AgyPaths.DEFAULT_ACCOUNT_ID,
+    label: String? = null,
+): Provider = synchronized(this) {
     val cleanModels = if (models.isNotEmpty()) {
         models
     } else {
         com.wangzan101.mika.core.model.antigravity.AgyModelsParser.DEFAULT_MODELS.map { it.toListedModel() }
     }
+    val baseUrl = com.wangzan101.mika.antigravity.AgyPaths.baseUrlForAccount(accountId)
     val p = connect(
         ProviderStore.ANTIGRAVITY_NAME,
         ProviderConfig.Kind.Antigravity,
-        ProviderStore.ANTIGRAVITY_BASE,
+        baseUrl,
         null,
         cleanModels,
         signIn = ProviderStore.ANTIGRAVITY_SIGN_IN,
+        nickname = label,
     )
     if (!_roles.value.hasMain) {
         val options = ModelOptions.ofProvider(p, list())
@@ -200,6 +213,12 @@ fun ProviderStore.connectAntigravity(models: List<ListedModel>): Provider = sync
     p
 }
 
-fun ProviderStore.disconnectAntigravity() = synchronized(this) {
-    _providers.value.filter { it.kind == ProviderConfig.Kind.Antigravity }.forEach { removeProvider(it.id) }
+fun ProviderStore.disconnectAntigravity(accountId: String? = null) = synchronized(this) {
+    val targets = if (accountId == null) {
+        _providers.value.filter { it.kind == ProviderConfig.Kind.Antigravity }
+    } else {
+        val baseUrl = com.wangzan101.mika.antigravity.AgyPaths.baseUrlForAccount(accountId)
+        _providers.value.filter { it.kind == ProviderConfig.Kind.Antigravity && it.baseUrl == baseUrl }
+    }
+    targets.forEach { removeProvider(it.id) }
 }

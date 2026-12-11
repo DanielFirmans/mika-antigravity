@@ -68,7 +68,8 @@ fun ModelSetupViewModel.ensureListed() {
 
 /** 退出了登录的列不了模型,等再登录。 */
 internal fun ModelSetupViewModel.listable(p: Provider) = when {
-    p.kind == ProviderConfig.Kind.Antigravity -> store.antigravitySignedIn?.invoke() == true
+    p.kind == ProviderConfig.Kind.Antigravity ->
+        store.antigravitySignedIn?.invoke(com.wangzan101.mika.antigravity.AgyPaths.accountIdFromBaseUrl(p.baseUrl)) == true
     p.signIn != null -> store.hasKey(p.id)
     p.kind == ProviderConfig.Kind.ChatGpt -> store.chatGptSession(p.id)?.signedIn == true
     p.kind == ProviderConfig.Kind.Xai -> store.accountSession(p.id)?.signedIn == true

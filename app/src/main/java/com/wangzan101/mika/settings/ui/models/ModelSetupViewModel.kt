@@ -116,6 +116,11 @@ class ModelSetupViewModel(
 
     internal fun snapshot(ui: ModelSetupUi): ModelSetupUi {
         val providers = store.providers.value
+        val signedAgyIds = providers
+            .filter { it.kind == ProviderConfig.Kind.Antigravity }
+            .map { com.wangzan101.mika.antigravity.AgyPaths.accountIdFromBaseUrl(it.baseUrl) }
+            .filter { store.antigravitySignedIn?.invoke(it) == true }
+            .toSet()
         return ui.copy(
             providers = providers, configs = store.configs.value, roles = store.roles.value, groups = store.groups.value,
             keyed = providers.filter { store.hasKey(it.id) }.map { it.id }.toSet(),
@@ -130,7 +135,9 @@ class ModelSetupViewModel(
             speech = speech?.choice?.value ?: SpeechChoice.Auto,
             systemSpeech = systemSpeech(),
             sttCatalog = stt?.takeIf { it.migrated }?.catalog?.state?.value,
-            antigravitySignedIn = store.antigravitySignedIn?.invoke() == true,
+            antigravitySignedIn = signedAgyIds.isNotEmpty() ||
+                store.antigravitySignedIn?.invoke(com.wangzan101.mika.antigravity.AgyPaths.DEFAULT_ACCOUNT_ID) == true,
+            antigravitySignedInIds = signedAgyIds,
         )
     }
 

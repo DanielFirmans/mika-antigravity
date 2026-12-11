@@ -245,6 +245,7 @@ data class ModelSetupUi(
     /** 正在拿一小段录音试转的服务商 id;没有时为 null。 */
     val speechTesting: String? = null,
     val antigravitySignedIn: Boolean = false,
+    val antigravitySignedInIds: Set<String> = emptySet(),
 ) {
     /** 还没有服务商时表单总是展开。 */
     val showForm: Boolean get() = formOpen || providers.isEmpty()
@@ -299,7 +300,8 @@ data class ModelSetupUi(
     fun signedOut(p: Provider): Boolean = when {
         p.kind == ProviderConfig.Kind.ChatGpt -> chatGptAccount?.signedIn != true
         p.kind == ProviderConfig.Kind.Xai -> xaiAccount?.signedIn != true
-        p.kind == ProviderConfig.Kind.Antigravity -> !antigravitySignedIn
+        p.kind == ProviderConfig.Kind.Antigravity ->
+            com.wangzan101.mika.antigravity.AgyPaths.accountIdFromBaseUrl(p.baseUrl) !in antigravitySignedInIds
         p.signIn != null -> p.id !in keyed
         else -> false
     }

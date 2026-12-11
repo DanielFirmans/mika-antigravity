@@ -122,6 +122,7 @@ internal class AgyLoopDriver(
                             modelId = model.modelId,
                             reasoningEffort = model.reasoningEffort,
                             mcp = binding,
+                            accountId = model.accountId,
                         ),
                         onTextDelta = { full ->
                             val clean = CompletionPlanBlock.visible(full)

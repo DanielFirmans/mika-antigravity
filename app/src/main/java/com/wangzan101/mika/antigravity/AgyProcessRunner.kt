@@ -55,24 +55,26 @@ class AgyProcessRunner(private val app: MikaApp) : AgyRunner {
     ): AgyTurnResult {
         paceLaunch()
 
-        if (!AgyPaths.isBinaryInstalled(dirs) || !AgyPaths.hasOAuthToken(dirs)) {
+        val accountId = request.accountId.ifBlank { AgyPaths.DEFAULT_ACCOUNT_ID }
+        if (!AgyPaths.isBinaryInstalled(dirs) || !AgyPaths.hasOAuthToken(dirs, accountId)) {
             throw ModelError.SignInExpired("Google Antigravity")
         }
 
-        val sessionHomeHost = AgyPaths.hostSessionDir(dirs, request.sessionKey)
-        val sessionHomeSandbox = AgyPaths.sandboxSessionDir(request.sessionKey)
-        val sharedTokenHost = AgyPaths.hostToken(dirs)
+        val scopedKey = if (accountId == AgyPaths.DEFAULT_ACCOUNT_ID) request.sessionKey else "$accountId-${request.sessionKey}"
+        val sessionHomeHost = AgyPaths.hostSessionDir(dirs, scopedKey)
+        val sessionHomeSandbox = AgyPaths.sandboxSessionDir(scopedKey)
+        val sharedTokenHost = AgyPaths.hostToken(dirs, accountId)
         val sessionTokenHost = File(sessionHomeHost, ".gemini/antigravity-cli/antigravity-oauth-token")
         val logFileHost = File(sessionHomeHost, "agy-run.log")
         val promptFileHost = File(sessionHomeHost, "prompt.txt")
 
         withContext(Dispatchers.IO) {
-            prepareSessionHome(sessionHomeHost, sharedTokenHost, sessionTokenHost, request, promptFileHost, logFileHost)
+            prepareSessionHome(sessionHomeHost, sessionHomeSandbox, sharedTokenHost, sessionTokenHost, request, promptFileHost, logFileHost)
         }
 
-        val scriptCmd = buildShellCommand(sessionHomeSandbox, request)
+        val scriptCmd = buildShellCommand(sessionHomeSandbox, accountId, request)
         val process = sandbox.openProcess(
-            workspace = "agy-${AgyPaths.safeSessionKey(request.sessionKey)}",
+            workspace = "agy-${AgyPaths.safeSessionKey(scopedKey)}",
             argv = listOf("/bin/sh", "-c", scriptCmd),
             cwd = null,
             environment = emptyMap(),
@@ -201,6 +203,7 @@ class AgyProcessRunner(private val app: MikaApp) : AgyRunner {
 
     private fun prepareSessionHome(
         sessionHomeHost: File,
+        sessionHomeSandbox: String,
         sharedTokenHost: File,
         sessionTokenHost: File,
         request: AgyTurnRequest,
@@ -216,7 +219,7 @@ class AgyProcessRunner(private val app: MikaApp) : AgyRunner {
         syncTokenIn(sharedTokenHost, sessionTokenHost)
 
         File(geminiConfig, "mcp_config.json").writeText(buildMcpConfigJson(request.mcp))
-        File(agyCliDir, "settings.json").writeText(buildSettingsJson(request.mcp, AgyPaths.sandboxSessionDir(request.sessionKey)))
+        File(agyCliDir, "settings.json").writeText(buildSettingsJson(request.mcp, sessionHomeSandbox))
         promptFileHost.writeText(request.prompt)
         logFileHost.writeText("")
     }
@@ -265,14 +268,15 @@ class AgyProcessRunner(private val app: MikaApp) : AgyRunner {
         }
     }.toString()
 
-    private fun buildShellCommand(sandboxHome: String, request: AgyTurnRequest): String {
+    private fun buildShellCommand(sandboxHome: String, accountId: String, request: AgyTurnRequest): String {
         val convArg = request.conversationId?.takeIf { it.isNotBlank() }?.let { " --conversation ${shellQuote(it)}" }.orEmpty()
         val effortArg = request.reasoningEffort?.takeIf { it.isNotBlank() }?.let { " --effort ${shellQuote(it)}" }.orEmpty()
         val modelArg = if (request.modelId.isNotBlank()) " --model ${shellQuote(request.modelId)}" else ""
         val quotedHome = shellQuote(sandboxHome)
+        val quotedAccountCli = shellQuote("${AgyPaths.sandboxAccountHome(accountId)}/.gemini/antigravity-cli")
         return """
             H=$quotedHome
-            G=/root/.gemini/antigravity-cli
+            G=$quotedAccountCli
             for f in "${'$'}G"/*; do
               [ -e "${'$'}f" ] || continue
               base="${'$'}{f##*/}"

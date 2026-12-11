@@ -18,8 +18,10 @@ import com.wangzan101.mika.diag.MikaLog
 import com.wangzan101.mika.i18n.tr
 import com.wangzan101.mika.settings.ProviderStore
 import com.wangzan101.mika.settings.SignInTarget
+import com.wangzan101.mika.settings.antigravityProvider
 import com.wangzan101.mika.settings.connectAntigravity
 import com.wangzan101.mika.settings.disconnectAntigravity
+import com.wangzan101.mika.settings.setProviderNickname
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.CompletableDeferred
 import kotlinx.coroutines.Dispatchers
@@ -41,6 +43,16 @@ sealed interface AgyAuthPhase {
     data object SignedIn : AgyAuthPhase
 }
 
+data class AgyAccountUi(
+    val id: String,
+    val label: String,
+    val signedIn: Boolean,
+    val models: List<ListedModel> = emptyList(),
+    val quota: AgyQuotaInfo? = null,
+    val quotaLoading: Boolean = false,
+    val refreshingModels: Boolean = false,
+)
+
 data class AgyUiState(
     val binaryInstalled: Boolean = false,
     val signedIn: Boolean = false,
@@ -51,41 +63,73 @@ data class AgyUiState(
     val quotaLoading: Boolean = false,
     val refreshingModels: Boolean = false,
     val error: String? = null,
+    val accounts: List<AgyAccountUi> = emptyList(),
+    val signingInAccountId: String? = null,
+    val signingInLabel: String? = null,
 )
 
 /**
- * Manages the lifecycle, Alpine dependency provisioning, official Google OAuth sign-in,
+ * Manages the lifecycle, Alpine dependency provisioning, multi-account Google OAuth sign-in,
  * model listing, and on-demand quota inspection for the official `agy` CLI inside Mika's sandbox.
  */
 class AgyManager(private val app: MikaApp) {
     private val dirs by lazy { SandboxDirs(app) }
     private val sandbox by lazy { AndroidSandbox(app, SandboxState.get(app)) }
+    private val accountStore by lazy { AgyAccountStore(File(app.filesDir, "settings")) }
 
     private val _state = MutableStateFlow(AgyUiState())
     val state: StateFlow<AgyUiState> = _state.asStateFlow()
 
     @Volatile private var loginProcess: SandboxProcess? = null
     @Volatile private var submittedCodeSignal: CompletableDeferred<Unit>? = null
+    @Volatile private var activeAccountId: String = AgyPaths.DEFAULT_ACCOUNT_ID
 
-    fun isSignedInFast(): Boolean = AgyPaths.isBinaryInstalled(dirs) && AgyPaths.hasOAuthToken(dirs)
+    fun isSignedInFast(accountId: String = AgyPaths.DEFAULT_ACCOUNT_ID): Boolean =
+        AgyPaths.isBinaryInstalled(dirs) && AgyPaths.hasOAuthToken(dirs, accountId)
+
+    fun isAnySignedInFast(): Boolean {
+        if (!AgyPaths.isBinaryInstalled(dirs)) return false
+        val records = accountStore.migrateDefaultIfNeeded(AgyPaths.hasOAuthToken(dirs, AgyPaths.DEFAULT_ACCOUNT_ID))
+        return records.any { AgyPaths.hasOAuthToken(dirs, it.id) } || AgyPaths.hasOAuthToken(dirs, AgyPaths.DEFAULT_ACCOUNT_ID)
+    }
 
     fun refreshLocalStatus() {
         val installed = AgyPaths.isBinaryInstalled(dirs)
-        val signed = installed && AgyPaths.hasOAuthToken(dirs)
+        val records = accountStore.migrateDefaultIfNeeded(installed && AgyPaths.hasOAuthToken(dirs, AgyPaths.DEFAULT_ACCOUNT_ID))
+        val store = runCatching { ProviderStore.get(app) }.getOrNull()
         _state.update { cur ->
+            val prevById = cur.accounts.associateBy { it.id }
+            val nextAccounts = records.map { rec ->
+                val prev = prevById[rec.id]
+                val providerModels = store?.antigravityProvider(rec.id)?.models.orEmpty()
+                val signed = installed && AgyPaths.hasOAuthToken(dirs, rec.id)
+                AgyAccountUi(
+                    id = rec.id,
+                    label = rec.label,
+                    signedIn = signed,
+                    models = prev?.models?.takeIf { it.isNotEmpty() } ?: providerModels,
+                    quota = prev?.quota,
+                    quotaLoading = prev?.quotaLoading == true,
+                    refreshingModels = prev?.refreshingModels == true,
+                )
+            }
+            val anySigned = nextAccounts.any { it.signedIn } || (installed && AgyPaths.hasOAuthToken(dirs, AgyPaths.DEFAULT_ACCOUNT_ID))
             val phase = when {
                 cur.phase is AgyAuthPhase.Preparing || cur.phase is AgyAuthPhase.WaitingForCode || cur.phase is AgyAuthPhase.SubmittingCode -> cur.phase
-                signed -> AgyAuthPhase.SignedIn
+                anySigned -> AgyAuthPhase.SignedIn
                 else -> AgyAuthPhase.SignedOut
             }
-            cur.copy(binaryInstalled = installed, signedIn = signed, phase = phase)
+            val primaryModels = nextAccounts.firstOrNull { it.models.isNotEmpty() }?.models ?: cur.models
+            cur.copy(
+                binaryInstalled = installed,
+                signedIn = anySigned,
+                phase = phase,
+                models = primaryModels,
+                accounts = nextAccounts,
+            )
         }
     }
 
-    /**
-     * Ensures Alpine Linux runtime, required helper packages, and the official `agy` CLI binary
-     * are installed inside Mika's sandbox. Safe to call repeatedly; already-installed steps are fast.
-     */
     suspend fun ensureInstalled(onStep: (String) -> Unit = {}) {
         withContext(Dispatchers.IO) {
             val sbState = SandboxState.get(app)
@@ -158,12 +202,31 @@ class AgyManager(private val app: MikaApp) {
     }
 
     /**
-     * Launches official `agy` Google OAuth login inside a PTY with foreground-service keepalive.
-     * Opens the official Google OAuth URL in the system browser and waits for user confirmation code.
+     * Launches official `agy` Google OAuth login inside a PTY with foreground-service keepalive
+     * for either the primary or an additional account profile (isolated per account `HOME`).
      */
-    fun startSignIn(openBrowser: (String) -> Unit, onConnected: () -> Unit = {}) {
+    fun startSignIn(
+        openBrowser: (String) -> Unit,
+        label: String = "",
+        accountId: String? = null,
+        onConnected: () -> Unit = {},
+    ) {
         if (app.chatGptSignIn.running.value) return
-        _state.update { it.copy(phase = AgyAuthPhase.Preparing(tr(R.string.agy_step_sandbox)), error = null) }
+        val existingRecords = accountStore.migrateDefaultIfNeeded(AgyPaths.hasOAuthToken(dirs, AgyPaths.DEFAULT_ACCOUNT_ID))
+        val targetId = accountId?.trim()?.takeIf { it.isNotEmpty() } ?: accountStore.nextAccountId()
+        val displayLabel = label.trim().ifEmpty {
+            if (targetId == AgyPaths.DEFAULT_ACCOUNT_ID && existingRecords.isEmpty()) "Google Pro"
+            else "Google Account ${existingRecords.size + 1}"
+        }
+        activeAccountId = targetId
+        _state.update {
+            it.copy(
+                phase = AgyAuthPhase.Preparing(tr(R.string.agy_step_sandbox)),
+                signingInAccountId = targetId,
+                signingInLabel = displayLabel,
+                error = null,
+            )
+        }
 
         app.chatGptSignIn.start(
             target = SignInTarget.Antigravity,
@@ -176,29 +239,29 @@ class AgyManager(private val app: MikaApp) {
                     _state.update { it.copy(phase = AgyAuthPhase.Preparing(step)) }
                 }
 
-                // Clear any half-written old token so we cleanly detect fresh login completion.
                 withContext(Dispatchers.IO) {
-                    val tok = AgyPaths.hostToken(dirs)
-                    if (!AgyPaths.hasOAuthToken(dirs) && tok.exists()) tok.delete()
+                    File(AgyPaths.hostAccountHome(dirs, targetId), ".gemini/antigravity-cli").mkdirs()
+                    val tok = AgyPaths.hostToken(dirs, targetId)
+                    if (!AgyPaths.hasOAuthToken(dirs, targetId) && tok.exists()) tok.delete()
                 }
 
-                if (AgyPaths.hasOAuthToken(dirs)) {
-                    val models = withContext(Dispatchers.IO) { fetchAndConnectModels() }
-                    _state.update {
-                        it.copy(binaryInstalled = true, signedIn = true, phase = AgyAuthPhase.SignedIn, models = models, error = null)
-                    }
+                if (AgyPaths.hasOAuthToken(dirs, targetId)) {
+                    accountStore.addOrUpdate(targetId, displayLabel)
+                    val models = withContext(Dispatchers.IO) { fetchAndConnectModels(targetId, displayLabel) }
+                    onAccountConnected(targetId, models)
                     withContext(Dispatchers.Main) { onConnected() }
                     return@start
                 }
 
                 _state.update { it.copy(phase = AgyAuthPhase.Preparing(tr(R.string.agy_step_oauth))) }
 
+                val sandboxHome = shellQuote(AgyPaths.sandboxAccountHome(targetId))
                 process = withContext(Dispatchers.IO) {
                     sandbox.openProcess(
                         workspace = AUTH_WORKSPACE,
                         argv = listOf(
                             "/bin/sh", "-c",
-                            "export HOME=/root PATH=${AgyPaths.SANDBOX_PATH} TERM=xterm-256color; exec script -qec '${AgyPaths.SANDBOX_BIN} -p \"Reply with just: ok\"' /dev/null",
+                            "mkdir -p $sandboxHome/.gemini/antigravity-cli && export HOME=$sandboxHome PATH=${AgyPaths.SANDBOX_PATH} TERM=xterm-256color; exec script -qec '${AgyPaths.SANDBOX_BIN} -p \"Reply with just: ok\"' /dev/null",
                         ),
                         cwd = null,
                         environment = emptyMap(),
@@ -207,7 +270,7 @@ class AgyManager(private val app: MikaApp) {
                 loginProcess = process
 
                 val authUrlFound = CompletableDeferred<String>()
-                val doneSignal = CompletableDeferred<Unit>().also { submittedCodeSignal = it }
+                submittedCodeSignal = CompletableDeferred()
                 val collected = StringBuilder()
 
                 val p = process
@@ -218,9 +281,8 @@ class AgyManager(private val app: MikaApp) {
                     readOAuthStream(p.stderr, collected, authUrlFound)
                 }
 
-                // Wait until either OAuth URL appears or token is already written.
                 val startWaitMs = System.currentTimeMillis()
-                while (!authUrlFound.isCompleted && !AgyPaths.hasOAuthToken(dirs) && System.currentTimeMillis() - startWaitMs < 45_000L) {
+                while (!authUrlFound.isCompleted && !AgyPaths.hasOAuthToken(dirs, targetId) && System.currentTimeMillis() - startWaitMs < 45_000L) {
                     if (p.awaitExit(100) != null) break
                     delay(150)
                 }
@@ -229,46 +291,41 @@ class AgyManager(private val app: MikaApp) {
                     val url = authUrlFound.await()
                     _state.update { it.copy(phase = AgyAuthPhase.WaitingForCode(url)) }
                     withContext(Dispatchers.Main) { openBrowser(url) }
-                } else if (!AgyPaths.hasOAuthToken(dirs)) {
+                } else if (!AgyPaths.hasOAuthToken(dirs, targetId)) {
                     error(tr(R.string.agy_error_no_url, collected.toString().takeLast(250)))
                 }
 
-                // Wait for user code submission + token creation (max 15 minutes).
                 val deadline = System.currentTimeMillis() + 15 * 60_000L
-                while (!AgyPaths.hasOAuthToken(dirs) && System.currentTimeMillis() < deadline) {
+                while (!AgyPaths.hasOAuthToken(dirs, targetId) && System.currentTimeMillis() < deadline) {
                     if (p.awaitExit(200) != null) break
                     delay(250)
                 }
 
-                if (!AgyPaths.hasOAuthToken(dirs)) {
+                if (!AgyPaths.hasOAuthToken(dirs, targetId)) {
                     error(tr(R.string.agy_error_signin_incomplete))
                 }
 
-                val models = withContext(Dispatchers.IO) { fetchAndConnectModels() }
-                _state.update {
-                    it.copy(
-                        binaryInstalled = true,
-                        signedIn = true,
-                        phase = AgyAuthPhase.SignedIn,
-                        models = models,
-                        error = null,
-                    )
-                }
+                accountStore.addOrUpdate(targetId, displayLabel)
+                val models = withContext(Dispatchers.IO) { fetchAndConnectModels(targetId, displayLabel) }
+                onAccountConnected(targetId, models)
                 withContext(Dispatchers.Main) { onConnected() }
             } catch (e: CancellationException) {
                 throw e
             } catch (e: Exception) {
                 MikaLog.w(TAG, "Antigravity sign-in failed", e)
                 val installed = AgyPaths.isBinaryInstalled(dirs)
-                val signed = AgyPaths.hasOAuthToken(dirs)
+                val anySigned = isAnySignedInFast()
                 _state.update {
                     it.copy(
                         binaryInstalled = installed,
-                        signedIn = signed,
-                        phase = if (signed) AgyAuthPhase.SignedIn else AgyAuthPhase.SignedOut,
+                        signedIn = anySigned,
+                        phase = if (anySigned) AgyAuthPhase.SignedIn else AgyAuthPhase.SignedOut,
+                        signingInAccountId = null,
+                        signingInLabel = null,
                         error = e.message ?: e.javaClass.simpleName,
                     )
                 }
+                refreshLocalStatus()
             } finally {
                 submittedCodeSignal = null
                 loginProcess = null
@@ -277,7 +334,25 @@ class AgyManager(private val app: MikaApp) {
         }
     }
 
-    /** Sends the pasted Google OAuth code (or full localhost redirect URL) to the running CLI PTY. */
+    private fun onAccountConnected(accountId: String, models: List<ListedModel>) {
+        _state.update { cur ->
+            val updatedAccounts = cur.accounts.map {
+                if (it.id == accountId) it.copy(signedIn = true, models = models) else it
+            }
+            cur.copy(
+                binaryInstalled = true,
+                signedIn = true,
+                phase = AgyAuthPhase.SignedIn,
+                models = models,
+                accounts = updatedAccounts,
+                signingInAccountId = null,
+                signingInLabel = null,
+                error = null,
+            )
+        }
+        refreshLocalStatus()
+    }
+
     fun submitAuthCode(rawInput: String) {
         val code = AgyPaths.extractOAuthCode(rawInput)
         if (code == null) {
@@ -289,18 +364,18 @@ class AgyManager(private val app: MikaApp) {
             _state.update { it.copy(error = tr(R.string.agy_error_no_active_login)) }
             return
         }
+        val targetId = activeAccountId
         val prevUrl = (_state.value.phase as? AgyAuthPhase.WaitingForCode)?.authUrl.orEmpty()
         _state.update { it.copy(phase = AgyAuthPhase.SubmittingCode, error = null) }
         app.appScope.launch(Dispatchers.IO) {
             try {
                 proc.stdin.write("$code\r\n".toByteArray(Charsets.UTF_8))
                 proc.stdin.flush()
-                // Wait briefly for agy to persist the token; signIn coroutine also watches the token file.
                 val start = System.currentTimeMillis()
-                while (!AgyPaths.hasOAuthToken(dirs) && System.currentTimeMillis() - start < 25_000L) {
+                while (!AgyPaths.hasOAuthToken(dirs, targetId) && System.currentTimeMillis() - start < 25_000L) {
                     delay(200)
                 }
-                if (!AgyPaths.hasOAuthToken(dirs)) {
+                if (!AgyPaths.hasOAuthToken(dirs, targetId)) {
                     _state.update {
                         it.copy(
                             phase = if (prevUrl.isNotEmpty()) AgyAuthPhase.WaitingForCode(prevUrl) else AgyAuthPhase.SignedOut,
@@ -325,35 +400,62 @@ class AgyManager(private val app: MikaApp) {
         app.chatGptSignIn.cancel()
         runCatching { loginProcess?.close() }
         loginProcess = null
+        _state.update {
+            val anySigned = isAnySignedInFast()
+            it.copy(
+                phase = if (anySigned) AgyAuthPhase.SignedIn else AgyAuthPhase.SignedOut,
+                signingInAccountId = null,
+                signingInLabel = null,
+            )
+        }
         refreshLocalStatus()
     }
 
-    fun signOut() {
-        cancelSignIn()
+    fun renameAccount(accountId: String, label: String) {
+        val clean = label.trim()
+        if (clean.isEmpty()) return
         app.appScope.launch(Dispatchers.IO) {
-            runCatching { AgyPaths.hostToken(dirs).delete() }
-            runCatching { File(dirs.home, ".mika-agy").deleteRecursively() }
-            runCatching { ProviderStore.get(app).disconnectAntigravity() }
-            _state.update {
-                it.copy(
-                    binaryInstalled = AgyPaths.isBinaryInstalled(dirs),
-                    signedIn = false,
-                    phase = AgyAuthPhase.SignedOut,
-                    quota = null,
-                    error = null,
-                )
-            }
+            accountStore.rename(accountId, clean)
+            val store = ProviderStore.get(app)
+            store.antigravityProvider(accountId)?.let { store.setProviderNickname(it.id, clean) }
+            refreshLocalStatus()
         }
     }
 
-    suspend fun refreshModels(): ModelListResult {
-        if (!isSignedInFast()) return ModelListResult.Failed(ListFailure.Auth)
-        _state.update { it.copy(refreshingModels = true, error = null) }
+    fun signOut(accountId: String = AgyPaths.DEFAULT_ACCOUNT_ID) {
+        if (_state.value.signingInAccountId == accountId) cancelSignIn()
+        app.appScope.launch(Dispatchers.IO) {
+            runCatching { AgyPaths.hostToken(dirs, accountId).delete() }
+            if (accountId == AgyPaths.DEFAULT_ACCOUNT_ID) {
+                runCatching { File(dirs.home, ".mika-agy").deleteRecursively() }
+            } else {
+                runCatching { AgyPaths.hostAccountHome(dirs, accountId).deleteRecursively() }
+            }
+            accountStore.remove(accountId)
+            runCatching { ProviderStore.get(app).disconnectAntigravity(accountId) }
+            val anySigned = isAnySignedInFast()
+            _state.update { cur ->
+                cur.copy(
+                    binaryInstalled = AgyPaths.isBinaryInstalled(dirs),
+                    signedIn = anySigned,
+                    phase = if (anySigned) AgyAuthPhase.SignedIn else AgyAuthPhase.SignedOut,
+                    quota = if (accountId == AgyPaths.DEFAULT_ACCOUNT_ID) null else cur.quota,
+                    error = null,
+                )
+            }
+            refreshLocalStatus()
+        }
+    }
+
+    suspend fun refreshModels(accountId: String = AgyPaths.DEFAULT_ACCOUNT_ID): ModelListResult {
+        if (!isSignedInFast(accountId)) return ModelListResult.Failed(ListFailure.Auth)
+        setAccountBusy(accountId, refreshing = true)
         return try {
             withContext(Dispatchers.IO) {
+                val home = shellQuote(AgyPaths.sandboxAccountHome(accountId))
                 val res = sandbox.run(
                     workspace = AUTH_WORKSPACE,
-                    argv = listOf("/bin/sh", "-c", "export HOME=/root PATH=${AgyPaths.SANDBOX_PATH}; ${AgyPaths.SANDBOX_BIN} models 2>&1"),
+                    argv = listOf("/bin/sh", "-c", "export HOME=$home PATH=${AgyPaths.SANDBOX_PATH}; ${AgyPaths.SANDBOX_BIN} models 2>&1"),
                     cwd = null,
                     timeoutMs = 30_000L,
                     onProgress = {},
@@ -367,8 +469,15 @@ class AgyManager(private val app: MikaApp) {
                     return@withContext ModelListResult.Failed(ListFailure.Server, res.output.take(160))
                 }
                 val listed = parsed.map { it.toListedModel() }
-                ProviderStore.get(app).connectAntigravity(listed)
-                _state.update { it.copy(models = listed, signedIn = true) }
+                val label = accountStore.get(accountId)?.label
+                ProviderStore.get(app).connectAntigravity(listed, accountId, label)
+                _state.update { cur ->
+                    cur.copy(
+                        models = listed,
+                        signedIn = true,
+                        accounts = cur.accounts.map { if (it.id == accountId) it.copy(models = listed, signedIn = true) else it },
+                    )
+                }
                 ModelListResult.Ok(listed)
             }
         } catch (e: CancellationException) {
@@ -376,47 +485,87 @@ class AgyManager(private val app: MikaApp) {
         } catch (e: Exception) {
             ModelListResult.Failed(ListFailure.Server, e.message.orEmpty())
         } finally {
-            _state.update { it.copy(refreshingModels = false) }
+            setAccountBusy(accountId, refreshing = false)
         }
     }
 
-    fun checkQuota() {
-        if (_state.value.quotaLoading || !isSignedInFast()) return
-        _state.update { it.copy(quotaLoading = true, error = null) }
+    fun checkQuota(accountId: String = AgyPaths.DEFAULT_ACCOUNT_ID) {
+        if (!isSignedInFast(accountId)) return
+        val currentlyLoading = _state.value.accounts.firstOrNull { it.id == accountId }?.quotaLoading == true
+        if (currentlyLoading || _state.value.quotaLoading) return
+        setAccountBusy(accountId, quotaLoading = true)
         app.appScope.launch(Dispatchers.IO) {
             try {
+                val home = shellQuote(AgyPaths.sandboxAccountHome(accountId))
                 val res = sandbox.run(
                     workspace = AUTH_WORKSPACE,
-                    argv = listOf("/bin/sh", "-c", "export HOME=/root PATH=${AgyPaths.SANDBOX_PATH}; ${AgyPaths.SANDBOX_BIN} usage --json 2>&1"),
+                    argv = listOf("/bin/sh", "-c", "export HOME=$home PATH=${AgyPaths.SANDBOX_PATH}; ${AgyPaths.SANDBOX_BIN} usage --json 2>&1"),
                     cwd = null,
                     timeoutMs = 25_000L,
                     onProgress = {},
                 )
                 if (res.exitCode != 0) {
                     val err = AgyErrorClassifier.classify(res.exitCode, res.output)
-                    _state.update { it.copy(quotaLoading = false, error = err.message) }
+                    _state.update { cur ->
+                        cur.copy(
+                            quotaLoading = false,
+                            error = err.message,
+                            accounts = cur.accounts.map { if (it.id == accountId) it.copy(quotaLoading = false) else it },
+                        )
+                    }
                 } else {
                     val info = AgyQuotaParser.parse(res.output)
-                    _state.update { it.copy(quotaLoading = false, quota = info) }
+                    _state.update { cur ->
+                        cur.copy(
+                            quotaLoading = false,
+                            quota = info,
+                            accounts = cur.accounts.map { if (it.id == accountId) it.copy(quotaLoading = false, quota = info) else it },
+                        )
+                    }
                 }
             } catch (e: CancellationException) {
                 throw e
             } catch (e: Exception) {
-                _state.update { it.copy(quotaLoading = false, error = e.message ?: "Quota check failed") }
+                _state.update { cur ->
+                    cur.copy(
+                        quotaLoading = false,
+                        error = e.message ?: "Quota check failed",
+                        accounts = cur.accounts.map { if (it.id == accountId) it.copy(quotaLoading = false) else it },
+                    )
+                }
             }
         }
     }
 
-    private suspend fun fetchAndConnectModels(): List<ListedModel> {
+    private fun setAccountBusy(accountId: String, refreshing: Boolean? = null, quotaLoading: Boolean? = null) {
+        _state.update { cur ->
+            cur.copy(
+                refreshingModels = refreshing ?: cur.refreshingModels,
+                quotaLoading = quotaLoading ?: cur.quotaLoading,
+                error = if (refreshing == true || quotaLoading == true) null else cur.error,
+                accounts = cur.accounts.map {
+                    if (it.id == accountId) {
+                        it.copy(
+                            refreshingModels = refreshing ?: it.refreshingModels,
+                            quotaLoading = quotaLoading ?: it.quotaLoading,
+                        )
+                    } else it
+                },
+            )
+        }
+    }
+
+    private suspend fun fetchAndConnectModels(accountId: String, label: String): List<ListedModel> {
+        val home = shellQuote(AgyPaths.sandboxAccountHome(accountId))
         val result = sandbox.run(
             workspace = AUTH_WORKSPACE,
-            argv = listOf("/bin/sh", "-c", "export HOME=/root PATH=${AgyPaths.SANDBOX_PATH}; ${AgyPaths.SANDBOX_BIN} models 2>&1"),
+            argv = listOf("/bin/sh", "-c", "export HOME=$home PATH=${AgyPaths.SANDBOX_PATH}; ${AgyPaths.SANDBOX_BIN} models 2>&1"),
             cwd = null,
             timeoutMs = 30_000L,
             onProgress = {},
         )
         val parsed = AgyModelsParser.parse(result.output, useFallbackWhenEmpty = true).map { it.toListedModel() }
-        ProviderStore.get(app).connectAntigravity(parsed)
+        ProviderStore.get(app).connectAntigravity(parsed, accountId, label)
         return parsed
     }
 
@@ -441,6 +590,8 @@ class AgyManager(private val app: MikaApp) {
         }
     }
 
+    private fun shellQuote(s: String): String = "'" + s.replace("'", "'\\''") + "'"
+
     companion object {
         private const val TAG = "MikaAgy"
         private const val AUTH_WORKSPACE = "antigravity-auth"
@@ -449,7 +600,6 @@ class AgyManager(private val app: MikaApp) {
 
         internal fun extractGoogleOAuthUrl(raw: String): String? {
             val noAnsi = ANSI_STRIP.replace(raw, "").replace("\r", "")
-            // Join wrapped lines that continue an OAuth URL (no space before newline inside long query string).
             val unwrapped = noAnsi.replace(Regex("([^\n])\n([^\n])")) { m ->
                 val left = m.groupValues[1]
                 val right = m.groupValues[2]

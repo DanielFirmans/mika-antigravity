@@ -103,6 +103,7 @@ class BackupEngine(
      */
     private val excludedDirs = listOf(
         "sandbox", "library-attachments", "voice-models", "call-recordings", "runs/*/screens", "personal/replays",
+        "local-ai-models", "meetings/audio",
     )
 
     private fun excluded(dir: File): Boolean {

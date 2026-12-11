@@ -7,6 +7,7 @@ package com.wangzan101.mika.settings.ui
 object SettingsFocusKey {
     // 首页
     const val PERSONAL_START = "personal_start"
+    const val BIOMETRIC_LOCK = "biometric_lock"
 
     // 任务运行
     const val AUTONOMOUS = "autonomous"
@@ -41,6 +42,7 @@ object SettingsFocusKey {
     const val ACCENT_COLOR = "accent_color"
     const val BACKGROUND_SKIN = "background_skin"
     const val CUSTOM_LOGO = "custom_logo"
+    const val APP_FONT = "app_font"
     const val APP_LANGUAGE = "app_language"
 
     // 悬浮胶囊
@@ -74,6 +76,7 @@ object SettingsFocusKey {
     /** 全部页内定位标识,供单测核对索引没有漏标或拼错。 */
     val ALL: Set<String> = setOf(
         PERSONAL_START,
+        BIOMETRIC_LOCK,
         AUTONOMOUS,
         KEEP_SCREEN_ON,
         POCKET_GUARD,
@@ -102,6 +105,7 @@ object SettingsFocusKey {
         ACCENT_COLOR,
         BACKGROUND_SKIN,
         CUSTOM_LOGO,
+        APP_FONT,
         APP_LANGUAGE,
         CAPSULE_IDLE_OPACITY,
         CAPSULE_CARD_SIZE,

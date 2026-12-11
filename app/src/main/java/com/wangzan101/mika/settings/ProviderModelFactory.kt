@@ -117,6 +117,9 @@ fun ProviderStore.primaryModelFor(
     mainEffort: String? = null,
     effortCap: ((String?) -> String?)? = null,
 ): ChatModel? {
+    if (role == ModelRole.Main && isOffline() && autoOfflineModel != null) {
+        autoOfflineModel.invoke(session)?.let { return it }
+    }
     val choices = effectiveRoles(mainOverride, mainEffort, effortCap)
     // 无论组来自对话覆盖还是全局设置，都必须满足这个用途（例如 Vision 至少一个成员能看图）。
     choices.resolveGroup(role)?.let(::group)?.let { group ->
@@ -240,7 +243,7 @@ fun ProviderStore.fallbackChain(
     effortCap: ((String?) -> String?)? = null,
 ): Pair<List<ChatModel>, List<String?>> {
     val models = ArrayList<ChatModel>()
-    val providerIds = ArrayList<String>()
+    val providerIds = ArrayList<String?>()
     val choices = effectiveRoles(mainOverride, mainEffort, effortCap)
     val rolePrimaryId = choices.resolve(role)
     for (id in choices.fallbacks(role)) {
@@ -249,6 +252,45 @@ fun ProviderStore.fallbackChain(
         val m = modelForRoleConfig(role, id, session, choices.reasoningEffort(role)) ?: continue
         models += m
         providerIds += cfg.providerId
+    }
+    if (smartFallbackEnabled() && role == ModelRole.Main) {
+        val primaryCfg = rolePrimaryId?.let(::configById)
+        val usedProviderIds = (listOfNotNull(primaryCfg?.providerId) + providerIds.filterNotNull()).toMutableSet()
+        if (primaryCfg?.kind == ProviderConfig.Kind.Antigravity) {
+            for (p in antigravityProviders()) {
+                if (p.id in usedProviderIds) continue
+                val accId = com.wangzan101.mika.antigravity.AgyPaths.accountIdFromBaseUrl(p.baseUrl)
+                if (antigravitySignedIn?.invoke(accId) != true) continue
+                val altModel = p.models?.firstOrNull { it.id == primaryCfg.model }?.id
+                    ?: p.models?.firstOrNull { it.toolCalls != false }?.id
+                    ?: primaryCfg.model
+                val altCfg = ProviderConfig(
+                    id = "${p.id}:smart-fallback",
+                    kind = p.kind,
+                    baseUrl = p.baseUrl,
+                    model = altModel,
+                    capabilities = primaryCfg.capabilities,
+                    name = p.name,
+                    providerId = p.id,
+                )
+                val built = buildModel(altCfg, null, null, ClientSetup(headers(p.sessionHeader, session), sessionId = session.id))
+                models += built.metered(UsageSource(p.id, p.name, altModel, UsagePurpose.Main), usage, beforeCall = ::checkDailyBudget)
+                providerIds += p.id
+                usedProviderIds += p.id
+            }
+        }
+        val primaryIsLocal = primaryCfg?.baseUrl?.trimEnd('/')?.equals(com.wangzan101.mika.localai.LocalAiManager.LOCAL_AI_BASE_URL, ignoreCase = true) == true
+        if (!primaryIsLocal) {
+            autoOfflineModel?.invoke(session)?.let { localModel ->
+                val localProvider = _providers.value.firstOrNull {
+                    it.baseUrl.trimEnd('/').equals(com.wangzan101.mika.localai.LocalAiManager.LOCAL_AI_BASE_URL, ignoreCase = true)
+                }
+                if (localProvider?.id !in usedProviderIds) {
+                    models += localModel
+                    providerIds += localProvider?.id
+                }
+            }
+        }
     }
     return models to providerIds
 }
@@ -321,13 +363,15 @@ private fun ProviderStore.adapter(cfg: ProviderConfig, apiKey: String?, endpoint
         else c.copy(maxOutputTokens = provider(cfg.providerId)?.baseUrl?.let { ModelFacts.outputTokens(it, cfg.model) })
     }
     return when (kind) {
-        ProviderConfig.Kind.OpenAiCompat ->
-            OpenAiCompatModel(
+        ProviderConfig.Kind.OpenAiCompat -> {
+            val compat = OpenAiCompatModel(
                 baseUrl, apiKey, cfg.model, caps, http, endpoint?.reasoningField, setup.headers,
                 reasoningEffort = setup.reasoningEffort,
                 keySupplier = pool?.nextKey,
                 onKeyRejected = pool?.onKeyRejected,
             )
+            localAiWrap?.invoke(cfg, compat) ?: compat
+        }
         ProviderConfig.Kind.Anthropic -> AnthropicModel(
             baseUrl, apiKey.orEmpty(), cfg.model, caps, http,
             maxTokens = setup.maxOutputTokens,
@@ -358,6 +402,7 @@ private fun ProviderStore.adapter(cfg: ProviderConfig, apiKey: String?, endpoint
                 modelId = cfg.model,
                 reasoningEffort = setup.reasoningEffort,
                 sessionKey = setup.sessionId.ifBlank { cfg.id },
+                accountId = com.wangzan101.mika.antigravity.AgyPaths.accountIdFromBaseUrl(cfg.baseUrl),
                 runner = antigravityRunner ?: throw ModelError.SignInExpired("Google Antigravity"),
                 capabilities = caps.copy(toolCalls = true, vision = true),
             )

@@ -22,6 +22,10 @@ internal sealed interface SettingsDestination {
     data object WebSearch : SettingsDestination
     data object Quit : SettingsDestination
     data object About : SettingsDestination
+    data object LocalAi : SettingsDestination
+    data object Obsidian : SettingsDestination
+    data object Meeting : SettingsDestination
+    data object Briefing : SettingsDestination
 }
 
 /** 只在某种能力或开关在时才出现的入口;和设置里对应那一行的显示条件一一对应。 */

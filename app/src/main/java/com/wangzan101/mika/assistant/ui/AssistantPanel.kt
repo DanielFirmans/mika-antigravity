@@ -12,14 +12,17 @@ import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.WindowInsets
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.heightIn
-import androidx.compose.foundation.layout.imePadding
-import androidx.compose.foundation.layout.navigationBarsPadding
+import androidx.compose.foundation.layout.ime
+import androidx.compose.foundation.layout.navigationBars
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.layout.union
 import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.layout.windowInsetsPadding
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.text.BasicTextField
@@ -46,6 +49,7 @@ import androidx.compose.ui.unit.dp
 import com.wangzan101.mika.R
 import com.wangzan101.mika.assistant.AssistantUi
 import com.wangzan101.mika.capsule.CapsuleTalk
+import com.wangzan101.mika.chat.ui.rememberAssistantNickname
 import com.wangzan101.mika.ui.theme.MikaIcons
 import com.wangzan101.mika.ui.theme.MikaShapes
 import com.wangzan101.mika.ui.theme.MikaTheme
@@ -73,13 +77,16 @@ internal fun AssistantPanel(
 ) {
     val colors = MikaTheme.colors
     val none = remember { MutableInteractionSource() }
+    val nickname = rememberAssistantNickname()
     Box(
         Modifier.fillMaxSize().background(Color.Black.copy(alpha = 0.32f))
             .clickable(interactionSource = none, indication = null, onClick = onDismiss),
         contentAlignment = Alignment.BottomCenter,
     ) {
         Column(
-            Modifier.fillMaxWidth().imePadding().navigationBarsPadding().padding(10.dp)
+            Modifier.fillMaxWidth()
+                .windowInsetsPadding(WindowInsets.ime.union(WindowInsets.navigationBars))
+                .padding(10.dp)
                 .clip(RoundedCornerShape(24.dp)).background(colors.surface)
                 .clickable(interactionSource = none, indication = null) {}
                 .padding(horizontal = 16.dp, vertical = 12.dp)
@@ -87,7 +94,7 @@ internal fun AssistantPanel(
             verticalArrangement = Arrangement.spacedBy(8.dp),
         ) {
             Row(verticalAlignment = Alignment.CenterVertically) {
-                Text(stringResource(R.string.app_name), style = MikaType.BodyStrong, color = colors.ink)
+                Text(nickname, style = MikaType.BodyStrong, color = colors.ink)
                 Spacer(Modifier.weight(1f))
                 Icon(
                     MikaIcons.Close, stringResource(R.string.cancel), tint = colors.ink3,
@@ -104,14 +111,14 @@ internal fun AssistantPanel(
                     if (ui.draft.isEmpty()) Text(stringResource(R.string.assistant_hint), style = MikaType.Body, color = colors.ink3)
                     BasicTextField(
                         ui.draft, { ui.draft = it },
-                        textStyle = MikaType.Body.copy(color = colors.ink),
+                        textStyle = MikaType.Body.copy(color = colors.ink, fontFamily = MikaTheme.fontFamily),
                         cursorBrush = SolidColor(colors.accent),
                         maxLines = 5,
                         modifier = Modifier.fillMaxWidth().heightIn(min = 22.dp).testTag("assistant-input"),
                     )
                 }
                 MicButton(talk, onMicTap, onHoldStart, onHoldEnd)
-                val canSend = ui.draft.isNotBlank() || (ui.screen != null && ui.attach && ui.shareBlocked == null) || ui.collecting
+                val canSend = ui.draft.isNotBlank() || (ui.screen != null && ui.attach && ui.shareBlocked == null) || (ui.collecting && ui.autoAttach)
                 Box(
                     Modifier.size(40.dp).clip(CircleShape).background(if (canSend) colors.accent else colors.fill)
                         .clickable(enabled = canSend, onClick = onSend).testTag("assistant-send"),
@@ -128,12 +135,18 @@ internal fun AssistantPanel(
 private fun ScreenRow(ui: AssistantUi, onShareChoice: (Int) -> Unit) {
     val colors = MikaTheme.colors
     if (ui.collecting) {
-        Text(stringResource(R.string.assistant_screen_reading), style = MikaType.Caption, color = colors.ink3)
+        if (ui.autoAttach) {
+            Text(stringResource(R.string.assistant_screen_reading), style = MikaType.Caption, color = colors.ink3)
+        }
         return
     }
     val screen = ui.screen ?: return
     val app = screen.shot.screen.app
     ui.shareBlocked?.let { (_, label) ->
+        if (!ui.attach) {
+            AskAboutScreenChip(onClick = { ui.attach = true })
+            return
+        }
         Text(stringResource(R.string.assistant_share_blocked, label), style = MikaType.Caption, color = colors.ink2)
         Row {
             TextButton({ onShareChoice(1) }) { Text(stringResource(R.string.appaccess_share_allow)) }
@@ -142,7 +155,13 @@ private fun ScreenRow(ui: AssistantUi, onShareChoice: (Int) -> Unit) {
         return
     }
     if (screen.shot.screen.blocked) {
-        Text(stringResource(R.string.assistant_screen_blocked, app), style = MikaType.Caption, color = colors.ink3)
+        if (ui.attach) {
+            Text(stringResource(R.string.assistant_screen_blocked, app), style = MikaType.Caption, color = colors.ink3)
+        }
+        return
+    }
+    if (!ui.attach) {
+        AskAboutScreenChip(onClick = { ui.attach = true })
         return
     }
     Row(verticalAlignment = Alignment.CenterVertically) {
@@ -151,18 +170,35 @@ private fun ScreenRow(ui: AssistantUi, onShareChoice: (Int) -> Unit) {
                 it, null, contentScale = ContentScale.Crop,
                 modifier = Modifier.size(width = 36.dp, height = 64.dp).clip(MikaShapes.Micro)
                     .background(colors.fill),
-                alpha = if (ui.attach) 1f else 0.35f,
             )
             Spacer(Modifier.width(10.dp))
         }
         Text(
-            stringResource(if (ui.attach) R.string.assistant_screen_of else R.string.assistant_screen_dropped, app),
-            style = MikaType.Caption, color = if (ui.attach) colors.ink2 else colors.ink3,
+            stringResource(R.string.assistant_screen_of, app),
+            style = MikaType.Caption, color = colors.ink2,
             maxLines = 2, overflow = TextOverflow.Ellipsis, modifier = Modifier.weight(1f),
         )
-        TextButton({ ui.attach = !ui.attach }) {
-            Text(stringResource(if (ui.attach) R.string.assistant_screen_remove else R.string.assistant_screen_add))
+        TextButton({ ui.attach = false }) {
+            Text(stringResource(R.string.assistant_screen_remove))
         }
+    }
+}
+
+@Composable
+private fun AskAboutScreenChip(onClick: () -> Unit) {
+    val colors = MikaTheme.colors
+    Row(
+        Modifier
+            .clip(CircleShape)
+            .background(colors.accentSoft)
+            .clickable(onClick = onClick)
+            .padding(horizontal = 12.dp, vertical = 7.dp)
+            .testTag("assistant-ask-screen"),
+        verticalAlignment = Alignment.CenterVertically,
+        horizontalArrangement = Arrangement.spacedBy(6.dp),
+    ) {
+        Icon(MikaIcons.Camera, null, Modifier.size(15.dp), tint = colors.accent)
+        Text(stringResource(R.string.assistant_ask_about_screen), style = MikaType.Label, color = colors.accent)
     }
 }
 

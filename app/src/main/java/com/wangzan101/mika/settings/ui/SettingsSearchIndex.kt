@@ -36,6 +36,7 @@ internal object SettingsSearchIndex {
 
     val entries: List<SettingsSearchEntry> = listOf(
         SettingsSearchEntry("models", SettingsDestination.Models, MODEL),
+        SettingsSearchEntry("local_ai", SettingsDestination.LocalAi, R.string.local_ai_title, listOf(MODEL)),
         modelRoute("usage", SettingsModelRoute.Usage, R.string.usage_title),
         modelRoute("voice_stt", SettingsModelRoute.Speech, R.string.voice_hub_stt, listOf(MODEL, R.string.voice_hub_group)),
         modelRoute("voice_tts", SettingsModelRoute.Voice, R.string.voice_hub_tts, listOf(MODEL, R.string.voice_hub_group)),
@@ -56,6 +57,8 @@ internal object SettingsSearchIndex {
             aliases = listOf(R.string.phone_transport_wireless),
         ),
         SettingsSearchEntry("plans", SettingsDestination.Plans, R.string.drawer_plans, listOf(CAPABILITIES)),
+        SettingsSearchEntry("meeting_recorder", SettingsDestination.Meeting, R.string.meeting_title, listOf(CAPABILITIES)),
+        SettingsSearchEntry("briefing", SettingsDestination.Briefing, R.string.briefing_title, listOf(CAPABILITIES)),
         SettingsSearchEntry("files", SettingsDestination.Files, R.string.file_library_title, listOf(CAPABILITIES)),
         SettingsSearchEntry("miniapps", SettingsDestination.MiniApps, R.string.miniapp_flag_title, listOf(CAPABILITIES)),
         SettingsSearchEntry("messaging_channels", Page(SettingsPage.MessagingChannels), R.string.messaging_channels_title, listOf(CAPABILITIES)),
@@ -105,11 +108,12 @@ internal object SettingsSearchIndex {
             SettingsFocusKey.APPEARANCE,
             R.string.appearance_group,
             listOf(PREFERENCES, R.string.settings_language_appearance),
-            aliases = listOf(R.string.appearance_light, R.string.appearance_dark),
+            aliases = listOf(R.string.appearance_light, R.string.appearance_dark, R.string.appearance_amoled),
         ),
         pageItem(SettingsPage.Language, SettingsFocusKey.ACCENT_COLOR, R.string.accent_group, listOf(PREFERENCES, R.string.settings_language_appearance)),
         pageItem(SettingsPage.Language, SettingsFocusKey.BACKGROUND_SKIN, R.string.skin_group, listOf(PREFERENCES, R.string.settings_language_appearance)),
         pageItem(SettingsPage.Language, SettingsFocusKey.CUSTOM_LOGO, R.string.logo_group, listOf(PREFERENCES, R.string.settings_language_appearance)),
+        pageItem(SettingsPage.Language, SettingsFocusKey.APP_FONT, R.string.font_group, listOf(PREFERENCES, R.string.settings_language_appearance)),
         pageItem(SettingsPage.Language, SettingsFocusKey.APP_LANGUAGE, R.string.language_title, listOf(PREFERENCES, R.string.settings_language_appearance)),
 
         SettingsSearchEntry("personas", SettingsDestination.Personas, R.string.persona_title, listOf(PREFERENCES), SettingsRequirement.Personas),
@@ -117,8 +121,10 @@ internal object SettingsSearchIndex {
         pageItem(SettingsPage.Notifications, SettingsFocusKey.SCHEDULED_QUIET, R.string.settings_scheduled_quiet, listOf(PREFERENCES, R.string.notifications_title)),
         pageItem(SettingsPage.Notifications, SettingsFocusKey.LIVE_TASK_UPDATES, R.string.settings_live_task_updates, listOf(PREFERENCES, R.string.notifications_title), SettingsRequirement.LiveTaskUpdates),
         pageItem(SettingsPage.Home, SettingsFocusKey.PERSONAL_START, R.string.settings_personal_start, listOf(PREFERENCES)),
+        pageItem(SettingsPage.Home, SettingsFocusKey.BIOMETRIC_LOCK, R.string.biometric_lock_title, listOf(PREFERENCES)),
 
         SettingsSearchEntry("memory", SettingsDestination.Memory, R.string.memory_and_skills, listOf(DATA), SettingsRequirement.Memory),
+        SettingsSearchEntry("obsidian_vault", SettingsDestination.Obsidian, R.string.obsidian_title, listOf(DATA)),
         SettingsSearchEntry("backup", Page(SettingsPage.Backup), R.string.backup_title, listOf(DATA)),
         SettingsSearchEntry("auto_archive", SettingsDestination.AutoArchive, R.string.settings_auto_archive, listOf(DATA)),
         SettingsSearchEntry("recommendations", Page(SettingsPage.Recommendations), R.string.recommendations_title, listOf(DATA)),

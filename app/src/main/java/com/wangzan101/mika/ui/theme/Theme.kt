@@ -11,7 +11,9 @@ import androidx.compose.animation.core.tween
 import androidx.compose.foundation.isSystemInDarkTheme
 import androidx.compose.material3.ColorScheme
 import androidx.compose.material3.LocalContentColor
+import androidx.compose.material3.LocalTextStyle
 import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.Typography
 import androidx.compose.material3.darkColorScheme
 import androidx.compose.material3.lightColorScheme
 import androidx.compose.runtime.Composable
@@ -24,10 +26,12 @@ import androidx.compose.runtime.remember
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalLayoutDirection
+import androidx.compose.ui.text.font.FontFamily
 import androidx.compose.ui.unit.LayoutDirection
 import androidx.activity.ComponentActivity
 import androidx.activity.SystemBarStyle
 import androidx.activity.enableEdgeToEdge
+import com.wangzan101.mika.settings.AppFont
 import com.wangzan101.mika.settings.FeatureFlags
 import com.wangzan101.mika.settings.ThemeAccent
 import com.wangzan101.mika.settings.ThemeMode
@@ -51,28 +55,45 @@ fun animationsOff(context: Context): Boolean =
 
 val LocalReduceMotion = staticCompositionLocalOf { false }
 
+val LocalAppFontFamily = staticCompositionLocalOf<FontFamily> { FontFamily.Default }
+
 object MikaTheme {
     val colors: MikaColors
         @Composable @ReadOnlyComposable get() = LocalMikaColors.current
 
     val reduceMotion: Boolean
         @Composable @ReadOnlyComposable get() = LocalReduceMotion.current
+
+    val fontFamily: FontFamily
+        @Composable @ReadOnlyComposable get() = LocalAppFontFamily.current
 }
 
 /**
- * 设置里的外观:跟随系统时看系统,一直浅色/深色时照设置。设置一改(设置页或任务里改的)当场换,不重建界面,
+ * 设置里的外观:跟随系统时看系统,一直浅色/深色/AMOLED 时照设置。设置一改(设置页或任务里改的)当场换,不重建界面,
  * 所以页面、输入、滚动位置都不丢。
  */
 @Composable
-fun appearanceDark(): Boolean {
+fun appearanceThemeMode(): ThemeMode {
     val context = LocalContext.current
     val flags = remember(context) { FeatureFlags.get(context) }
     val mode by remember(flags) { flags.themeModeChanges() }.collectAsState(flags.themeMode())
-    return when (mode) {
-        ThemeMode.System -> isSystemInDarkTheme()
-        ThemeMode.Light -> false
-        ThemeMode.Dark -> true
-    }
+    return mode
+}
+
+@Composable
+fun appearanceDark(): Boolean = when (appearanceThemeMode()) {
+    ThemeMode.System -> isSystemInDarkTheme()
+    ThemeMode.Light -> false
+    ThemeMode.Dark, ThemeMode.Amoled -> true
+}
+
+@Composable
+fun appearanceFontFamily(): FontFamily {
+    val context = LocalContext.current
+    val flags = remember(context) { FeatureFlags.get(context) }
+    val appFont by remember(flags) { flags.appFontChanges() }.collectAsState(flags.appFont())
+    val customVersion by remember(flags) { flags.customFontVersionChanges() }.collectAsState(flags.customFontVersion())
+    return remember(appFont, customVersion) { AppFonts.fontFamily(context, appFont, customVersion) }
 }
 
 /** 设置里的强调色(见 [ThemeAccent]);和外观一样,改了当场换、不重建界面。 */
@@ -104,16 +125,19 @@ fun ComponentActivity.systemBarsFor(dark: Boolean) {
 fun MikaTheme(
     dark: Boolean = appearanceDark(),
     accent: ThemeAccent = appearanceAccent(),
+    amoled: Boolean = appearanceThemeMode() == ThemeMode.Amoled,
+    fontFamily: FontFamily = appearanceFontFamily(),
     reduceMotion: Boolean = false,
     content: @Composable () -> Unit,
 ) {
     // 背景图片设了「强调色跟随图片」时,用图上的主色代替设置里选的强调色
     val imageHue = appearanceSkin().accentHue
-    val colors = remember(dark, accent, imageHue) {
-        val base = palette(dark, accent)
+    val colors = remember(dark, accent, amoled, imageHue) {
+        val base = palette(dark, accent, amoled)
         if (imageHue == null) base else SkinAccent.tone(imageHue, dark).let { (color, on) -> base.withAccent(color, on) }
     }
     val materialColors = remember(colors) { scheme(colors) }
+    val materialTypography = remember(fontFamily) { typographyWithFont(fontFamily) }
     val layoutDirection = if (LocalContext.current.resources.configuration.layoutDirection == View.LAYOUT_DIRECTION_RTL) {
         LayoutDirection.Rtl
     } else {
@@ -123,11 +147,37 @@ fun MikaTheme(
         LocalLayoutDirection provides layoutDirection,
         LocalMikaColors provides colors,
         LocalReduceMotion provides reduceMotion,
+        LocalAppFontFamily provides fontFamily,
     ) {
-        MaterialTheme(colorScheme = materialColors) {
-            CompositionLocalProvider(LocalContentColor provides colors.ink, content = content)
+        MaterialTheme(colorScheme = materialColors, typography = materialTypography) {
+            CompositionLocalProvider(
+                LocalContentColor provides colors.ink,
+                LocalTextStyle provides LocalTextStyle.current.copy(fontFamily = fontFamily),
+                content = content,
+            )
         }
     }
+}
+
+private fun typographyWithFont(family: FontFamily): Typography {
+    val base = Typography()
+    return base.copy(
+        displayLarge = base.displayLarge.copy(fontFamily = family),
+        displayMedium = base.displayMedium.copy(fontFamily = family),
+        displaySmall = base.displaySmall.copy(fontFamily = family),
+        headlineLarge = base.headlineLarge.copy(fontFamily = family),
+        headlineMedium = base.headlineMedium.copy(fontFamily = family),
+        headlineSmall = base.headlineSmall.copy(fontFamily = family),
+        titleLarge = base.titleLarge.copy(fontFamily = family),
+        titleMedium = base.titleMedium.copy(fontFamily = family),
+        titleSmall = base.titleSmall.copy(fontFamily = family),
+        bodyLarge = base.bodyLarge.copy(fontFamily = family),
+        bodyMedium = base.bodyMedium.copy(fontFamily = family),
+        bodySmall = base.bodySmall.copy(fontFamily = family),
+        labelLarge = base.labelLarge.copy(fontFamily = family),
+        labelMedium = base.labelMedium.copy(fontFamily = family),
+        labelSmall = base.labelSmall.copy(fontFamily = family),
+    )
 }
 
 private fun scheme(c: MikaColors): ColorScheme {

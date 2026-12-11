@@ -74,8 +74,12 @@ class ProviderStore(
     /** 角色和组以外仍拥有配置的外部引用；组合根只提供 id 集，不让设置层依赖聊天或界面。 */
     internal val externalConfigReferences: () -> Set<String> = { emptySet() },
     internal val antigravityRunner: com.wangzan101.mika.core.model.antigravity.AgyRunner? = null,
-    internal val antigravityModels: (suspend () -> ModelListResult)? = null,
-    internal val antigravitySignedIn: (() -> Boolean)? = null,
+    internal val antigravityModels: (suspend (String) -> ModelListResult)? = null,
+    internal val antigravitySignedIn: ((String) -> Boolean)? = null,
+    internal val isOffline: () -> Boolean = { false },
+    internal val autoOfflineModel: ((ModelSession) -> ChatModel?)? = null,
+    internal val smartFallbackEnabled: () -> Boolean = { false },
+    internal val localAiWrap: ((ProviderConfig, ChatModel) -> ChatModel)? = null,
     /**
      * 建可调用的模型:配置、Key、服务商列表里给这个模型单独指定的接口(没有为 null,按配置的接口类型和地址)、请求头等。
      * 为 null 时用内置的适配器(测试里换成假的)。
@@ -257,14 +261,20 @@ class ProviderStore(
             proactiveUsage: () -> Long = { 0L }, proactiveLimit: () -> Long = { ProactiveBudget.DEFAULT_DAILY_LIMIT },
             proactiveCalls: () -> Long = { 0L }, externalConfigReferences: () -> Set<String> = { emptySet() },
             antigravityRunner: com.wangzan101.mika.core.model.antigravity.AgyRunner? = null,
-            antigravityModels: (suspend () -> ModelListResult)? = null,
-            antigravitySignedIn: (() -> Boolean)? = null,
+            antigravityModels: (suspend (String) -> ModelListResult)? = null,
+            antigravitySignedIn: ((String) -> Boolean)? = null,
+            isOffline: () -> Boolean = { false },
+            autoOfflineModel: ((ModelSession) -> ChatModel?)? = null,
+            smartFallbackEnabled: () -> Boolean = { false },
+            localAiWrap: ((ProviderConfig, ChatModel) -> ChatModel)? = null,
         ): ProviderStore =
             ProviderStore(File(context.applicationContext.filesDir, "settings"), KeystoreKeyCipher(), usage,
                 dailyUsage = dailyUsage, userAgent = userAgent, proactiveUsage = proactiveUsage, proactiveLimit = proactiveLimit,
                 proactiveCalls = proactiveCalls, externalConfigReferences = externalConfigReferences,
                 antigravityRunner = antigravityRunner, antigravityModels = antigravityModels,
-                antigravitySignedIn = antigravitySignedIn)
+                antigravitySignedIn = antigravitySignedIn, isOffline = isOffline,
+                autoOfflineModel = autoOfflineModel, smartFallbackEnabled = smartFallbackEnabled,
+                localAiWrap = localAiWrap)
 
         /** App 内共用的那份(经 [Owner] 给出)。 */
         fun get(context: Context): ProviderStore = (context.applicationContext as? Owner)?.providers

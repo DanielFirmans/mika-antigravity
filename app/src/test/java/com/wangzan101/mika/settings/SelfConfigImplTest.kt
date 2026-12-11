@@ -33,6 +33,8 @@ class SelfConfigImplTest {
         assertEquals(false, f.muteTarget())
         assertNull(s.set("appearance", "dark"))
         assertEquals(ThemeMode.Dark, f.themeMode())
+        assertNull(s.set("appearance", "amoled"))
+        assertEquals(ThemeMode.Amoled, f.themeMode())
         assertNull(s.set("accent_color", "Purple"))
         assertEquals(ThemeAccent.Purple, f.themeAccent())
         assertNull(s.set("capsule", "off"))

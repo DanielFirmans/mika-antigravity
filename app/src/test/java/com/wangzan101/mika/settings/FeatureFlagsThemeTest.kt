@@ -91,4 +91,18 @@ class FeatureFlagsThemeTest {
         job.join()
         assertEquals(listOf(SkinSpec(), SkinSpec(version = 100L, hue = 40f), SkinSpec(version = 100L, hue = 40f, scrim = 90)), seen)
     }
+
+    @Test fun amoledThemeAndAppFontRoundTrip() {
+        val flags = FeatureFlags(FeatureFlagsCapsuleTest.MemoryPrefs())
+        flags.setThemeMode(ThemeMode.Amoled)
+        assertEquals(ThemeMode.Amoled, flags.themeMode())
+        SelfConfigImpl(flags).set("appearance", "amoled")
+        assertEquals(ThemeMode.Amoled, flags.themeMode())
+
+        assertEquals(AppFont.Device, flags.appFont())
+        flags.setAppFont(AppFont.GoogleSans)
+        assertEquals(AppFont.GoogleSans, flags.appFont())
+        flags.setAppFont(AppFont.Custom)
+        assertEquals(AppFont.Custom, flags.appFont())
+    }
 }

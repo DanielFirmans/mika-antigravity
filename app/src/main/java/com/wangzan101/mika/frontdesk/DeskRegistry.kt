@@ -75,10 +75,19 @@ class DeskRegistry(
             projectOf = app.workspaceResolver::projectIdOf,
         ),
         DeskNotifier(app.conversations) { DeskNotifier.post(app, it) },
-        AppDeskMemory(
-            { app.memory.settings().switches.value.useMemory },
-            { app.memory.store().let { it.reloadIfNeeded(); it.items.value } },
-        )::recall,
+        { text ->
+            val mem = AppDeskMemory(
+                { app.memory.settings().switches.value.useMemory },
+                { app.memory.store().let { it.reloadIfNeeded(); it.items.value } },
+            ).recall(text)
+            val vault = if (app.obsidian.canSearchVault()) {
+                withContext(Dispatchers.IO) { app.obsidian.searchVault(text, maxChars = 900) }
+            } else null
+            listOfNotNull(
+                mem,
+                vault?.let { "Obsidian Vault:\n$it" },
+            ).joinToString("\n\n").ifBlank { null }
+        },
         miniApps = { said -> withContext(Dispatchers.IO) { MiniApps.get(app).deskIndex(said) } },
     )
 

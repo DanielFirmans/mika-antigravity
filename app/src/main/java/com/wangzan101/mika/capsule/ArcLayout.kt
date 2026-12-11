@@ -16,26 +16,50 @@ object ArcLayout {
     /** 按钮直径(dp)。 */
     const val BUTTON_DP = 46
 
-    /** 圆弧半径(dp):6 个按钮时放大,相邻两个才不挤。 */
-    fun radiusDp(n: Int): Int = if (n >= 6) 165 else 124
+    /** 圆弧半径(dp):比旧版更紧凑。 */
+    fun radiusDp(n: Int): Int = if (n >= 6) 128 else 96
 
     /** 圆弧跨的角度(度)。 */
-    fun spanDeg(n: Int): Int = if (n >= 6) 160 else 150
+    fun spanDeg(n: Int): Int = if (n >= 6) 148 else 136
+
+    const val VERTICAL_STEP_DP = 54
+    const val VERTICAL_OFFSET_DP = 54
 
     /**
-     * [n] 个按钮的中心,从上到下。胶囊中心在 ([cx], [cy]),停在 [side];第 i 个按钮角度
-     * θ = -span/2 + i·span/(n-1),中心 x = cx ∓ cos θ·R(停右边减、停左边加),y = cy + sin θ·R。
-     * R 平时是 [radiusDp];整段弧(最上面按钮上沿到最下面按钮下沿)比 [bottom] - [top] 高时(横屏、输入法弹出),
-     * 跨度不变、把 R 缩到刚好放下,但不缩到相邻两个按钮叠在一起;缩到底还放不下才让它出界。
-     * 然后整体上下平移:最下面按钮的下沿不超过 [bottom],最上面按钮的上沿不小于 [top](还放不下时以 [top] 为准)。
-     * [top]/[bottom] 是 [DockArea] 让开系统栏后的上下边。
+     * [n] 个按钮的中心,从上到下。支持紧凑圆弧([CapsuleMenuStyle.Arc])与直列下拉([CapsuleMenuStyle.Vertical])。
      */
-    fun spots(n: Int, side: DockSide, cx: Int, cy: Int, top: Int, bottom: Int, density: Float): List<ArcSpot> {
+    fun spots(
+        n: Int,
+        side: DockSide,
+        cx: Int,
+        cy: Int,
+        top: Int,
+        bottom: Int,
+        density: Float,
+        style: CapsuleMenuStyle = CapsuleMenuStyle.Arc,
+    ): List<ArcSpot> {
         if (n <= 0) return emptyList()
-        val span = spanDeg(n).toDouble()
         val half = ceil(BUTTON_DP * density / 2).toInt()
-        val r = fitRadius(n, span, radiusDp(n) * density.toDouble(), BUTTON_DP * density.toDouble(), bottom - top - 2 * half)
         val dir = if (side == DockSide.Right) -1 else 1
+        if (style == CapsuleMenuStyle.Vertical) {
+            val room = (bottom - top - 2 * half).coerceAtLeast(1)
+            val nominalStep = VERTICAL_STEP_DP * density.toDouble()
+            val minStep = BUTTON_DP * density.toDouble()
+            val step = if (n > 1 && nominalStep * (n - 1) > room) {
+                maxOf(room.toDouble() / (n - 1), minStep)
+            } else nominalStep
+            val x = cx + dir * (VERTICAL_OFFSET_DP * density).roundToInt()
+            val raw = List(n) { i ->
+                ArcSpot(x, cy + (i * step).roundToInt())
+            }
+            val upper = raw.first().y - half
+            val lower = raw.last().y + half
+            var shift = minOf(0, bottom - lower)
+            if (upper + shift < top) shift = top - upper
+            return raw.map { it.copy(y = it.y + shift) }
+        }
+        val span = spanDeg(n).toDouble()
+        val r = fitRadius(n, span, radiusDp(n) * density.toDouble(), BUTTON_DP * density.toDouble(), bottom - top - 2 * half)
         // 先把偏移量取整再加减,左右两边才严格镜像
         val raw = List(n) { i ->
             val theta = Math.toRadians(if (n == 1) 0.0 else -span / 2 + i * span / (n - 1))

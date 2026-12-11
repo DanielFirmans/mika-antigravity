@@ -38,6 +38,36 @@ internal fun DrawerShortcuts(onBrowser: () -> Unit, onTeach: () -> Unit, onCalls
     }
 }
 
+@Composable
+internal fun DrawerSecretaryShortcuts(
+    onMeeting: () -> Unit,
+    onQuickCapture: () -> Unit,
+    onBriefing: () -> Unit,
+    modifier: Modifier = Modifier,
+) {
+    val c = MikaTheme.colors
+    Row(modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+        CompactShortcut(MikaIcons.Mic, stringResource(R.string.drawer_meeting), "drawer-meeting", onMeeting, Modifier.weight(1f))
+        CompactShortcut(MikaIcons.New, stringResource(R.string.drawer_quick_capture), "drawer-capture", onQuickCapture, Modifier.weight(1f))
+        CompactShortcut(MikaIcons.Clock, stringResource(R.string.drawer_briefing), "drawer-briefing", onBriefing, Modifier.weight(1f))
+    }
+}
+
+@Composable
+private fun CompactShortcut(icon: ImageVector, label: String, tag: String, onClick: () -> Unit, modifier: Modifier) {
+    val c = MikaTheme.colors
+    Row(
+        modifier.height(38.dp).clip(ShortcutShape).background(c.fill)
+            .clickable(role = Role.Button, onClick = onClick).testTag(tag)
+            .padding(horizontal = 10.dp),
+        verticalAlignment = Alignment.CenterVertically,
+        horizontalArrangement = Arrangement.spacedBy(6.dp),
+    ) {
+        Icon(icon, null, Modifier.size(16.dp), tint = c.ink2)
+        Text(label, style = MikaType.Hint, color = c.ink, maxLines = 1)
+    }
+}
+
 private val ShortcutShape = RoundedCornerShape(14.dp)
 
 /** 一张浅灰小卡:图标在上、文字在下,都靠左。 */

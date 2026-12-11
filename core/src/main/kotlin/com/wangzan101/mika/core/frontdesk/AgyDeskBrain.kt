@@ -119,6 +119,7 @@ class AgyDeskBrain(
                             modelId = model.modelId,
                             reasoningEffort = model.reasoningEffort,
                             mcp = binding,
+                            accountId = model.accountId,
                         ),
                         onTextDelta = { full -> texts.trySend(full) },
                     ).also { r ->

@@ -201,6 +201,7 @@ internal fun Composer(
             .padding(start = ComposerInset, end = ComposerInset, top = 10.dp, bottom = 6.dp),
     ) {
         Column(Modifier.fillMaxWidth()) {
+            QuickActionChips(text, onText)
             DeskTray(deskTasks, reduceMotion, backdrop, onStopTask, onTaskDetail, onTaskJump)
             FollowUpTray(
                 queued, active = mode != ComposerMode.Idle,
@@ -261,7 +262,11 @@ internal fun Composer(
                             Modifier.fillMaxWidth().testTag("composer-field").focusRequester(field)
                                 .alpha(if (converting) 0f else 1f)
                                 .onFocusChanged { fieldFocused = it.isFocused; onFieldFocusChanged(it.isFocused) },
-                            textStyle = MikaType.Body.copy(color = c.ink, textDirection = TextDirection.Content),
+                            textStyle = MikaType.Body.copy(
+                                color = c.ink,
+                                fontFamily = MikaTheme.fontFamily,
+                                textDirection = TextDirection.Content,
+                            ),
                             cursorBrush = SolidColor(c.accent),
                             maxLines = 5,
                             keyboardOptions = if (sendFromIme) KeyboardOptions(imeAction = ImeAction.Send) else KeyboardOptions.Default,

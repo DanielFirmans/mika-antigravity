@@ -144,6 +144,7 @@ internal class RunTeardown(
      * 在进程级的作用域里跑,服务退出也不中断。
      */
     suspend fun learnAfter(end: TaskState, outcome: RunOutcome?, conversations: ConversationStore) {
+        runCatching { (service.application as? MikaApp)?.obsidian?.syncConversationAsync(conversationId) }
         rememberTask()
         val k = kit() ?: return
         if (k.model.unwrap() is AgyAgentModel) return

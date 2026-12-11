@@ -233,6 +233,9 @@ class MikaApp : Application(), WebOwner, SandboxOwner, TaskEnvironment.Owner, Ph
 
     /** 人格:命名的自定义提示词层,存在 settings 目录;不加密,不含密钥。 */
     val personas by lazy { com.wangzan101.mika.settings.PersonaStore(java.io.File(filesDir, "settings")) }
+
+    /** Focus profiles & quick answer styles in the drawer header switcher. */
+    val focusProfiles by lazy { com.wangzan101.mika.settings.FocusProfileStore(java.io.File(filesDir, "settings")) }
     override val tabBudget get() = resources.tabBudget
 
     /** 任务结束后留在后台接着运行的那一页;关掉时在来源对话那一轮记下原因(对话页那一轮下面显示「后台网页已关闭」)。 */
@@ -259,6 +262,26 @@ class MikaApp : Application(), WebOwner, SandboxOwner, TaskEnvironment.Owner, Ph
     val antigravity: AgyManager by lazy { AgyManager(this) }
     val agyRunner: AgyProcessRunner by lazy { AgyProcessRunner(this) }
 
+    /** Network reachability + Offline Local AI (`llama.cpp` + `.gguf`). */
+    val networkMonitor: com.wangzan101.mika.localai.NetworkMonitor by lazy { com.wangzan101.mika.localai.NetworkMonitor(this) }
+    val localAi: com.wangzan101.mika.localai.LocalAiManager by lazy { com.wangzan101.mika.localai.LocalAiManager(this) }
+
+    /** Obsidian local vault mirror, quick capture, and zero-quota vault search. */
+    val obsidian: com.wangzan101.mika.obsidian.ObsidianSyncManager by lazy {
+        com.wangzan101.mika.obsidian.ObsidianSyncManager(this)
+    }
+
+    /** Personal Secretary: meeting recorder, morning/evening briefings, and audio TTS player. */
+    val audioBriefing: com.wangzan101.mika.secretary.AudioBriefingPlayer by lazy {
+        com.wangzan101.mika.secretary.AudioBriefingPlayer(this)
+    }
+    val meetings: com.wangzan101.mika.secretary.MeetingManager by lazy {
+        com.wangzan101.mika.secretary.MeetingManager(this)
+    }
+    val briefings: com.wangzan101.mika.secretary.BriefingManager by lazy {
+        com.wangzan101.mika.secretary.BriefingManager(this)
+    }
+
     /** 模型配置与 Key;建出的模型都套上计量,记到 [usage]。 */
     override val providers: ProviderStore by lazy {
         ProviderStore.create(this, usage, "Mika/${BuildConfig.VERSION_NAME}", usage::providerTokensToday,
@@ -271,6 +294,10 @@ class MikaApp : Application(), WebOwner, SandboxOwner, TaskEnvironment.Owner, Ph
             antigravityRunner = agyRunner,
             antigravityModels = antigravity::refreshModels,
             antigravitySignedIn = antigravity::isSignedInFast,
+            isOffline = { !networkMonitor.isOnline.value && localAi.store.current().autoOffline && localAi.store.activeModel() != null },
+            autoOfflineModel = { localAi.buildOfflineFallbackModel() },
+            smartFallbackEnabled = { localAi.store.current().smartFallback },
+            localAiWrap = { cfg, model -> localAi.wrapChatModelIfLocal(cfg, model) },
         ).also { store ->
             voiceSettings.reconcileTtsChoice(store)
             scope.launch(Dispatchers.Main.immediate) {

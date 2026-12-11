@@ -7,19 +7,48 @@ import java.security.MessageDigest
 
 /** Host and sandbox paths used by the bundled official Antigravity CLI (`agy`). */
 object AgyPaths {
+    const val DEFAULT_ACCOUNT_ID = "default"
     const val SANDBOX_BIN = "/root/.local/bin/agy"
     const val SANDBOX_TOKEN = "/root/.gemini/antigravity-cli/antigravity-oauth-token"
     const val SANDBOX_SESSIONS_ROOT = "/root/.mika-agy"
+    const val SANDBOX_ACCOUNTS_ROOT = "/root/.mika-agy-accounts"
     const val SANDBOX_PATH = "/root/.local/bin:/usr/local/sbin:/usr/local/bin:/usr/sbin:/usr/bin:/sbin:/bin"
     const val INSTALLER_URL = "https://antigravity.google/cli/install.sh"
+    private const val BASE_URL_PREFIX = "antigravity://cli"
 
     private val SAFE_KEY = Regex("^[A-Za-z0-9_-]{1,48}$")
     private val CODE_PARAM = Regex("""[?&]code=([^&\s]+)""")
     private val RAW_AUTH_CODE = Regex("""4/[A-Za-z0-9_-]{15,}""")
 
+    fun baseUrlForAccount(accountId: String): String {
+        val clean = accountId.trim()
+        return if (clean.isEmpty() || clean == DEFAULT_ACCOUNT_ID) BASE_URL_PREFIX
+        else "$BASE_URL_PREFIX/${safeSessionKey(clean)}"
+    }
+
+    fun accountIdFromBaseUrl(baseUrl: String): String {
+        val clean = baseUrl.trim()
+        if (!clean.startsWith(BASE_URL_PREFIX)) return DEFAULT_ACCOUNT_ID
+        val suffix = clean.removePrefix(BASE_URL_PREFIX).trim('/')
+        return suffix.ifEmpty { DEFAULT_ACCOUNT_ID }
+    }
+
+    fun hostAccountHome(dirs: SandboxDirs, accountId: String = DEFAULT_ACCOUNT_ID): File {
+        val clean = accountId.trim()
+        return if (clean.isEmpty() || clean == DEFAULT_ACCOUNT_ID) dirs.home
+        else File(dirs.home, ".mika-agy-accounts/${safeSessionKey(clean)}")
+    }
+
+    fun sandboxAccountHome(accountId: String = DEFAULT_ACCOUNT_ID): String {
+        val clean = accountId.trim()
+        return if (clean.isEmpty() || clean == DEFAULT_ACCOUNT_ID) "/root"
+        else "$SANDBOX_ACCOUNTS_ROOT/${safeSessionKey(clean)}"
+    }
+
     fun hostBinary(dirs: SandboxDirs): File = File(dirs.home, ".local/bin/agy")
 
-    fun hostToken(dirs: SandboxDirs): File = File(dirs.home, ".gemini/antigravity-cli/antigravity-oauth-token")
+    fun hostToken(dirs: SandboxDirs, accountId: String = DEFAULT_ACCOUNT_ID): File =
+        File(hostAccountHome(dirs, accountId), ".gemini/antigravity-cli/antigravity-oauth-token")
 
     fun hostSessionDir(dirs: SandboxDirs, sessionKey: String): File =
         File(dirs.home, ".mika-agy/${safeSessionKey(sessionKey)}")
@@ -32,8 +61,8 @@ object AgyPaths {
         return bin.isFile && bin.length() > 1_000_000L
     }
 
-    fun hasOAuthToken(dirs: SandboxDirs): Boolean {
-        val token = hostToken(dirs)
+    fun hasOAuthToken(dirs: SandboxDirs, accountId: String = DEFAULT_ACCOUNT_ID): Boolean {
+        val token = hostToken(dirs, accountId)
         return token.isFile && token.length() > 10L
     }
 

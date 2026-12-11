@@ -78,6 +78,9 @@ fun ChatDrawer(
     onBrowser: () -> Unit = {},
     onTeach: () -> Unit = {},
     onCalls: () -> Unit = {},
+    onMeeting: () -> Unit = {},
+    onQuickCapture: () -> Unit = {},
+    onBriefing: () -> Unit = {},
     onScreens: () -> Unit = {},
     onSettings: () -> Unit,
     onOpen: (DrawerConversation) -> Unit,
@@ -137,13 +140,14 @@ fun ChatDrawer(
             .windowInsetsPadding(WindowInsets.statusBars.union(WindowInsets.navigationBars))
             .testTag("drawer"),
     ) {
+        val assistantNickname = rememberAssistantNickname()
         Row(
             Modifier.fillMaxWidth().padding(start = 20.dp, end = 8.dp, top = 14.dp, bottom = 10.dp),
             verticalAlignment = Alignment.CenterVertically,
-            horizontalArrangement = Arrangement.spacedBy(12.dp),
+            horizontalArrangement = Arrangement.spacedBy(10.dp),
         ) {
             MikaLogo(32.dp, corner = 9.dp)
-            Text("Mika", Modifier.weight(1f), style = MikaType.Title.copy(fontWeight = WordmarkWeight), color = c.ink)
+            DrawerIdentitySwitcher(assistantNickname, Modifier.weight(1f))
             // 新对话放在标题右边;搜索、多选、归档时收起
             if (!searchActive && !selecting && !archivedView) NewConversationButton(onNew)
             // 多选从长按菜单进;进去以后这里换成「取消」,返回键同样能退出
@@ -152,6 +156,7 @@ fun ChatDrawer(
         if (!searchActive && !selecting && !archivedView) {
             // 三项主要能力常驻在顶上;其余功能在设置里
             DrawerShortcuts(onBrowser, onTeach, onCalls, Modifier.padding(horizontal = 12.dp, vertical = 6.dp))
+            DrawerSecretaryShortcuts(onMeeting, onQuickCapture, onBriefing, Modifier.padding(start = 12.dp, end = 12.dp, bottom = 4.dp))
             if (permanent) onShowScreen?.let {
                 Column(Modifier.padding(horizontal = 12.dp)) { NavEntry(MikaIcons.Screens, stringResource(R.string.screens_preview), onClick = it) }
             }

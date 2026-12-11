@@ -271,7 +271,8 @@ suspend fun ProviderStore.probe(
     providerId: String = "",
 ): ProbeResult {
     if (kind == ProviderConfig.Kind.Antigravity) {
-        return if (antigravitySignedIn?.invoke() == true) ProbeResult.ToolCalled
+        val accId = com.wangzan101.mika.antigravity.AgyPaths.accountIdFromBaseUrl(baseUrl)
+        return if (antigravitySignedIn?.invoke(accId) == true) ProbeResult.ToolCalled
         else ProbeResult.Failed(ModelError.SignInExpired("Google Antigravity"))
     }
     val probeKey = apiKey?.let { KeyPoolManager.shared.parseKeys(it).firstOrNull() ?: it }
@@ -302,7 +303,8 @@ suspend fun ProviderStore.listModels(kind: ProviderConfig.Kind, baseUrl: String,
 /** 重新列一个已连接服务商的模型:用存着的 Key;订阅登录用访问令牌(快过期先换新的)。 */
 suspend fun ProviderStore.listModels(p: Provider): ModelListResult {
     if (p.kind == ProviderConfig.Kind.Antigravity) {
-        return antigravityModels?.invoke() ?: ModelListResult.Failed(ListFailure.Auth)
+        val accId = com.wangzan101.mika.antigravity.AgyPaths.accountIdFromBaseUrl(p.baseUrl)
+        return antigravityModels?.invoke(accId) ?: ModelListResult.Failed(ListFailure.Auth)
     }
     if (p.kind != ProviderConfig.Kind.ChatGpt && p.kind != ProviderConfig.Kind.Xai) {
         val key = activeApiKey(p.id) ?: providerKeys(p.id).firstOrNull()

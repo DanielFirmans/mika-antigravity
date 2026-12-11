@@ -87,6 +87,7 @@ object Licenses {
         Entry("Dolphin Base(离线识别语音包)", "Apache-2.0", tr(R.string.licenses_note_voice_pack, "Copyright 2025 DataoceanAI. https://github.com/DataoceanAI/Dolphin")),
         Entry("Whisper(离线识别语音包)", "MIT", tr(R.string.licenses_note_voice_pack, "Copyright (c) 2022 OpenAI. https://github.com/openai/whisper")),
         Entry("models.dev", "MIT", tr(R.string.licenses_note_models_dev, "Copyright (c) 2025 models.dev. https://models.dev")),
+        Entry("Plus Jakarta Sans", "OFL-1.1", tr(R.string.licenses_note_font, "https://github.com/tokotype/PlusJakartaSans")),
     )
 }
 

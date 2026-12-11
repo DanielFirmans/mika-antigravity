@@ -168,7 +168,7 @@ class ManifestProvidersTest {
         val services = doc.getElementsByTagName("service")
         val tile = (0 until services.length).map { services.item(it) as Element }
             .single { it.getAttributeNS(androidNs, "name") == ".capsule.CapsuleTileService" }
-        assertEquals("false", tile.getAttributeNS(androidNs, "enabled"))
+        assertEquals("true", tile.getAttributeNS(androidNs, "enabled"))
         assertEquals("true", tile.getAttributeNS(androidNs, "exported"))
         assertEquals("@string/capsule_tile_label", tile.getAttributeNS(androidNs, "label"))
         assertEquals("@drawable/ic_notification", tile.getAttributeNS(androidNs, "icon"))

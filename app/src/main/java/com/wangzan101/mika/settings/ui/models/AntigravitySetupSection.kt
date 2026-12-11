@@ -23,6 +23,7 @@ import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.unit.dp
 import com.wangzan101.mika.R
+import com.wangzan101.mika.antigravity.AgyAccountUi
 import com.wangzan101.mika.antigravity.AgyAuthPhase
 import com.wangzan101.mika.antigravity.AgyPaths
 import com.wangzan101.mika.antigravity.AgyUiState
@@ -45,17 +46,18 @@ import com.wangzan101.mika.ui.theme.MikaTheme
 import com.wangzan101.mika.ui.theme.MikaType
 
 class AntigravityActions(
-    val startSignIn: () -> Unit = {},
+    val startSignIn: (label: String, accountId: String?) -> Unit = { _, _ -> },
     val submitCode: (String) -> Unit = {},
     val cancelSignIn: () -> Unit = {},
-    val signOut: () -> Unit = {},
-    val refreshModels: () -> Unit = {},
-    val checkQuota: () -> Unit = {},
+    val signOut: (accountId: String) -> Unit = {},
+    val refreshModels: (accountId: String) -> Unit = {},
+    val checkQuota: (accountId: String) -> Unit = {},
+    val renameAccount: (accountId: String, label: String) -> Unit = { _, _ -> },
 )
 
 /**
- * Antigravity-only model account setup section. Uses official Google Antigravity CLI (`agy`)
- * OAuth sign-in inside Mika's bundled Linux sandbox; zero API keys required.
+ * Multi-account Google Antigravity setup section. Each account runs in its own isolated
+ * sandbox HOME so Pro + Ultra accounts coexist safely alongside API key providers.
  */
 @Composable
 internal fun AntigravitySetupSection(
@@ -66,76 +68,127 @@ internal fun AntigravitySetupSection(
     val c = MikaTheme.colors
     val context = LocalContext.current
     var codeInput by remember { mutableStateOf("") }
-    var confirmSignOut by remember { mutableStateOf(false) }
+    var confirmSignOutAccount by remember { mutableStateOf<AgyAccountUi?>(null) }
+    var renameTarget by remember { mutableStateOf<AgyAccountUi?>(null) }
+    var renameText by remember { mutableStateOf("") }
+    var addDialogOpen by remember { mutableStateOf(false) }
+    var newAccountLabel by remember { mutableStateOf("Google Pro") }
+
+    val activeAccounts = agy.accounts
+    val signingIn = agy.phase is AgyAuthPhase.Preparing ||
+        agy.phase is AgyAuthPhase.WaitingForCode ||
+        agy.phase is AgyAuthPhase.SubmittingCode
 
     GroupLabel(stringResource(R.string.agy_section_title))
-    GroupCard {
-        val statusText = when (val phase = agy.phase) {
-            is AgyAuthPhase.Preparing -> phase.step
-            is AgyAuthPhase.WaitingForCode -> stringResource(R.string.agy_status_waiting_code)
-            AgyAuthPhase.SubmittingCode -> stringResource(R.string.agy_status_submitting)
-            AgyAuthPhase.SignedIn -> stringResource(R.string.agy_status_signed_in)
-            AgyAuthPhase.SignedOut -> stringResource(R.string.agy_status_signed_out)
-        }
-        val subtitle = agy.cliVersion?.let { ver -> stringResource(R.string.agy_cli_version, ver) }
-            ?: stringResource(R.string.agy_account_subtitle)
 
-        ListRow(MikaIcons.Spark, stringResource(R.string.agy_provider_name), subtitle, first = true) {
-            when (agy.phase) {
-                AgyAuthPhase.SignedIn -> RowValue(statusText, ValueTone.Ok, Modifier.testTag("agy-signed-in"))
-                AgyAuthPhase.SignedOut -> RowValue(statusText, ValueTone.Bad, Modifier.testTag("agy-signed-out"))
-                else -> RowValue(statusText)
+    if (activeAccounts.isEmpty()) {
+        GroupCard {
+            val statusText = when (val phase = agy.phase) {
+                is AgyAuthPhase.Preparing -> phase.step
+                is AgyAuthPhase.WaitingForCode -> stringResource(R.string.agy_status_waiting_code)
+                AgyAuthPhase.SubmittingCode -> stringResource(R.string.agy_status_submitting)
+                AgyAuthPhase.SignedIn -> stringResource(R.string.agy_status_signed_in)
+                AgyAuthPhase.SignedOut -> stringResource(R.string.agy_status_signed_out)
+            }
+            val subtitle = agy.cliVersion?.let { ver -> stringResource(R.string.agy_cli_version, ver) }
+                ?: stringResource(R.string.agy_account_subtitle)
+
+            ListRow(MikaIcons.Spark, stringResource(R.string.agy_provider_name), subtitle, first = true) {
+                when (agy.phase) {
+                    AgyAuthPhase.SignedIn -> RowValue(statusText, ValueTone.Ok, Modifier.testTag("agy-signed-in"))
+                    AgyAuthPhase.SignedOut -> RowValue(statusText, ValueTone.Bad, Modifier.testTag("agy-signed-out"))
+                    else -> RowValue(statusText)
+                }
             }
         }
+    } else {
+        activeAccounts.forEachIndexed { index, account ->
+            GroupCard(if (index > 0) Modifier.padding(top = 8.dp) else Modifier) {
+                val statusText = if (account.signedIn) stringResource(R.string.agy_status_signed_in)
+                else stringResource(R.string.agy_status_signed_out)
+                val subtitle = agy.cliVersion?.let { ver -> stringResource(R.string.agy_cli_version, ver) }
+                    ?: stringResource(R.string.agy_account_subtitle)
 
-        if (agy.signedIn) {
-            val modelsSubtitle = if (agy.models.isEmpty()) stringResource(R.string.agy_models_empty)
-            else stringResource(R.string.agy_models_count, agy.models.size)
-            ListRow(
-                MikaIcons.Refresh,
-                stringResource(R.string.agy_refresh_models),
-                subtitle = if (agy.refreshingModels) stringResource(R.string.models_listing) else modelsSubtitle,
-                onClick = if (agy.refreshingModels) null else actions.refreshModels,
-            ) {
-                RowChevron()
+                ListRow(MikaIcons.Spark, account.label, subtitle, first = true) {
+                    RowValue(statusText, if (account.signedIn) ValueTone.Ok else ValueTone.Bad)
+                }
+
+                if (account.signedIn) {
+                    val modelsSubtitle = if (account.models.isEmpty()) stringResource(R.string.agy_models_empty)
+                    else stringResource(R.string.agy_models_count, account.models.size)
+                    ListRow(
+                        MikaIcons.Refresh,
+                        stringResource(R.string.agy_refresh_models),
+                        subtitle = if (account.refreshingModels) stringResource(R.string.models_listing) else modelsSubtitle,
+                        onClick = if (account.refreshingModels) null else {
+                            { actions.refreshModels(account.id) }
+                        },
+                    ) { RowChevron() }
+
+                    ListRow(
+                        MikaIcons.Clock,
+                        stringResource(R.string.agy_check_quota),
+                        subtitle = when {
+                            account.quotaLoading -> stringResource(R.string.agy_checking_quota)
+                            account.quota != null -> account.quota.summary
+                            else -> stringResource(R.string.agy_check_quota_hint)
+                        },
+                        onClick = if (account.quotaLoading) null else {
+                            { actions.checkQuota(account.id) }
+                        },
+                    ) { RowChevron() }
+
+                    ListRow(
+                        MikaIcons.Edit,
+                        stringResource(R.string.agy_rename_account),
+                        subtitle = account.label,
+                        onClick = {
+                            renameTarget = account
+                            renameText = account.label
+                        },
+                    ) { RowChevron() }
+                } else {
+                    ListRow(
+                        MikaIcons.Refresh,
+                        stringResource(R.string.agy_signin_button),
+                        onClick = { actions.startSignIn(account.label, account.id) },
+                    ) { RowChevron() }
+                }
+
+                ListRow(
+                    MikaIcons.Trash,
+                    stringResource(R.string.agy_sign_out),
+                    titleColor = c.bad,
+                    tone = TileTone.Bad,
+                    onClick = { confirmSignOutAccount = account },
+                )
             }
-
-            ListRow(
-                MikaIcons.Clock,
-                stringResource(R.string.agy_check_quota),
-                subtitle = when {
-                    agy.quotaLoading -> stringResource(R.string.agy_checking_quota)
-                    agy.quota != null -> agy.quota.summary
-                    else -> stringResource(R.string.agy_check_quota_hint)
-                },
-                onClick = if (agy.quotaLoading) null else actions.checkQuota,
-            ) {
-                RowChevron()
-            }
-
-            ListRow(
-                MikaIcons.Trash,
-                stringResource(R.string.agy_sign_out),
-                titleColor = c.bad,
-                tone = TileTone.Bad,
-                onClick = { confirmSignOut = true },
-            )
         }
     }
 
     when (val phase = agy.phase) {
-        AgyAuthPhase.SignedOut -> {
+        AgyAuthPhase.SignedOut, AgyAuthPhase.SignedIn -> {
             Column(Modifier.fillMaxWidth().padding(top = 8.dp)) {
                 MikaButton(
-                    stringResource(R.string.agy_signin_button),
-                    actions.startSignIn,
-                    Modifier.fillMaxWidth().testTag("agy-signin-btn"),
+                    text = if (activeAccounts.isEmpty()) stringResource(R.string.agy_signin_button)
+                    else stringResource(R.string.agy_add_account),
+                    onClick = {
+                        newAccountLabel = if (activeAccounts.isEmpty()) "Google Pro" else "Google Ultra"
+                        addDialogOpen = true
+                    },
+                    modifier = Modifier.fillMaxWidth().testTag("agy-signin-btn"),
+                    kind = if (activeAccounts.isEmpty()) ButtonKind.Primary else ButtonKind.Secondary,
                 )
             }
-            FooterNote(stringResource(R.string.agy_signin_hint))
+            if (activeAccounts.isEmpty()) {
+                FooterNote(stringResource(R.string.agy_signin_hint))
+            } else {
+                FooterNote(stringResource(R.string.agy_multi_account_hint))
+            }
         }
 
         is AgyAuthPhase.Preparing -> {
+            val who = agy.signingInLabel?.let { "$it · " }.orEmpty()
             Column(Modifier.fillMaxWidth().padding(top = 8.dp)) {
                 MikaButton(
                     stringResource(R.string.cancel),
@@ -145,7 +198,7 @@ internal fun AntigravitySetupSection(
                     size = ButtonSize.Medium,
                 )
             }
-            FooterNote(phase.step)
+            FooterNote("$who${phase.step}")
         }
 
         is AgyAuthPhase.WaitingForCode, AgyAuthPhase.SubmittingCode -> {
@@ -153,7 +206,9 @@ internal fun AntigravitySetupSection(
             val busy = phase == AgyAuthPhase.SubmittingCode
             GroupCard(Modifier.padding(top = 8.dp)) {
                 Column(Modifier.fillMaxWidth().padding(16.dp)) {
-                    Text(stringResource(R.string.agy_code_title), style = MikaType.BodyStrong, color = c.ink)
+                    val header = agy.signingInLabel?.let { "${stringResource(R.string.agy_code_title)} ($it)" }
+                        ?: stringResource(R.string.agy_code_title)
+                    Text(header, style = MikaType.BodyStrong, color = c.ink)
                     Text(
                         stringResource(R.string.agy_code_instructions),
                         Modifier.padding(top = 4.dp),
@@ -216,26 +271,92 @@ internal fun AntigravitySetupSection(
                 }
             }
         }
-
-        AgyAuthPhase.SignedIn -> Unit
     }
 
     agy.error?.takeIf { it.isNotBlank() }?.let { err ->
         FooterNote(err, Modifier.testTag("agy-error"), color = c.bad)
     }
 
-    if (confirmSignOut) {
+    if (addDialogOpen && !signingIn) {
         MikaDialog(
-            onDismissRequest = { confirmSignOut = false },
-            title = { Text(stringResource(R.string.agy_sign_out_title)) },
-            text = { Text(stringResource(R.string.agy_sign_out_body)) },
+            onDismissRequest = { addDialogOpen = false },
+            title = { Text(stringResource(R.string.agy_add_account_title)) },
+            text = {
+                Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                    Text(stringResource(R.string.agy_add_account_hint), style = MikaType.Caption, color = c.ink2)
+                    MikaTextField(
+                        value = newAccountLabel,
+                        onValueChange = { newAccountLabel = it },
+                        singleLine = true,
+                        modifier = Modifier.fillMaxWidth(),
+                        label = { Text(stringResource(R.string.agy_account_label_field)) },
+                    )
+                    Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                        TextButton(onClick = { newAccountLabel = "Google Pro" }) { Text("Google Pro") }
+                        TextButton(onClick = { newAccountLabel = "Google Ultra" }) { Text("Google Ultra") }
+                    }
+                }
+            },
             confirmButton = {
-                TextButton(onClick = { confirmSignOut = false; actions.signOut() }) {
+                TextButton(onClick = {
+                    val label = newAccountLabel.trim().ifEmpty { "Google Antigravity" }
+                    addDialogOpen = false
+                    codeInput = ""
+                    actions.startSignIn(label, null)
+                }) {
+                    Text(stringResource(R.string.agy_signin_button))
+                }
+            },
+            dismissButton = {
+                TextButton(onClick = { addDialogOpen = false }) { Text(stringResource(R.string.cancel)) }
+            },
+        )
+    }
+
+    renameTarget?.let { acc ->
+        MikaDialog(
+            onDismissRequest = { renameTarget = null },
+            title = { Text(stringResource(R.string.agy_rename_account)) },
+            text = {
+                MikaTextField(
+                    value = renameText,
+                    onValueChange = { renameText = it },
+                    singleLine = true,
+                    modifier = Modifier.fillMaxWidth(),
+                    label = { Text(stringResource(R.string.agy_account_label_field)) },
+                )
+            },
+            confirmButton = {
+                TextButton(
+                    enabled = renameText.isNotBlank(),
+                    onClick = {
+                        actions.renameAccount(acc.id, renameText.trim())
+                        renameTarget = null
+                    },
+                ) { Text(stringResource(R.string.save)) }
+            },
+            dismissButton = {
+                TextButton(onClick = { renameTarget = null }) { Text(stringResource(R.string.cancel)) }
+            },
+        )
+    }
+
+    confirmSignOutAccount?.let { acc ->
+        MikaDialog(
+            onDismissRequest = { confirmSignOutAccount = null },
+            title = { Text(stringResource(R.string.agy_sign_out_title)) },
+            text = { Text(stringResource(R.string.agy_sign_out_account_body, acc.label)) },
+            confirmButton = {
+                TextButton(onClick = {
+                    val id = acc.id
+                    confirmSignOutAccount = null
+                    actions.signOut(id)
+                }) {
                     Text(stringResource(R.string.agy_sign_out), color = c.bad)
                 }
             },
             dismissButton = {
-                TextButton(onClick = { confirmSignOut = false }) { Text(stringResource(R.string.cancel)) }
+                TextButton(onClick = { confirmSignOutAccount = null }) { Text(stringResource(R.string.cancel)) }
             },
         )
     }

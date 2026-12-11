@@ -155,6 +155,10 @@ fun SettingsScreen(
     onPauseOpened: () -> Unit = {},
     /** 模型下的子页(用量、语音输入、朗读、通话方式、语音服务、图片/视频模型),由 Activity 路由打开。 */
     onOpenModelRoute: ((SettingsModelRoute) -> Unit)? = null,
+    onOpenLocalAi: () -> Unit = {},
+    onOpenObsidian: () -> Unit = {},
+    onOpenMeeting: () -> Unit = {},
+    onOpenBriefing: () -> Unit = {},
 ) {
     val configs by store.configs.collectAsState()
     val roles by store.roles.collectAsState()
@@ -216,6 +220,7 @@ fun SettingsScreen(
     val flags = remember { FeatureFlags.get(context) }
     var personalStart by remember { mutableStateOf(flags.personalStart()) }
     var splashSkip by remember { mutableStateOf(flags.splashSkip()) }
+    var biometricLock by remember { mutableStateOf(flags.biometricLock()) }
     var parallelMax by remember { mutableIntStateOf(flags.parallelMax()) }
     var keepScreenOn by remember { mutableStateOf(flags.keepScreenOn()) }
     val pocketPrefs = remember { context.getSharedPreferences(com.wangzan101.mika.pocket.PocketGuardManager.PREFS, 0) }
@@ -320,6 +325,10 @@ fun SettingsScreen(
             SettingsDestination.WebSearch -> editingSearch = true
             SettingsDestination.Quit -> confirmingQuit = true
             SettingsDestination.About -> onOpenAbout()
+            SettingsDestination.LocalAi -> onOpenLocalAi()
+            SettingsDestination.Obsidian -> onOpenObsidian()
+            SettingsDestination.Meeting -> onOpenMeeting()
+            SettingsDestination.Briefing -> onOpenBriefing()
         }
     }
 
@@ -354,6 +363,12 @@ fun SettingsScreen(
             onPersonalStart = { flags.setPersonalStart(it); personalStart = it },
             splashSkip = splashSkip,
             onSplashSkip = { flags.setSplashSkip(it); splashSkip = it },
+            biometricLock = biometricLock,
+            onBiometricLock = { flags.setBiometricLock(it); biometricLock = it },
+            onOpenLocalAi = onOpenLocalAi,
+            onOpenObsidian = onOpenObsidian,
+            onOpenMeeting = onOpenMeeting,
+            onOpenBriefing = onOpenBriefing,
             autoArchiveDays = autoArchiveDays,
             onOpenAutoArchive = { editingAutoArchive = true },
             onOpenMemory = onOpenMemory,
@@ -638,6 +653,12 @@ internal fun SettingsContent(
     onPersonalStart: ((Boolean) -> Unit)? = null,
     splashSkip: Boolean = true,
     onSplashSkip: ((Boolean) -> Unit)? = null,
+    biometricLock: Boolean = false,
+    onBiometricLock: ((Boolean) -> Unit)? = null,
+    onOpenLocalAi: () -> Unit = {},
+    onOpenObsidian: () -> Unit = {},
+    onOpenMeeting: () -> Unit = {},
+    onOpenBriefing: () -> Unit = {},
     /** 自动归档:多久没有新消息的对话自动归档;0 表示关闭。 */
     autoArchiveDays: Int = 0,
     onOpenAutoArchive: () -> Unit = {},
@@ -668,6 +689,9 @@ internal fun SettingsContent(
                 RowValue(mainModel ?: stringResource(R.string.settings_not_set))
                 RowChevron()
             }
+            ListRow(MikaIcons.Download, stringResource(R.string.local_ai_title), stringResource(R.string.local_ai_subtitle), onClick = onOpenLocalAi) {
+                RowChevron()
+            }
         }
 
         GroupLabel(stringResource(R.string.settings_capabilities))
@@ -676,6 +700,8 @@ internal fun SettingsContent(
                 PhoneOpsPill(status)
                 RowChevron()
             }
+            ListRow(MikaIcons.Mic, stringResource(R.string.meeting_title), stringResource(R.string.meeting_settings_sub), onClick = onOpenMeeting) { RowChevron() }
+            ListRow(MikaIcons.Clock, stringResource(R.string.briefing_title), stringResource(R.string.briefing_settings_sub), onClick = onOpenBriefing) { RowChevron() }
             ListRow(MikaIcons.Clock, stringResource(R.string.drawer_plans), onClick = onOpenPlans) { RowChevron() }
             ListRow(MikaIcons.Paperclip, stringResource(R.string.file_library_title), onClick = onOpenFiles) { RowChevron() }
             ListRow(MikaIcons.Chats, stringResource(R.string.messaging_channels_title), onClick = onOpenMessagingChannels) {
@@ -728,6 +754,12 @@ internal fun SettingsContent(
                     MikaSwitch(splashSkip, change, Modifier.semantics { contentDescription = label })
                 }
             }
+            onBiometricLock?.let { change ->
+                val label = stringResource(R.string.biometric_lock_title)
+                ListRow(MikaIcons.Lock, label, stringResource(R.string.biometric_lock_sub), modifier = Modifier.focusHighlightTarget(SettingsFocusKey.BIOMETRIC_LOCK)) {
+                    MikaSwitch(biometricLock, change, Modifier.semantics { contentDescription = label })
+                }
+            }
         }
 
         GroupLabel(stringResource(R.string.settings_data))
@@ -735,8 +767,9 @@ internal fun SettingsContent(
             onOpenMemory?.let {
                 ListRow(MikaIcons.Heart, stringResource(R.string.memory_and_skills), first = true, onClick = it) { RowChevron() }
             }
+            ListRow(MikaIcons.Book, stringResource(R.string.obsidian_title), stringResource(R.string.obsidian_settings_sub), first = onOpenMemory == null, onClick = onOpenObsidian) { RowChevron() }
             onOpenBackup?.let {
-                ListRow(MikaIcons.Archive, stringResource(R.string.backup_title), first = onOpenMemory == null, onClick = it) { RowChevron() }
+                ListRow(MikaIcons.Archive, stringResource(R.string.backup_title), first = false, onClick = it) { RowChevron() }
             }
             ListRow(
                 MikaIcons.Archive,

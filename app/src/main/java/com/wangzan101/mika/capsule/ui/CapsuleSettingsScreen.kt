@@ -23,6 +23,7 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.unit.dp
 import com.wangzan101.mika.capsule.CapsuleCardScale
 import com.wangzan101.mika.capsule.CapsuleIdleOpacity
+import com.wangzan101.mika.capsule.CapsuleMenuStyle
 import com.wangzan101.mika.capsule.CapsuleMode
 import com.wangzan101.mika.capsule.CapsuleTileService
 import com.wangzan101.mika.ui.components.FooterNote
@@ -87,6 +88,8 @@ fun CapsuleScreen(
     val flags = remember { FeatureFlags.get(context) }
     val hideAtEdge by remember(flags) { flags.capsuleHideAtEdgeChanges() }.collectAsState(flags.capsuleHideAtEdge())
     val hideFullscreen by remember(flags) { flags.capsuleHideFullscreenChanges() }.collectAsState(flags.capsuleHideFullscreen())
+    val menuStyle by remember(flags) { flags.capsuleMenuStyleChanges() }.collectAsState(flags.capsuleMenuStyle())
+    val autoAttachScreen by remember(flags) { flags.assistantAutoAttachScreenChanges() }.collectAsState(flags.assistantAutoAttachScreen())
     var quickSettings by remember { mutableStateOf(CapsuleTileService.isAvailable(context)) }
     fun setQuickSettings(on: Boolean) {
         CapsuleTileService.setAvailable(context, on)
@@ -104,6 +107,22 @@ fun CapsuleScreen(
         GroupCard {
             ListRow(MikaIcons.More, stringResource(R.string.capsule_entries_title), first = true, onClick = onOpenEntries,
                 modifier = Modifier.testTag("capsule-entries")) { RowChevron() }
+        }
+        GroupLabel(stringResource(R.string.capsule_menu_style_title))
+        GroupCard {
+            RadioRow(
+                stringResource(R.string.capsule_menu_style_arc),
+                selected = menuStyle == CapsuleMenuStyle.Arc,
+                subtitle = stringResource(R.string.capsule_menu_style_arc_sub),
+                first = true,
+                onClick = { flags.setCapsuleMenuStyle(CapsuleMenuStyle.Arc) },
+            )
+            RadioRow(
+                stringResource(R.string.capsule_menu_style_vertical),
+                selected = menuStyle == CapsuleMenuStyle.Vertical,
+                subtitle = stringResource(R.string.capsule_menu_style_vertical_sub),
+                onClick = { flags.setCapsuleMenuStyle(CapsuleMenuStyle.Vertical) },
+            )
         }
         GroupLabel(CapsuleSettingsCopy.IDLE_OPACITY)
         GroupCard {
@@ -163,6 +182,17 @@ fun CapsuleScreen(
             }
         }
         AssistantRoleRow()
+        GroupCard {
+            ListRow(
+                MikaIcons.Camera,
+                stringResource(R.string.assistant_auto_attach_title),
+                subtitle = stringResource(R.string.assistant_auto_attach_sub),
+                first = true,
+                onClick = { flags.setAssistantAutoAttachScreen(!autoAttachScreen) },
+            ) {
+                MikaSwitch(autoAttachScreen, flags::setAssistantAutoAttachScreen, Modifier.testTag("assistant-auto-attach"))
+            }
+        }
         FooterNote(CapsuleSettingsCopy.FOOTNOTE)
         FooterNote(CapsuleSettingsCopy.BACKGROUND)
     }

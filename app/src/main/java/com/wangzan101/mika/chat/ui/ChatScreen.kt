@@ -388,6 +388,7 @@ fun ChatScreen(
     val context = LocalContext.current
 
     val c = MikaTheme.colors
+    val assistantNickname = rememberAssistantNickname()
     val backdrop = rememberGlassBackdrop()
     /** 长按了的那条消息;菜单开着(收起的动画放完才清掉)。 */
     var menu by remember { mutableStateOf<MessageTarget?>(null) }
@@ -509,7 +510,7 @@ fun ChatScreen(
                         Row(Modifier.clip(TopBarShape).clickable(role = Role.Button, onClickLabel = stringResource(R.string.chat_usage_title)) { showUsage = true }
                             .testTag("chat-usage-title").height(MikaSize.IconButton + 4.dp).padding(horizontal = 16.dp),
                             verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(4.dp)) {
-                            Text(ChatCopy.APP_TITLE, style = MikaType.Title.copy(fontWeight = WordmarkWeight), color = c.ink, maxLines = 1)
+                            Text(assistantNickname, style = MikaType.Title.copy(fontWeight = WordmarkWeight), color = c.ink, maxLines = 1, overflow = TextOverflow.Ellipsis)
                         }
                     }
                     GlassSurface(backdrop = backdrop, modifier = Modifier.align(Alignment.CenterEnd), shape = TopBarShape) {
@@ -641,6 +642,7 @@ fun ChatScreen(
                 onPick = vm::chooseMainModel,
                 onMore = openSettings,
                 onDismiss = { showMainModel = false },
+                onPickEffort = vm::chooseReasoningEffort,
             )
         }
         if (showThinking) {

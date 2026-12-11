@@ -329,6 +329,7 @@ data class AgyTurnRequest(
     val modelId: String,
     val reasoningEffort: String? = null,
     val mcp: AgyMcpBinding? = null,
+    val accountId: String = "default",
 )
 
 data class AgyTurnResult(
@@ -356,6 +357,7 @@ class AgyAgentModel(
     val modelId: String,
     val reasoningEffort: String? = null,
     val sessionKey: String = modelId,
+    val accountId: String = "default",
     val runner: AgyRunner,
     override val capabilities: Capabilities = Capabilities(
         toolCalls = true,
@@ -387,6 +389,7 @@ class AgyAgentModel(
                 modelId = modelId,
                 reasoningEffort = reasoningEffort,
                 mcp = null,
+                accountId = accountId,
             ),
             onTextDelta = { full -> onText?.invoke(full) },
         )

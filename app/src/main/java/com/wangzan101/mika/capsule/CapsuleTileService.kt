@@ -84,9 +84,9 @@ class CapsuleTileService : TileService() {
     companion object {
         private fun component(context: Context) = ComponentName(context, CapsuleTileService::class.java)
 
-        /** The manifest default is disabled, so users opt in before Android lists the tile. */
+        /** Enabled by default in the manifest so Control Center / Quick Settings lists the tile right away. */
         fun isAvailable(context: Context): Boolean =
-            context.packageManager.getComponentEnabledSetting(component(context)) == PackageManager.COMPONENT_ENABLED_STATE_ENABLED
+            context.packageManager.getComponentEnabledSetting(component(context)) != PackageManager.COMPONENT_ENABLED_STATE_DISABLED
 
         fun setAvailable(context: Context, available: Boolean) {
             context.packageManager.setComponentEnabledSetting(
