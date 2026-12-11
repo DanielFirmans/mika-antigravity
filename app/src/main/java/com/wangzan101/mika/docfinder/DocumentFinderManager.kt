@@ -88,7 +88,12 @@ class DocumentFinderManager(private val app: MikaApp) {
 
         runCatching {
             cacheFile.parentFile?.mkdirs()
-            AtomicFiles.writeText(cacheFile, json.encodeToString(ListSerializer(IndexedDocument.serializer()), indexed))
+            AtomicFiles.write(
+                cacheFile,
+                json.encodeToString(ListSerializer(IndexedDocument.serializer()), indexed),
+                durable = false,
+            )
+            Unit
         }
         _state.update {
             DocFinderUiState(

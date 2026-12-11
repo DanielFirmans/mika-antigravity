@@ -45,7 +45,7 @@ class TranslateStore(private val settingsDir: File) {
             _config.value = next
             runCatching {
                 settingsDir.mkdirs()
-                AtomicFiles.writeText(file, json.encodeToString(TranslateConfig.serializer(), next))
+                AtomicFiles.write(file, json.encodeToString(TranslateConfig.serializer(), next), durable = false)
             }
         }
     }

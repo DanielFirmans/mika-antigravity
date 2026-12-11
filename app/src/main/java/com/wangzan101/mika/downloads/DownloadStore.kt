@@ -103,7 +103,7 @@ class DownloadStore(
     private fun writeState(state: DownloadPersistedState) {
         runCatching {
             settingsDir.mkdirs()
-            AtomicFiles.writeText(file, json.encodeToString(DownloadPersistedState.serializer(), state))
+            AtomicFiles.write(file, json.encodeToString(DownloadPersistedState.serializer(), state), durable = false)
         }
     }
 

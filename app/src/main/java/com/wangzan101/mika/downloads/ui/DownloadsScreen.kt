@@ -111,16 +111,6 @@ fun DownloadsScreen(onBack: () -> Unit) {
     PageScaffold(
         title = stringResource(R.string.downloads_title),
         onBack = onBack,
-        actions = {
-            if (state.items.any { !it.isActive && it.status != DownloadStatus.Paused }) {
-                MikaButton(
-                    text = stringResource(R.string.downloads_clear_done),
-                    onClick = { manager.store.clearFinished() },
-                    kind = ButtonKind.Ghost,
-                    size = ButtonSize.Compact,
-                )
-            }
-        },
     ) {
         GroupLabel(stringResource(R.string.downloads_add_heading))
         GroupCard {
@@ -243,15 +233,15 @@ fun DownloadsScreen(onBack: () -> Unit) {
                             MikaButton(
                                 text = stringResource(R.string.downloads_folder_reset),
                                 onClick = { manager.store.clearCustomFolder() },
-                                kind = ButtonKind.Ghost,
-                                size = ButtonSize.Compact,
+                                kind = ButtonKind.Text,
+                                size = ButtonSize.Small,
                             )
                         }
                         MikaButton(
                             text = stringResource(R.string.downloads_folder_pick),
                             onClick = { folderPicker.launch(null) },
                             kind = ButtonKind.Tonal,
-                            size = ButtonSize.Compact,
+                            size = ButtonSize.Small,
                         )
                     }
                 },
@@ -313,19 +303,32 @@ fun DownloadsScreen(onBack: () -> Unit) {
             }
         }
 
-        GroupLabel(stringResource(R.string.downloads_queue_heading))
+        Row(
+            modifier = Modifier.fillMaxWidth(),
+            horizontalArrangement = Arrangement.SpaceBetween,
+            verticalAlignment = Alignment.CenterVertically,
+        ) {
+            GroupLabel(stringResource(R.string.downloads_queue_heading))
+            if (state.items.any { !it.isActive && it.status != DownloadStatus.Paused }) {
+                MikaButton(
+                    text = stringResource(R.string.downloads_clear_done),
+                    onClick = { manager.store.clearFinished() },
+                    kind = ButtonKind.Text,
+                    size = ButtonSize.Small,
+                )
+            }
+        }
+        val filterOptions = listOf(
+            stringResource(R.string.downloads_filter_all),
+            stringResource(R.string.downloads_filter_active),
+            stringResource(R.string.downloads_filter_done),
+            stringResource(R.string.downloads_filter_failed),
+        )
+        val filterEntries = DownloadFilter.entries
         SegmentedControl(
-            options = DownloadFilter.entries.toList(),
-            selected = filter,
-            onSelect = { filter = it },
-            label = { f ->
-                when (f) {
-                    DownloadFilter.All -> stringResource(R.string.downloads_filter_all)
-                    DownloadFilter.Active -> stringResource(R.string.downloads_filter_active)
-                    DownloadFilter.Completed -> stringResource(R.string.downloads_filter_done)
-                    DownloadFilter.Failed -> stringResource(R.string.downloads_filter_failed)
-                }
-            },
+            options = filterOptions,
+            selected = filterEntries.indexOf(filter).coerceAtLeast(0),
+            onSelect = { idx -> filter = filterEntries.getOrElse(idx) { DownloadFilter.All } },
         )
 
         openNotice?.let { msg ->
@@ -490,26 +493,26 @@ private fun DownloadItemCard(
                         text = stringResource(R.string.downloads_pause),
                         onClick = onPause,
                         kind = ButtonKind.Tonal,
-                        size = ButtonSize.Compact,
+                        size = ButtonSize.Small,
                     )
                     MikaButton(
                         text = stringResource(R.string.downloads_cancel),
                         onClick = onCancel,
-                        kind = ButtonKind.Ghost,
-                        size = ButtonSize.Compact,
+                        kind = ButtonKind.Text,
+                        size = ButtonSize.Small,
                     )
                 } else if (item.status == DownloadStatus.Paused || item.status == DownloadStatus.Failed) {
                     MikaButton(
                         text = stringResource(if (item.status == DownloadStatus.Failed) R.string.downloads_retry else R.string.downloads_resume),
                         onClick = onResume,
                         kind = ButtonKind.Tonal,
-                        size = ButtonSize.Compact,
+                        size = ButtonSize.Small,
                     )
                     MikaButton(
                         text = stringResource(R.string.downloads_delete),
                         onClick = onDelete,
-                        kind = ButtonKind.Ghost,
-                        size = ButtonSize.Compact,
+                        kind = ButtonKind.Text,
+                        size = ButtonSize.Small,
                     )
                 } else if (item.status == DownloadStatus.Completed) {
                     if (item.contentUri != null) {
@@ -517,27 +520,27 @@ private fun DownloadItemCard(
                             text = stringResource(R.string.downloads_open),
                             onClick = onOpen,
                             kind = ButtonKind.Tonal,
-                            size = ButtonSize.Compact,
+                            size = ButtonSize.Small,
                         )
                         MikaButton(
                             text = stringResource(R.string.downloads_share),
                             onClick = onShare,
-                            kind = ButtonKind.Ghost,
-                            size = ButtonSize.Compact,
+                            kind = ButtonKind.Text,
+                            size = ButtonSize.Small,
                         )
                     }
                     MikaButton(
                         text = stringResource(R.string.downloads_delete),
                         onClick = onDelete,
-                        kind = ButtonKind.Ghost,
-                        size = ButtonSize.Compact,
+                        kind = ButtonKind.Text,
+                        size = ButtonSize.Small,
                     )
                 } else {
                     MikaButton(
                         text = stringResource(R.string.downloads_delete),
                         onClick = onDelete,
-                        kind = ButtonKind.Ghost,
-                        size = ButtonSize.Compact,
+                        kind = ButtonKind.Text,
+                        size = ButtonSize.Small,
                     )
                 }
             }

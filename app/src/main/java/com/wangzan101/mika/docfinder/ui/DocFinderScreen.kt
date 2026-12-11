@@ -88,18 +88,6 @@ fun DocFinderScreen(
     PageScaffold(
         title = stringResource(R.string.docfinder_title),
         onBack = onBack,
-        actions = {
-            if (state.scanning) {
-                CircularProgressIndicator(modifier = Modifier.size(18.dp), strokeWidth = 2.dp)
-            } else {
-                MikaButton(
-                    text = stringResource(R.string.docfinder_refresh),
-                    onClick = { scope.launch { manager.refreshIndex(force = true) } },
-                    kind = ButtonKind.Ghost,
-                    size = ButtonSize.Compact,
-                )
-            }
-        },
     ) {
         GroupCard {
             Column(
@@ -170,7 +158,23 @@ fun DocFinderScreen(
             }
         }
 
-        GroupLabel(stringResource(R.string.docfinder_results_count, results.size, state.totalIndexed))
+        Row(
+            modifier = Modifier.fillMaxWidth(),
+            horizontalArrangement = Arrangement.SpaceBetween,
+            verticalAlignment = Alignment.CenterVertically,
+        ) {
+            GroupLabel(stringResource(R.string.docfinder_results_count, results.size, state.totalIndexed))
+            if (state.scanning) {
+                CircularProgressIndicator(modifier = Modifier.size(16.dp), strokeWidth = 2.dp)
+            } else {
+                MikaButton(
+                    text = stringResource(R.string.docfinder_refresh),
+                    onClick = { scope.launch { manager.refreshIndex(force = true) } },
+                    kind = ButtonKind.Text,
+                    size = ButtonSize.Small,
+                )
+            }
+        }
 
         notice?.let { msg ->
             Text(
@@ -278,20 +282,20 @@ private fun DocItemCard(
                         text = stringResource(R.string.docfinder_open),
                         onClick = onOpen,
                         kind = ButtonKind.Tonal,
-                        size = ButtonSize.Compact,
+                        size = ButtonSize.Small,
                     )
                     MikaButton(
                         text = stringResource(R.string.docfinder_share),
                         onClick = onShare,
-                        kind = ButtonKind.Ghost,
-                        size = ButtonSize.Compact,
+                        kind = ButtonKind.Text,
+                        size = ButtonSize.Small,
                     )
                 }
                 MikaButton(
                     text = stringResource(R.string.docfinder_ask_mika),
                     onClick = onAskMika,
                     kind = ButtonKind.Primary,
-                    size = ButtonSize.Compact,
+                    size = ButtonSize.Small,
                 )
             }
         }

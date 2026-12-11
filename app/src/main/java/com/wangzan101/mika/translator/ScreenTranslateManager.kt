@@ -102,10 +102,10 @@ class ScreenTranslateManager(private val app: MikaApp) {
                     }
                     is ScreenAccessibility.MainShot.Failed -> {
                         // Fall back to accessibility visible text tree if screenshot was blocked/failed.
-                        read?.entries
-                            ?.mapNotNull { e ->
-                                val t = (e.element.text ?: e.element.desc)?.trim().orEmpty()
-                                if (t.length >= 2) t to listOf(e.element.box.left, e.element.box.top, e.element.box.right, e.element.box.bottom) else null
+                        read?.texts
+                            ?.mapNotNull { t ->
+                                val clean = t.trim()
+                                if (clean.length >= 2) clean to emptyList<Int>() else null
                             }
                             .orEmpty()
                     }
@@ -118,11 +118,11 @@ class ScreenTranslateManager(private val app: MikaApp) {
                             bmp.recycle()
                         }
                         if (ocrLines.isNotEmpty()) {
-                            ocrLines.map { it.text to it.box }
+                            ocrLines.map { it.text to it.bounds }
                         } else {
-                            read?.entries?.mapNotNull { e ->
-                                val t = (e.element.text ?: e.element.desc)?.trim().orEmpty()
-                                if (t.length >= 2) t to listOf(e.element.box.left, e.element.box.top, e.element.box.right, e.element.box.bottom) else null
+                            read?.texts?.mapNotNull { t ->
+                                val clean = t.trim()
+                                if (clean.length >= 2) clean to emptyList<Int>() else null
                             }.orEmpty()
                         }
                     }
@@ -236,7 +236,7 @@ Preserve exact line count and numbering format `N| translated text`. Output ONLY
     private fun selectModel(cfg: TranslateConfig): Pair<ChatModel, TranslateEngineMode>? {
         val cloudModel = runCatching {
             val ps = ProviderStore.get(app)
-            ps.modelFor(ModelRole.Sub) ?: ps.modelFor(ModelRole.Main)
+            ps.modelFor(ModelRole.Light) ?: ps.modelFor(ModelRole.Main)
         }.getOrNull()
         val localModel = app.localAi.buildOfflineFallbackModel()
         return when (cfg.engineMode) {

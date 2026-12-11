@@ -95,7 +95,7 @@ fun ScreenTranslateScreen(onBack: () -> Unit) {
                         ),
                         onClick = { manager.toggleFloatingOverlay() },
                         kind = if (ui.overlayVisible) ButtonKind.Tonal else ButtonKind.Primary,
-                        size = ButtonSize.Compact,
+                        size = ButtonSize.Small,
                     )
                 },
             )
@@ -117,15 +117,17 @@ fun ScreenTranslateScreen(onBack: () -> Unit) {
                     .padding(MikaSpace.S16),
                 verticalArrangement = Arrangement.spacedBy(10.dp),
             ) {
+                val modeOptions = listOf(
+                    stringResource(R.string.translate_mode_cloud),
+                    stringResource(R.string.translate_mode_local),
+                )
                 SegmentedControl(
-                    options = listOf(TranslateEngineMode.CloudFast, TranslateEngineMode.LocalAi),
-                    selected = cfg.engineMode,
-                    onSelect = manager::setMode,
-                    label = { mode ->
-                        when (mode) {
-                            TranslateEngineMode.CloudFast -> stringResource(R.string.translate_mode_cloud)
-                            TranslateEngineMode.LocalAi -> stringResource(R.string.translate_mode_local)
-                        }
+                    options = modeOptions,
+                    selected = if (cfg.engineMode == TranslateEngineMode.CloudFast) 0 else 1,
+                    onSelect = { idx ->
+                        manager.setMode(
+                            if (idx == 0) TranslateEngineMode.CloudFast else TranslateEngineMode.LocalAi
+                        )
                     },
                 )
                 Text(
