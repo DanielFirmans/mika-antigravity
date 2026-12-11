@@ -219,11 +219,12 @@ internal fun formatModelDisplay(rawId: String): Pair<String, String?> {
 internal fun formatCompactModelLabel(rawId: String): Pair<String, String?> {
     val trimmed = rawId.trim()
     if (trimmed.isEmpty()) return "" to null
-    if (trimmed.startsWith("Orchestrator", ignoreCase = true)) {
-        val inner = trimmed.removePrefix("Orchestrator").removePrefix("orchestrator").trim()
-            .removePrefix("(").removeSuffix(")").trim()
+    if (trimmed.equals("Orchestrator", ignoreCase = true)) return "Orch" to null
+    if (trimmed.startsWith("Orchestrator (", ignoreCase = true)) {
+        val inner = trimmed.substringAfter('(').substringBefore(')').trim()
+        val after = trimmed.substringAfter(')', "").trim().ifEmpty { null }
         val label = if (inner.isEmpty()) "Orch" else "Orch $inner"
-        return label to null
+        return label to after
     }
 
     val (full, badge) = formatModelDisplay(trimmed)
