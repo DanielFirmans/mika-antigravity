@@ -165,6 +165,13 @@ fun SettingsScreen(
     onOpenDocFinder: () -> Unit = {},
     onOpenFinance: () -> Unit = {},
     onOpenToolkit: () -> Unit = {},
+    onOpenVault: () -> Unit = {},
+    onOpenDeepWork: () -> Unit = {},
+    onOpenPlaceTriggers: () -> Unit = {},
+    onOpenHabits: () -> Unit = {},
+    onOpenScamShield: () -> Unit = {},
+    onOpenFlashcards: () -> Unit = {},
+    onOpenShizukuTools: () -> Unit = {},
 ) {
     val configs by store.configs.collectAsState()
     val roles by store.roles.collectAsState()
@@ -341,6 +348,13 @@ fun SettingsScreen(
             SettingsDestination.DocFinder -> onOpenDocFinder()
             SettingsDestination.Finance -> onOpenFinance()
             SettingsDestination.Toolkit -> onOpenToolkit()
+            SettingsDestination.Vault -> onOpenVault()
+            SettingsDestination.DeepWork -> onOpenDeepWork()
+            SettingsDestination.PlaceTriggers -> onOpenPlaceTriggers()
+            SettingsDestination.Habits -> onOpenHabits()
+            SettingsDestination.ScamShield -> onOpenScamShield()
+            SettingsDestination.Flashcards -> onOpenFlashcards()
+            SettingsDestination.ShizukuTools -> onOpenShizukuTools()
         }
     }
 
@@ -386,6 +400,7 @@ fun SettingsScreen(
             onOpenDocFinder = onOpenDocFinder,
             onOpenFinance = onOpenFinance,
             onOpenToolkit = onOpenToolkit,
+            onOpenVault = onOpenVault,
             autoArchiveDays = autoArchiveDays,
             onOpenAutoArchive = { editingAutoArchive = true },
             onOpenMemory = onOpenMemory,
@@ -683,6 +698,7 @@ internal fun SettingsContent(
     onOpenDocFinder: () -> Unit = {},
     onOpenFinance: () -> Unit = {},
     onOpenToolkit: () -> Unit = {},
+    onOpenVault: () -> Unit = {},
     /** 自动归档:多久没有新消息的对话自动归档;0 表示关闭。 */
     autoArchiveDays: Int = 0,
     onOpenAutoArchive: () -> Unit = {},
@@ -729,20 +745,25 @@ internal fun SettingsContent(
             ListRow(MikaIcons.Download, stringResource(R.string.downloads_title), stringResource(R.string.downloads_settings_sub), onClick = onOpenDownloads) { RowChevron() }
             val mikaApp = LocalContext.current.applicationContext as? com.wangzan101.mika.MikaApp
             val translateCfg = mikaApp?.let { it.translator.config.collectAsState().value }
-            val translateLocal = translateCfg?.engineMode == com.wangzan101.mika.translator.TranslateEngineMode.LocalAi
+            val modeSubRes = when (translateCfg?.engineMode) {
+                com.wangzan101.mika.translator.TranslateEngineMode.MlKitOffline -> R.string.translate_mode_mlkit_short
+                com.wangzan101.mika.translator.TranslateEngineMode.LocalAi -> R.string.translate_mode_local_short
+                else -> R.string.translate_mode_cloud_short
+            }
+            val translateOfflineFast = translateCfg?.engineMode == com.wangzan101.mika.translator.TranslateEngineMode.MlKitOffline
             ListRow(
                 MikaIcons.Globe,
                 stringResource(R.string.translate_title),
-                stringResource(if (translateLocal) R.string.translate_mode_local_short else R.string.translate_mode_cloud_short),
+                stringResource(modeSubRes),
                 onClick = onOpenScreenTranslate,
             ) {
                 if (mikaApp != null && translateCfg != null) {
                     com.wangzan101.mika.ui.components.MikaSwitch(
-                        checked = translateLocal,
-                        onCheckedChange = { useLocal ->
+                        checked = translateOfflineFast,
+                        onCheckedChange = { useMlKit ->
                             mikaApp.translator.setMode(
-                                if (useLocal) com.wangzan101.mika.translator.TranslateEngineMode.LocalAi
-                                else com.wangzan101.mika.translator.TranslateEngineMode.CloudFast
+                                if (useMlKit) com.wangzan101.mika.translator.TranslateEngineMode.MlKitOffline
+                                else com.wangzan101.mika.translator.TranslateEngineMode.LocalAi
                             )
                         },
                     )
@@ -753,6 +774,7 @@ internal fun SettingsContent(
             ListRow(MikaIcons.Search, stringResource(R.string.docfinder_title), stringResource(R.string.docfinder_settings_sub), onClick = onOpenDocFinder) { RowChevron() }
             ListRow(MikaIcons.Chart, stringResource(R.string.finance_title), stringResource(R.string.finance_settings_sub), onClick = onOpenFinance) { RowChevron() }
             ListRow(MikaIcons.Apps, stringResource(R.string.tk_hub_title), stringResource(R.string.toolkit_settings_sub), onClick = onOpenToolkit) { RowChevron() }
+            ListRow(MikaIcons.Lock, stringResource(R.string.vault_title), stringResource(R.string.vault_settings_sub), onClick = onOpenVault) { RowChevron() }
             ListRow(MikaIcons.Clock, stringResource(R.string.drawer_plans), onClick = onOpenPlans) { RowChevron() }
             ListRow(MikaIcons.Paperclip, stringResource(R.string.file_library_title), onClick = onOpenFiles) { RowChevron() }
             ListRow(MikaIcons.Chats, stringResource(R.string.messaging_channels_title), onClick = onOpenMessagingChannels) {

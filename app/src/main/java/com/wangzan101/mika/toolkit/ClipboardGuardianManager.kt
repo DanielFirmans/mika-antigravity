@@ -77,6 +77,7 @@ class ClipboardGuardianManager(private val app: MikaApp) {
                 .take(60)
             saveLocked(merged)
         }
+        runCatching { app.scamShield.inspectIncoming("Clipboard", clean) }
         return created
     }
 

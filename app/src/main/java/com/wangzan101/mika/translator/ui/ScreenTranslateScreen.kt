@@ -118,22 +118,35 @@ fun ScreenTranslateScreen(onBack: () -> Unit) {
                 verticalArrangement = Arrangement.spacedBy(10.dp),
             ) {
                 val modeOptions = listOf(
+                    stringResource(R.string.translate_mode_mlkit_short),
                     stringResource(R.string.translate_mode_cloud),
                     stringResource(R.string.translate_mode_local),
                 )
+                val selectedIdx = when (cfg.engineMode) {
+                    TranslateEngineMode.MlKitOffline -> 0
+                    TranslateEngineMode.CloudFast -> 1
+                    TranslateEngineMode.LocalAi -> 2
+                }
                 SegmentedControl(
                     options = modeOptions,
-                    selected = if (cfg.engineMode == TranslateEngineMode.CloudFast) 0 else 1,
+                    selected = selectedIdx,
                     onSelect = { idx ->
                         manager.setMode(
-                            if (idx == 0) TranslateEngineMode.CloudFast else TranslateEngineMode.LocalAi
+                            when (idx) {
+                                0 -> TranslateEngineMode.MlKitOffline
+                                1 -> TranslateEngineMode.CloudFast
+                                else -> TranslateEngineMode.LocalAi
+                            }
                         )
                     },
                 )
                 Text(
                     text = stringResource(
-                        if (cfg.engineMode == TranslateEngineMode.CloudFast) R.string.translate_mode_cloud_desc
-                        else R.string.translate_mode_local_desc
+                        when (cfg.engineMode) {
+                            TranslateEngineMode.MlKitOffline -> R.string.translate_mode_mlkit_desc
+                            TranslateEngineMode.CloudFast -> R.string.translate_mode_cloud_desc
+                            TranslateEngineMode.LocalAi -> R.string.translate_mode_local_desc
+                        }
                     ),
                     style = MikaType.Caption,
                     color = MikaTheme.colors.ink2,
@@ -267,7 +280,11 @@ fun ScreenTranslateScreen(onBack: () -> Unit) {
                             Text(text = cfg.targetLanguage, style = MikaType.Label, color = MikaTheme.colors.accent)
                             quickEngineUsed?.let { used ->
                                 Text(
-                                    text = if (used == TranslateEngineMode.LocalAi) "Local AI" else "Cloud",
+                                    text = when (used) {
+                                        TranslateEngineMode.MlKitOffline -> "ML Kit"
+                                        TranslateEngineMode.CloudFast -> "Cloud"
+                                        TranslateEngineMode.LocalAi -> "Local AI"
+                                    },
                                     style = MikaType.Micro,
                                     color = MikaTheme.colors.accent,
                                 )

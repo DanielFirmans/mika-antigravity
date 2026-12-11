@@ -168,6 +168,7 @@
     <application
         android:name=".MikaApp"
         android:allowBackup="false"
+        android:extractNativeLibs="true"
         android:icon="@mipmap/ic_launcher"
         android:supportsRtl="true"
         android:label="@string/app_name"
@@ -354,6 +355,17 @@
             </intent-filter>
         </service>
 
+        <service android:name=".deepwork.DeepWorkTileService"
+            android:enabled="true"
+            android:exported="true"
+            android:permission="android.permission.BIND_QUICK_SETTINGS_TILE"
+            android:label="@string/qs_deepwork_tile_label"
+            android:icon="@drawable/ic_notification">
+            <intent-filter>
+                <action android:name="android.service.quicksettings.action.QS_TILE" />
+            </intent-filter>
+        </service>
+
         <service
             android:name=".secretary.MeetingRecorderService"
             android:exported="false"
@@ -386,6 +398,45 @@
             <meta-data
                 android:name="android.appwidget.provider"
                 android:resource="@xml/widget_mika_home_info" />
+        </receiver>
+
+        <receiver
+            android:name=".widget.FinanceHomeWidgetProvider"
+            android:exported="true"
+            android:label="@string/widget_finance_title">
+            <intent-filter>
+                <action android:name="android.appwidget.action.APPWIDGET_UPDATE" />
+                <action android:name="com.wangzan101.mika.widget.ACTION_TOGGLE_HIDE_BALANCE" />
+            </intent-filter>
+            <meta-data
+                android:name="android.appwidget.provider"
+                android:resource="@xml/widget_mika_finance_info" />
+        </receiver>
+
+        <receiver
+            android:name=".widget.FocusHabitWidgetProvider"
+            android:exported="true"
+            android:label="@string/widget_focus_title">
+            <intent-filter>
+                <action android:name="android.appwidget.action.APPWIDGET_UPDATE" />
+                <action android:name="com.wangzan101.mika.widget.ACTION_TOGGLE_FOCUS" />
+                <action android:name="com.wangzan101.mika.widget.ACTION_CHECK_HABIT" />
+            </intent-filter>
+            <meta-data
+                android:name="android.appwidget.provider"
+                android:resource="@xml/widget_mika_focus_habit_info" />
+        </receiver>
+
+        <receiver
+            android:name=".widget.AgendaHomeWidgetProvider"
+            android:exported="true"
+            android:label="@string/widget_agenda_title">
+            <intent-filter>
+                <action android:name="android.appwidget.action.APPWIDGET_UPDATE" />
+            </intent-filter>
+            <meta-data
+                android:name="android.appwidget.provider"
+                android:resource="@xml/widget_mika_agenda_info" />
         </receiver>
 
         <service

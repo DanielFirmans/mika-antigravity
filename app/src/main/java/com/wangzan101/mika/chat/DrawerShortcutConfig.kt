@@ -23,6 +23,13 @@ enum class DrawerShortcutId(val tag: String) {
     DocFinder("drawer-doc-finder"),
     Finance("drawer-finance"),
     Toolkit("drawer-toolkit"),
+    DeepWork("drawer-deepwork"),
+    PlaceTriggers("drawer-triggers"),
+    Habits("drawer-habits"),
+    Vault("drawer-vault"),
+    ScamShield("drawer-scam-shield"),
+    Flashcards("drawer-flashcards"),
+    ShizukuTools("drawer-shizuku-tools"),
 }
 
 object DrawerShortcutsCatalog {

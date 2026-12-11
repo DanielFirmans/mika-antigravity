@@ -75,6 +75,13 @@ internal fun DrawerShortcuts(
     onDocFinder: () -> Unit,
     onFinance: () -> Unit = {},
     onToolkit: () -> Unit = {},
+    onDeepWork: () -> Unit = {},
+    onPlaceTriggers: () -> Unit = {},
+    onHabits: () -> Unit = {},
+    onVault: () -> Unit = {},
+    onScamShield: () -> Unit = {},
+    onFlashcards: () -> Unit = {},
+    onShizukuTools: () -> Unit = {},
     modifier: Modifier = Modifier,
 ) {
     val c = MikaTheme.colors
@@ -102,6 +109,13 @@ internal fun DrawerShortcuts(
         DrawerShortcutId.DocFinder -> onDocFinder()
         DrawerShortcutId.Finance -> onFinance()
         DrawerShortcutId.Toolkit -> onToolkit()
+        DrawerShortcutId.DeepWork -> onDeepWork()
+        DrawerShortcutId.PlaceTriggers -> onPlaceTriggers()
+        DrawerShortcutId.Habits -> onHabits()
+        DrawerShortcutId.Vault -> onVault()
+        DrawerShortcutId.ScamShield -> onScamShield()
+        DrawerShortcutId.Flashcards -> onFlashcards()
+        DrawerShortcutId.ShizukuTools -> onShizukuTools()
     }
 
     Column(modifier.fillMaxWidth(), verticalArrangement = Arrangement.spacedBy(8.dp)) {
@@ -177,6 +191,13 @@ private fun shortcutIcon(id: DrawerShortcutId): ImageVector = when (id) {
     DrawerShortcutId.DocFinder -> MikaIcons.Search
     DrawerShortcutId.Finance -> MikaIcons.Chart
     DrawerShortcutId.Toolkit -> MikaIcons.Apps
+    DrawerShortcutId.DeepWork -> MikaIcons.Clock
+    DrawerShortcutId.PlaceTriggers -> MikaIcons.Route
+    DrawerShortcutId.Habits -> MikaIcons.ListChecks
+    DrawerShortcutId.Vault -> MikaIcons.Lock
+    DrawerShortcutId.ScamShield -> MikaIcons.Shield
+    DrawerShortcutId.Flashcards -> MikaIcons.Book
+    DrawerShortcutId.ShizukuTools -> MikaIcons.Terminal
 }
 
 @Composable
@@ -199,6 +220,13 @@ private fun shortcutLabel(id: DrawerShortcutId, assistantNickname: String): Stri
     DrawerShortcutId.DocFinder -> stringResource(R.string.docfinder_short)
     DrawerShortcutId.Finance -> stringResource(R.string.finance_short)
     DrawerShortcutId.Toolkit -> stringResource(R.string.toolkit_short)
+    DrawerShortcutId.DeepWork -> stringResource(R.string.dw_short)
+    DrawerShortcutId.PlaceTriggers -> stringResource(R.string.trig_short)
+    DrawerShortcutId.Habits -> stringResource(R.string.hb_short)
+    DrawerShortcutId.Vault -> stringResource(R.string.vault_short)
+    DrawerShortcutId.ScamShield -> stringResource(R.string.scam_short)
+    DrawerShortcutId.Flashcards -> stringResource(R.string.fc_short)
+    DrawerShortcutId.ShizukuTools -> stringResource(R.string.shizuku_short)
 }
 
 @OptIn(ExperimentalMaterial3Api::class)

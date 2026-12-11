@@ -22,8 +22,11 @@ class TranslateTileService : TileService() {
             tile.state = if (visible) Tile.STATE_ACTIVE else Tile.STATE_INACTIVE
             if (Build.VERSION.SDK_INT >= 29) {
                 tile.subtitle = getString(
-                    if (mode == TranslateEngineMode.LocalAi) R.string.translate_mode_local_short
-                    else R.string.translate_mode_cloud_short
+                    when (mode) {
+                        TranslateEngineMode.MlKitOffline -> R.string.translate_mode_mlkit_short
+                        TranslateEngineMode.LocalAi -> R.string.translate_mode_local_short
+                        else -> R.string.translate_mode_cloud_short
+                    }
                 )
             }
             tile.updateTile()

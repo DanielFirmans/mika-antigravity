@@ -190,6 +190,13 @@ class MainActivity : ComponentActivity() {
     private var requestedOpenFinance by mutableStateOf(false)
     private var requestedOpenToolkit by mutableStateOf(false)
     private var requestedOpenSnapAct by mutableStateOf(false)
+    private var requestedOpenDeepWork by mutableStateOf(false)
+    private var requestedOpenPlaceTriggers by mutableStateOf(false)
+    private var requestedOpenHabits by mutableStateOf(false)
+    private var requestedOpenVault by mutableStateOf(false)
+    private var requestedOpenScamShield by mutableStateOf(false)
+    private var requestedOpenFlashcards by mutableStateOf(false)
+    private var requestedOpenShizukuTools by mutableStateOf(false)
     private var appLocked by mutableStateOf(false)
     private var backgroundedAtMs: Long = 0L
     private var requestedSharedDraft by mutableStateOf<SharedDraftRequest?>(null)
@@ -288,6 +295,20 @@ class MainActivity : ComponentActivity() {
                         onToolkitOpened = { requestedOpenToolkit = false },
                         openSnapAct = requestedOpenSnapAct,
                         onSnapActOpened = { requestedOpenSnapAct = false },
+                        openDeepWork = requestedOpenDeepWork,
+                        onDeepWorkOpened = { requestedOpenDeepWork = false },
+                        openPlaceTriggers = requestedOpenPlaceTriggers,
+                        onPlaceTriggersOpened = { requestedOpenPlaceTriggers = false },
+                        openHabits = requestedOpenHabits,
+                        onHabitsOpened = { requestedOpenHabits = false },
+                        openVault = requestedOpenVault,
+                        onVaultOpened = { requestedOpenVault = false },
+                        openScamShield = requestedOpenScamShield,
+                        onScamShieldOpened = { requestedOpenScamShield = false },
+                        openFlashcards = requestedOpenFlashcards,
+                        onFlashcardsOpened = { requestedOpenFlashcards = false },
+                        openShizukuTools = requestedOpenShizukuTools,
+                        onShizukuToolsOpened = { requestedOpenShizukuTools = false },
                     )
                     if (appLocked) {
                         BiometricLockGate(
@@ -587,6 +608,34 @@ class MainActivity : ComponentActivity() {
             requestedOpenSnapAct = true
             intent.removeExtra(EXTRA_OPEN_SNAP_ACT)
         }
+        if (intent.getBooleanExtra(EXTRA_OPEN_DEEP_WORK, false)) {
+            requestedOpenDeepWork = true
+            intent.removeExtra(EXTRA_OPEN_DEEP_WORK)
+        }
+        if (intent.getBooleanExtra(EXTRA_OPEN_PLACE_TRIGGERS, false)) {
+            requestedOpenPlaceTriggers = true
+            intent.removeExtra(EXTRA_OPEN_PLACE_TRIGGERS)
+        }
+        if (intent.getBooleanExtra(EXTRA_OPEN_HABITS, false)) {
+            requestedOpenHabits = true
+            intent.removeExtra(EXTRA_OPEN_HABITS)
+        }
+        if (intent.getBooleanExtra(EXTRA_OPEN_VAULT, false)) {
+            requestedOpenVault = true
+            intent.removeExtra(EXTRA_OPEN_VAULT)
+        }
+        if (intent.getBooleanExtra(EXTRA_OPEN_SCAM_SHIELD, false)) {
+            requestedOpenScamShield = true
+            intent.removeExtra(EXTRA_OPEN_SCAM_SHIELD)
+        }
+        if (intent.getBooleanExtra(EXTRA_OPEN_FLASHCARDS, false)) {
+            requestedOpenFlashcards = true
+            intent.removeExtra(EXTRA_OPEN_FLASHCARDS)
+        }
+        if (intent.getBooleanExtra(EXTRA_OPEN_SHIZUKU_TOOLS, false)) {
+            requestedOpenShizukuTools = true
+            intent.removeExtra(EXTRA_OPEN_SHIZUKU_TOOLS)
+        }
     }
 
     companion object {
@@ -611,6 +660,13 @@ class MainActivity : ComponentActivity() {
         const val EXTRA_OPEN_FINANCE = "open_finance"
         const val EXTRA_OPEN_TOOLKIT = "open_toolkit"
         const val EXTRA_OPEN_SNAP_ACT = "open_snap_act"
+        const val EXTRA_OPEN_DEEP_WORK = "open_deep_work"
+        const val EXTRA_OPEN_PLACE_TRIGGERS = "open_place_triggers"
+        const val EXTRA_OPEN_HABITS = "open_habits"
+        const val EXTRA_OPEN_VAULT = "open_vault"
+        const val EXTRA_OPEN_SCAM_SHIELD = "open_scam_shield"
+        const val EXTRA_OPEN_FLASHCARDS = "open_flashcards"
+        const val EXTRA_OPEN_SHIZUKU_TOOLS = "open_shizuku_tools"
         private const val STATE_SHARE_IN_CURRENT = "share_in_current"
         private const val STATE_SHARE_HANDLED = "share_handled"
         private const val STATE_VERIFIED_SHARE_URIS = "verified_share_uris"
@@ -701,6 +757,20 @@ private fun MikaRoot(
     onToolkitOpened: () -> Unit = {},
     openSnapAct: Boolean = false,
     onSnapActOpened: () -> Unit = {},
+    openDeepWork: Boolean = false,
+    onDeepWorkOpened: () -> Unit = {},
+    openPlaceTriggers: Boolean = false,
+    onPlaceTriggersOpened: () -> Unit = {},
+    openHabits: Boolean = false,
+    onHabitsOpened: () -> Unit = {},
+    openVault: Boolean = false,
+    onVaultOpened: () -> Unit = {},
+    openScamShield: Boolean = false,
+    onScamShieldOpened: () -> Unit = {},
+    openFlashcards: Boolean = false,
+    onFlashcardsOpened: () -> Unit = {},
+    openShizukuTools: Boolean = false,
+    onShizukuToolsOpened: () -> Unit = {},
 ) {
     val context = LocalContext.current
     var focusedCallHistoryId by remember { mutableStateOf<String?>(null) }
@@ -957,6 +1027,48 @@ private fun MikaRoot(
             onSnapActOpened()
         }
     }
+    LaunchedEffect(openDeepWork) {
+        if (openDeepWork) {
+            nav.push(Route.DeepWork)
+            onDeepWorkOpened()
+        }
+    }
+    LaunchedEffect(openPlaceTriggers) {
+        if (openPlaceTriggers) {
+            nav.push(Route.PlaceTriggers)
+            onPlaceTriggersOpened()
+        }
+    }
+    LaunchedEffect(openHabits) {
+        if (openHabits) {
+            nav.push(Route.Habits)
+            onHabitsOpened()
+        }
+    }
+    LaunchedEffect(openVault) {
+        if (openVault) {
+            nav.push(Route.Vault)
+            onVaultOpened()
+        }
+    }
+    LaunchedEffect(openScamShield) {
+        if (openScamShield) {
+            nav.push(Route.ScamShield)
+            onScamShieldOpened()
+        }
+    }
+    LaunchedEffect(openFlashcards) {
+        if (openFlashcards) {
+            nav.push(Route.Flashcards)
+            onFlashcardsOpened()
+        }
+    }
+    LaunchedEffect(openShizukuTools) {
+        if (openShizukuTools) {
+            nav.push(Route.ShizukuTools)
+            onShizukuToolsOpened()
+        }
+    }
     // 第一次打开:欢迎 → 配置模型 → 手机操作;配过模型的跳过前两步,手机操作已就绪或看过引导的跳过最后一步
     val onboardingState = remember { OnboardingState(context) }
     fun onboardingInputs() = Onboarding.Inputs(
@@ -1132,6 +1244,13 @@ private fun MikaRoot(
                 onOpenDocFinder = { nav.push(Route.DocFinder) },
                 onOpenFinance = { nav.push(Route.Finance) },
                 onOpenToolkit = { nav.push(Route.Toolkit) },
+                onOpenVault = { nav.push(Route.Vault) },
+                onOpenDeepWork = { nav.push(Route.DeepWork) },
+                onOpenPlaceTriggers = { nav.push(Route.PlaceTriggers) },
+                onOpenHabits = { nav.push(Route.Habits) },
+                onOpenScamShield = { nav.push(Route.ScamShield) },
+                onOpenFlashcards = { nav.push(Route.Flashcards) },
+                onOpenShizukuTools = { nav.push(Route.ShizukuTools) },
                 onOpenModelRoute = { route ->
                     nav.push(when (route) {
                         SettingsModelRoute.Usage -> Route.Usage
@@ -1176,6 +1295,12 @@ private fun MikaRoot(
                 onOpenDigest = { nav.push(Route.NotifDigest) },
                 onOpenBriefing = { nav.push(Route.Briefing) },
                 onOpenFinance = { nav.push(Route.Finance) },
+                onOpenDeepWork = { nav.push(Route.DeepWork) },
+                onOpenPlaceTriggers = { nav.push(Route.PlaceTriggers) },
+                onOpenHabits = { nav.push(Route.Habits) },
+                onOpenFlashcards = { nav.push(Route.Flashcards) },
+                onOpenScamShield = { nav.push(Route.ScamShield) },
+                onOpenShizukuTools = { nav.push(Route.ShizukuTools) },
             )
         }
         Route.Email -> com.wangzan101.mika.ui.components.PlainListTheme {
@@ -1235,6 +1360,13 @@ private fun MikaRoot(
                 },
             )
         }
+        Route.DeepWork -> com.wangzan101.mika.ui.components.PlainListTheme { com.wangzan101.mika.deepwork.ui.DeepWorkScreen(onBack = back) }
+        Route.PlaceTriggers -> com.wangzan101.mika.ui.components.PlainListTheme { com.wangzan101.mika.triggers.ui.PlaceTriggersScreen(onBack = back) }
+        Route.Habits -> com.wangzan101.mika.ui.components.PlainListTheme { com.wangzan101.mika.habits.ui.HabitsScreen(onBack = back) }
+        Route.Vault -> com.wangzan101.mika.ui.components.PlainListTheme { com.wangzan101.mika.vault.ui.BiometricVaultScreen(onBack = back) }
+        Route.ScamShield -> com.wangzan101.mika.ui.components.PlainListTheme { com.wangzan101.mika.security.ui.ScamShieldScreen(onBack = back) }
+        Route.Flashcards -> com.wangzan101.mika.ui.components.PlainListTheme { com.wangzan101.mika.study.ui.FlashcardScreen(onBack = back) }
+        Route.ShizukuTools -> com.wangzan101.mika.ui.components.PlainListTheme { com.wangzan101.mika.shizuku.ui.ShizukuToolsScreen(onBack = back) }
         Route.VoiceModel -> com.wangzan101.mika.ui.components.PlainListTheme { VoiceModelScreen(store, onBack = back, onOpenServices = { nav.push(Route.VoiceServices) }) }
         Route.VoiceCall -> VoiceCallScreen(voiceCall, onGone = { nav.leave(Route.VoiceCall) })
         Route.CallMode -> com.wangzan101.mika.ui.components.PlainListTheme { CallModeScreen(onBack = back, onOpenStt = { nav.push(Route.SpeechModel) }, onOpenThink = { nav.push(Route.CallThink) }, onOpenTts = { nav.push(Route.VoiceModel) }, onOpenRealtime = { nav.push(Route.RealtimeVoice) }) }
@@ -1449,6 +1581,13 @@ private fun MikaRoot(
                 onDocFinder = { openFromSidebar(Route.DocFinder) },
                 onFinance = { openFromSidebar(Route.Finance) },
                 onToolkit = { openFromSidebar(Route.Toolkit) },
+                onDeepWork = { openFromSidebar(Route.DeepWork) },
+                onPlaceTriggers = { openFromSidebar(Route.PlaceTriggers) },
+                onHabits = { openFromSidebar(Route.Habits) },
+                onVault = { openFromSidebar(Route.Vault) },
+                onScamShield = { openFromSidebar(Route.ScamShield) },
+                onFlashcards = { openFromSidebar(Route.Flashcards) },
+                onShizukuTools = { openFromSidebar(Route.ShizukuTools) },
                 frames = if (nav.current == Route.Chat) app.taskState.frames else null,
                 operationRun = app.taskState::run,
                 chatActive = nav.current == Route.Chat || nav.current == Route.Personal,

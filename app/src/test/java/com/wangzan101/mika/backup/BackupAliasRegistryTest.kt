@@ -17,6 +17,7 @@ class BackupAliasRegistryTest {
     /** 有意不进备份的别名 -> 原因。 */
     private val NOT_BACKED_UP = mapOf(
         "mika-call-recordings" to "call-recordings/ 是排除目录（体积大，只服务本机）",
+        "mika-biometric-vault" to "vault/ is strictly local hardware-bound biometric vault excluded from backups",
     )
 
     private val srcRoot = listOf(File("src/main/java"), File("app/src/main/java")).first { it.isDirectory }

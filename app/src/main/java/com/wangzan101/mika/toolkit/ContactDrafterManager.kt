@@ -95,6 +95,16 @@ class ContactDrafterManager(private val app: MikaApp) {
         }.getOrDefault(false)
     }
 
+    fun openTelegram(context: Context, phone: String, message: String): Boolean {
+        val intl = normalizePhoneForWhatsApp(phone)
+        val enc = URLEncoder.encode(message, "UTF-8")
+        val uri = Uri.parse("https://t.me/+$intl?text=$enc")
+        return runCatching {
+            context.startActivity(Intent(Intent.ACTION_VIEW, uri).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK))
+            true
+        }.getOrDefault(false)
+    }
+
     fun openSms(context: Context, phone: String, message: String): Boolean {
         val intent = Intent(Intent.ACTION_SENDTO, Uri.parse("smsto:$phone")).apply {
             putExtra("sms_body", message)

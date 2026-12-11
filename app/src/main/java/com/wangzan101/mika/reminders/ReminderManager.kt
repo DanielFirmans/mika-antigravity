@@ -28,18 +28,21 @@ class ReminderManager(private val app: MikaApp) {
     ): ReminderItem {
         val item = store.create(title, note, triggerAtMs, priority, repeat)
         scheduleOne(item)
+        com.wangzan101.mika.widget.WidgetThemeHelper.refreshAgendaWidgets(app)
         return item
     }
 
     fun update(id: String, transform: (ReminderItem) -> ReminderItem): ReminderItem? {
         val updated = store.update(id, transform) ?: return null
         if (updated.enabled && !updated.completed) scheduleOne(updated) else cancelAlarm(id)
+        com.wangzan101.mika.widget.WidgetThemeHelper.refreshAgendaWidgets(app)
         return updated
     }
 
     fun setEnabled(id: String, enabled: Boolean): ReminderItem? {
         val updated = store.setEnabled(id, enabled) ?: return null
         if (updated.enabled) scheduleOne(updated) else cancelAlarm(id)
+        com.wangzan101.mika.widget.WidgetThemeHelper.refreshAgendaWidgets(app)
         return updated
     }
 
@@ -47,6 +50,7 @@ class ReminderManager(private val app: MikaApp) {
         ReminderNotifier.cancel(app, id)
         val updated = store.markCompleted(id) ?: return null
         if (updated.enabled && !updated.completed) scheduleOne(updated) else cancelAlarm(id)
+        com.wangzan101.mika.widget.WidgetThemeHelper.refreshAgendaWidgets(app)
         return updated
     }
 
@@ -54,13 +58,16 @@ class ReminderManager(private val app: MikaApp) {
         ReminderNotifier.cancel(app, id)
         val updated = store.snooze(id, minutes) ?: return null
         scheduleOne(updated)
+        com.wangzan101.mika.widget.WidgetThemeHelper.refreshAgendaWidgets(app)
         return updated
     }
 
     fun delete(id: String): Boolean {
         ReminderNotifier.cancel(app, id)
         cancelAlarm(id)
-        return store.delete(id)
+        val removed = store.delete(id)
+        if (removed) com.wangzan101.mika.widget.WidgetThemeHelper.refreshAgendaWidgets(app)
+        return removed
     }
 
     fun handleFired(id: String) {

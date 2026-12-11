@@ -40,6 +40,7 @@ class UniversalDownloadManager(private val app: MikaApp) {
         rawUrl: String,
         preferredName: String? = null,
         subfolder: String? = null,
+        audioOnly: Boolean = false,
     ): DownloadItem {
         val cfg = store.current().config
         val id = "dl_${UUID.randomUUID().toString().replace("-", "").take(10)}"
@@ -55,7 +56,7 @@ class UniversalDownloadManager(private val app: MikaApp) {
             folderUri = cfg.customFolderUri,
         )
         store.upsertItem(item)
-        startWorker(item, preferredName, subfolder, resuming = false)
+        startWorker(item, preferredName, subfolder, resuming = false, audioOnly = audioOnly)
         return item
     }
 
@@ -63,6 +64,7 @@ class UniversalDownloadManager(private val app: MikaApp) {
         val item = store.current().items.firstOrNull { it.id == id } ?: return false
         if (!item.isActive) return false
         pausedIds += id
+        EmbeddedMediaEngine.cancelProcess(id)
         activeJobs.remove(id)?.cancel()
         store.updateItem(id) {
             it.copy(status = DownloadStatus.Paused, speedBytesPerSec = 0L)
@@ -77,7 +79,7 @@ class UniversalDownloadManager(private val app: MikaApp) {
         cancelledIds.remove(id)
         val canResumePartial = item.status == DownloadStatus.Paused && engine.partFileFor(id).let { it.isFile && it.length() > 0L }
         store.updateItem(id) { it.copy(status = DownloadStatus.Resolving, error = null) }
-        startWorker(item, preferredName = item.fileName, subfolder = null, resuming = canResumePartial)
+        startWorker(item, preferredName = item.fileName, subfolder = null, resuming = canResumePartial, audioOnly = false)
         return true
     }
 
@@ -85,6 +87,7 @@ class UniversalDownloadManager(private val app: MikaApp) {
         val item = store.current().items.firstOrNull { it.id == id } ?: return false
         cancelledIds += id
         pausedIds.remove(id)
+        EmbeddedMediaEngine.cancelProcess(id)
         activeJobs.remove(id)?.cancel()
         engine.deletePartFile(id)
         store.updateItem(id) {
@@ -103,14 +106,108 @@ class UniversalDownloadManager(private val app: MikaApp) {
         preferredName: String?,
         subfolder: String?,
         resuming: Boolean,
+        audioOnly: Boolean = false,
     ) {
         val job = app.appScope.launch(Dispatchers.IO) {
             val id = seed.id
+            val workDir = File(app.cacheDir, "dl_embedded/$id")
             try {
                 val cfg = store.current().config
                 if (cfg.wifiOnly && !isUnmeteredWifi()) {
                     throw IllegalStateException("Wi-Fi only mode is enabled")
                 }
+
+                if (EmbeddedMediaEngine.isMagnetOrTorrentOrFtp(seed.originalUrl)) {
+                    store.updateItem(id) {
+                        it.copy(sourceKind = "Aria2/Torrent", status = DownloadStatus.Downloading, totalBytes = 100L, downloadedBytes = 0L)
+                    }
+                    val out = EmbeddedMediaEngine.downloadWithAria2(app, seed.originalUrl, workDir) { pct ->
+                        store.updateItem(id, persist = false) {
+                            it.copy(totalBytes = 100L, downloadedBytes = pct.toLong().coerceIn(0L, 100L))
+                        }
+                    }
+                    val cat = UniversalMediaExtractor.categoryOf(out.name, null)
+                    val committed = DownloadDestination.commitFile(
+                        context = app,
+                        partFile = out,
+                        desiredName = out.name,
+                        mimeType = if (out.extension.equals("zip", true)) "application/zip" else "application/octet-stream",
+                        customFolderUri = cfg.customFolderUri,
+                        customFolderLabel = cfg.customFolderLabel,
+                        subfolder = subfolder,
+                    )
+                    val fSize = out.length()
+                    store.updateItem(id) {
+                        it.copy(
+                            fileName = out.name,
+                            category = cat,
+                            status = DownloadStatus.Completed,
+                            downloadedBytes = fSize,
+                            totalBytes = fSize,
+                            speedBytesPerSec = 0L,
+                            contentUri = committed.contentUri,
+                            savedPath = committed.savedPath,
+                            folderLabel = committed.folderLabel,
+                            error = null,
+                        )
+                    }
+                    workDir.deleteRecursively()
+                    store.current().items.firstOrNull { it.id == id }?.let { DownloadNotifier.notifyCompleted(app, it) }
+                    return@launch
+                }
+
+                if (cfg.extractSocialVideo && EmbeddedMediaEngine.isMediaSiteUrl(seed.originalUrl)) {
+                    val ytdlpResult = runCatching {
+                        store.updateItem(id) {
+                            it.copy(sourceKind = "yt-dlp+FFmpeg", status = DownloadStatus.Downloading, totalBytes = 100L, downloadedBytes = 0L)
+                        }
+                        EmbeddedMediaEngine.downloadWithYoutubeDl(
+                            context = app,
+                            rawUrl = seed.originalUrl,
+                            preferredName = preferredName,
+                            audioOnly = audioOnly,
+                            processId = id,
+                            workDir = workDir,
+                        ) { _, pct ->
+                            store.updateItem(id, persist = false) {
+                                it.copy(totalBytes = 100L, downloadedBytes = pct.toLong().coerceIn(0L, 100L))
+                            }
+                        }
+                    }
+                    ytdlpResult.getOrNull()?.let { out ->
+                        val cat = if (audioOnly) DownloadCategory.Audio else UniversalMediaExtractor.categoryOf(out.name, "video/mp4")
+                        val mime = if (audioOnly) "audio/mpeg" else "video/mp4"
+                        val committed = DownloadDestination.commitFile(
+                            context = app,
+                            partFile = out,
+                            desiredName = out.name,
+                            mimeType = mime,
+                            customFolderUri = cfg.customFolderUri,
+                            customFolderLabel = cfg.customFolderLabel,
+                            subfolder = subfolder,
+                        )
+                        val fSize = out.length()
+                        store.updateItem(id) {
+                            it.copy(
+                                fileName = out.name,
+                                mimeType = mime,
+                                category = cat,
+                                status = DownloadStatus.Completed,
+                                downloadedBytes = fSize,
+                                totalBytes = fSize,
+                                speedBytesPerSec = 0L,
+                                contentUri = committed.contentUri,
+                                savedPath = committed.savedPath,
+                                folderLabel = committed.folderLabel,
+                                error = null,
+                            )
+                        }
+                        workDir.deleteRecursively()
+                        store.current().items.firstOrNull { it.id == id }?.let { DownloadNotifier.notifyCompleted(app, it) }
+                        return@launch
+                    }
+                }
+
                 val resolved = UniversalMediaExtractor.resolve(
                     client = client,
                     rawUrl = seed.originalUrl,

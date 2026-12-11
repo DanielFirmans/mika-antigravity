@@ -59,6 +59,7 @@ class Wave3ToolsTest {
             override suspend fun setTorch(enabled: Boolean) = QuickControlResult(true, "torch=$enabled")
             override suspend fun setDnd(enabled: Boolean) = QuickControlResult(true, "dnd=$enabled")
             override suspend fun setVolumePercent(stream: String, percent: Int) = QuickControlResult(true, "$stream=$percent%")
+            override suspend fun setBrightnessPercent(percent: Int) = QuickControlResult(true, "brightness=$percent%")
             override suspend fun mediaAction(action: String) = QuickControlResult(true, "media=$action")
             override suspend fun status() = QuickControlResult(true, "ok")
         }

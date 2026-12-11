@@ -23,6 +23,9 @@ receiver	com.wangzan101.mika.calls.OwnerReplyReceiver
 receiver	com.wangzan101.mika.reminders.ReminderReceiver
 receiver	com.wangzan101.mika.secretary.BriefingAlarmReceiver
 receiver	com.wangzan101.mika.secretary.MikaHomeWidgetProvider
+receiver	com.wangzan101.mika.widget.AgendaHomeWidgetProvider
+receiver	com.wangzan101.mika.widget.FinanceHomeWidgetProvider
+receiver	com.wangzan101.mika.widget.FocusHabitWidgetProvider
 receiver	com.wangzan101.mika.setup.BootRestoreReceiver
 receiver	com.wangzan101.mika.setup.PairingCodeReceiver
 receiver	com.wangzan101.mika.task.ExternalScheduleReceiver
@@ -44,6 +47,7 @@ service	com.wangzan101.mika.sandbox.SandboxService
 service	com.wangzan101.mika.secretary.MeetingRecorderService
 service	com.wangzan101.mika.secretary.MeetingTileService
 service	com.wangzan101.mika.translator.TranslateTileService
+service	com.wangzan101.mika.deepwork.DeepWorkTileService
 service	com.wangzan101.mika.settings.ChatGptSignInService
 service	com.wangzan101.mika.slack.SlackService
 service	com.wangzan101.mika.task.TaskService

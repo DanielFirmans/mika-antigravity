@@ -136,9 +136,39 @@ class DeviceControlManager(private val app: MikaApp) {
         runCatching { context.startActivity(Intent(Settings.ACTION_DISPLAY_SETTINGS).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)) }
     }
 
+    fun hasWriteSettingsPermission(): Boolean = Settings.System.canWrite(app)
+
+    fun openWriteSettingsSettings() {
+        runCatching {
+            val intent = Intent(Settings.ACTION_MANAGE_WRITE_SETTINGS, android.net.Uri.parse("package:${app.packageName}"))
+                .addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
+            app.startActivity(intent)
+        }
+    }
+
+    fun getBrightnessPercent(): Int = runCatching {
+        val raw = Settings.System.getInt(app.contentResolver, Settings.System.SCREEN_BRIGHTNESS, 128)
+        ((raw.toFloat() / 255f) * 100f).roundToInt().coerceIn(0, 100)
+    }.getOrDefault(50)
+
+    fun setBrightnessPercent(percent: Int): QuickControlResult {
+        if (!hasWriteSettingsPermission()) {
+            return QuickControlResult(false, "Needs Modify System Settings permission")
+        }
+        val clamped = percent.coerceIn(1, 100)
+        val raw = ((clamped / 100f) * 255f).roundToInt().coerceIn(1, 255)
+        return runCatching {
+            Settings.System.putInt(app.contentResolver, Settings.System.SCREEN_BRIGHTNESS_MODE, Settings.System.SCREEN_BRIGHTNESS_MODE_MANUAL)
+            Settings.System.putInt(app.contentResolver, Settings.System.SCREEN_BRIGHTNESS, raw)
+            QuickControlResult(true, "Screen brightness set to $clamped%")
+        }.getOrElse { e ->
+            QuickControlResult(false, e.message ?: "Failed to set brightness")
+        }
+    }
+
     fun status(): QuickControlResult = QuickControlResult(
         true,
-        "Torch=${_torchOn.value} | DND=${isDndEnabled()} | MediaVol=${getVolumePercent("media")}% | RingVol=${getVolumePercent("ring")}%",
+        "Torch=${_torchOn.value} | DND=${isDndEnabled()} | Brightness=${getBrightnessPercent()}% | MediaVol=${getVolumePercent("media")}% | RingVol=${getVolumePercent("ring")}%",
     )
 
     private fun streamOf(stream: String): Int = when (stream.lowercase(Locale.ROOT)) {
@@ -152,6 +182,7 @@ class AppQuickControlPort(private val manager: DeviceControlManager) : QuickCont
     override suspend fun setTorch(enabled: Boolean) = manager.setTorch(enabled)
     override suspend fun setDnd(enabled: Boolean) = manager.setDnd(enabled)
     override suspend fun setVolumePercent(stream: String, percent: Int) = manager.setVolumePercent(stream, percent)
+    override suspend fun setBrightnessPercent(percent: Int) = manager.setBrightnessPercent(percent)
     override suspend fun mediaAction(action: String) = manager.mediaAction(action)
     override suspend fun status() = manager.status()
 }

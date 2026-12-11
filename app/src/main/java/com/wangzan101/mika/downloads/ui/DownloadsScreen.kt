@@ -33,6 +33,7 @@ import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
@@ -49,6 +50,7 @@ import com.wangzan101.mika.R
 import com.wangzan101.mika.downloads.DownloadCategory
 import com.wangzan101.mika.downloads.DownloadItem
 import com.wangzan101.mika.downloads.DownloadStatus
+import com.wangzan101.mika.downloads.EmbeddedMediaEngine
 import com.wangzan101.mika.ui.components.ButtonKind
 import com.wangzan101.mika.ui.components.ButtonSize
 import com.wangzan101.mika.ui.components.GroupCard
@@ -64,6 +66,7 @@ import com.wangzan101.mika.ui.theme.MikaShapes
 import com.wangzan101.mika.ui.theme.MikaSpace
 import com.wangzan101.mika.ui.theme.MikaTheme
 import com.wangzan101.mika.ui.theme.MikaType
+import kotlinx.coroutines.launch
 import java.util.Locale
 import kotlin.math.roundToInt
 
@@ -75,8 +78,11 @@ fun DownloadsScreen(onBack: () -> Unit) {
     val app = context.applicationContext as MikaApp
     val manager = remember { app.downloads }
     val state by manager.state.collectAsState()
+    val scope = rememberCoroutineScope()
     var urlInput by remember { mutableStateOf("") }
     var filenameInput by remember { mutableStateOf("") }
+    var audioOnly by remember { mutableStateOf(false) }
+    var updatingYtdlp by remember { mutableStateOf(false) }
     var clipboardUrl by remember { mutableStateOf<String?>(null) }
     var filter by remember { mutableStateOf(DownloadFilter.All) }
     var openNotice by remember { mutableStateOf<String?>(null) }
@@ -202,17 +208,53 @@ fun DownloadsScreen(onBack: () -> Unit) {
                     )
                 }
 
+                Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                    MikaButton(
+                        text = stringResource(if (audioOnly) R.string.downloads_mode_audio else R.string.downloads_mode_video),
+                        onClick = { audioOnly = !audioOnly },
+                        kind = if (audioOnly) ButtonKind.Tonal else ButtonKind.Secondary,
+                        size = ButtonSize.Small,
+                        modifier = Modifier.weight(1f),
+                    )
+                    MikaButton(
+                        text = if (updatingYtdlp) stringResource(R.string.tk_loading) else stringResource(R.string.downloads_update_ytdlp),
+                        onClick = {
+                            if (!updatingYtdlp) {
+                                updatingYtdlp = true
+                                scope.launch {
+                                    val res = EmbeddedMediaEngine.updateYoutubeDl(context)
+                                    updatingYtdlp = false
+                                    openNotice = res.fold(
+                                        onSuccess = { "yt-dlp engine: $it" },
+                                        onFailure = { it.message ?: "yt-dlp update error" },
+                                    )
+                                }
+                            }
+                        },
+                        kind = ButtonKind.Secondary,
+                        size = ButtonSize.Small,
+                        enabled = !updatingYtdlp,
+                        modifier = Modifier.weight(1f),
+                    )
+                }
+
                 MikaButton(
                     text = stringResource(R.string.downloads_start_action),
                     onClick = {
                         val trimmed = urlInput.trim()
                         if (trimmed.isNotEmpty()) {
-                            manager.enqueue(trimmed, preferredName = filenameInput.trim().takeIf { it.isNotEmpty() })
+                            manager.enqueue(trimmed, preferredName = filenameInput.trim().takeIf { it.isNotEmpty() }, audioOnly = audioOnly)
                             urlInput = ""
                             filenameInput = ""
                         }
                     },
-                    enabled = urlInput.trim().startsWith("http://") || urlInput.trim().startsWith("https://"),
+                    enabled = urlInput.trim().let {
+                        it.startsWith("http://", true) ||
+                            it.startsWith("https://", true) ||
+                            it.startsWith("magnet:", true) ||
+                            it.startsWith("ftp://", true) ||
+                            it.startsWith("ftps://", true)
+                    },
                     modifier = Modifier.fillMaxWidth(),
                 )
             }
@@ -593,5 +635,5 @@ private fun formatBytes(bytes: Long): String {
 private fun readClipboardUrl(context: Context): String? = runCatching {
     val cm = context.getSystemService(ClipboardManager::class.java) ?: return@runCatching null
     val txt = cm.primaryClip?.getItemAt(0)?.coerceToText(context)?.toString()?.trim().orEmpty()
-    if (txt.startsWith("http://") || txt.startsWith("https://")) txt else null
+    if (txt.startsWith("http://", true) || txt.startsWith("https://", true) || txt.startsWith("magnet:", true) || txt.startsWith("ftp://", true)) txt else null
 }.getOrNull()

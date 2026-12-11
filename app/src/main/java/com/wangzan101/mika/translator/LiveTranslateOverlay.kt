@@ -159,19 +159,23 @@ private fun LiveTranslateCard(
                 }
             }
 
-            // Quick switch between Cloud Fast and Local AI directly from overlay
+            // Quick switch between ML Kit Offline, Cloud Fast, and Local AI directly from overlay
             Text(
-                text = if (cfg.engineMode == TranslateEngineMode.CloudFast) "Cloud" else "Local AI",
+                text = when (cfg.engineMode) {
+                    TranslateEngineMode.MlKitOffline -> "ML Kit"
+                    TranslateEngineMode.CloudFast -> "Cloud"
+                    TranslateEngineMode.LocalAi -> "Local AI"
+                },
                 style = MikaType.Micro.copy(fontWeight = FontWeight.SemiBold),
                 color = c.accent,
                 modifier = Modifier
                     .clip(MikaShapes.Pill)
                     .background(c.accentSoft)
                     .clickable {
-                        val next = if (cfg.engineMode == TranslateEngineMode.CloudFast) {
-                            TranslateEngineMode.LocalAi
-                        } else {
-                            TranslateEngineMode.CloudFast
+                        val next = when (cfg.engineMode) {
+                            TranslateEngineMode.MlKitOffline -> TranslateEngineMode.CloudFast
+                            TranslateEngineMode.CloudFast -> TranslateEngineMode.LocalAi
+                            TranslateEngineMode.LocalAi -> TranslateEngineMode.MlKitOffline
                         }
                         manager.setMode(next)
                     }
@@ -228,8 +232,13 @@ private fun LiveTranslateCard(
                         overflow = TextOverflow.Ellipsis,
                         modifier = Modifier.weight(1f),
                     )
+                    val engineStr = when (ui.engineUsed) {
+                        TranslateEngineMode.MlKitOffline -> "ML Kit"
+                        TranslateEngineMode.LocalAi -> "Local"
+                        else -> "Cloud"
+                    }
                     Text(
-                        text = "${if (ui.engineUsed == TranslateEngineMode.LocalAi) "Local" else "Cloud"} • ${ui.elapsedMs}ms",
+                        text = "$engineStr • ${ui.elapsedMs}ms",
                         style = MikaType.Micro,
                         color = c.accent,
                     )

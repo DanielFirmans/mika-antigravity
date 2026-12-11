@@ -330,6 +330,29 @@ class MikaApp : Application(), WebOwner, SandboxOwner, TaskEnvironment.Owner, Ph
         com.wangzan101.mika.toolkit.DocumentScannerManager(this)
     }
 
+    /** Wave 4 + Wave 5: Deep Work, Place Triggers, Habits, Private Vault (0% AI), Anti-Scam Shield, Flashcards, Shizuku Utilities. */
+    val deepWork: com.wangzan101.mika.deepwork.DeepWorkManager by lazy {
+        com.wangzan101.mika.deepwork.DeepWorkManager(this)
+    }
+    val placeTriggers: com.wangzan101.mika.triggers.PlaceTriggerManager by lazy {
+        com.wangzan101.mika.triggers.PlaceTriggerManager(this)
+    }
+    val habits: com.wangzan101.mika.habits.HabitManager by lazy {
+        com.wangzan101.mika.habits.HabitManager(this)
+    }
+    val vault: com.wangzan101.mika.vault.BiometricVaultManager by lazy {
+        com.wangzan101.mika.vault.BiometricVaultManager(java.io.File(filesDir, "vault"))
+    }
+    val scamShield: com.wangzan101.mika.security.ScamShieldManager by lazy {
+        com.wangzan101.mika.security.ScamShieldManager(this)
+    }
+    val flashcards: com.wangzan101.mika.study.FlashcardManager by lazy {
+        com.wangzan101.mika.study.FlashcardManager(this)
+    }
+    val shizukuTools: com.wangzan101.mika.shizuku.ShizukuToolsManager by lazy {
+        com.wangzan101.mika.shizuku.ShizukuToolsManager(this)
+    }
+
     /** 模型配置与 Key;建出的模型都套上计量,记到 [usage]。 */
     override val providers: ProviderStore by lazy {
         ProviderStore.create(this, usage, "Mika/${BuildConfig.VERSION_NAME}", usage::providerTokensToday,
@@ -964,7 +987,19 @@ class MikaApp : Application(), WebOwner, SandboxOwner, TaskEnvironment.Owner, Ph
         // 小应用的通知数据来源开着时启用监听、请系统绑上(不看主动能力);退出期间不绑,重新打开时再对一遍
         if (!quit) scope.launch(Dispatchers.IO) { com.wangzan101.mika.miniapp.NoticeFeedListener.sync(this@MikaApp) }
         // 先对一下设备时区;退出期间不排闹钟,重新打开时再补排
-        if (!quit) scope.launch(Dispatchers.IO) { runCatching { TriggerRuntime.syncTimeZone(this@MikaApp); TriggerRuntime.rearm(this@MikaApp); reminders.rescheduleAll() } }
+        if (!quit) scope.launch(Dispatchers.IO) {
+            runCatching {
+                TriggerRuntime.syncTimeZone(this@MikaApp)
+                TriggerRuntime.rearm(this@MikaApp)
+                reminders.rescheduleAll()
+            }
+            runCatching { placeTriggers.startMonitoring() }
+        }
+        scope.launch {
+            flags.themeModeChanges().collect {
+                com.wangzan101.mika.widget.WidgetThemeHelper.refreshAllWidgets(this@MikaApp)
+            }
+        }
         // 自动归档:太久没新消息的对话收进归档(设置里开着才跑);退出期间等下次打开再补
         if (!quit) t.step("auto archive") { autoArchiveNow() }
         // 给电脑跑的「经 USB 连接」脚本;顺带清掉上次开机留下的 USB 连接信息

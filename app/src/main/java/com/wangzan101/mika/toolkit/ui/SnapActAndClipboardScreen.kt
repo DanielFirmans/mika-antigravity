@@ -147,6 +147,7 @@ fun SnapActAndClipboardScreen(
                 } else {
                     entities.forEachIndexed { idx, item ->
                         val icon = when (item.kind) {
+                            SnapEntityKind.QrBarcode -> MikaIcons.Mark
                             SnapEntityKind.TrackingNumber -> MikaIcons.Globe
                             SnapEntityKind.PriceCurrency -> MikaIcons.Chart
                             SnapEntityKind.DateTime -> MikaIcons.Alarm
@@ -162,6 +163,15 @@ fun SnapActAndClipboardScreen(
                             first = idx == 0,
                             onClick = {
                                 when (item.kind) {
+                                    SnapEntityKind.QrBarcode -> {
+                                        if (item.rawValue.startsWith("http://", true) || item.rawValue.startsWith("https://", true)) {
+                                            clipMgr.copyBack(context, item.rawValue)
+                                            onOpenDownloads()
+                                        } else {
+                                            clipMgr.copyBack(context, item.rawValue)
+                                            onAskMika("Info dari QR/Barcode ini: ${item.rawValue}")
+                                        }
+                                    }
                                     SnapEntityKind.TrackingNumber -> {
                                         val url = item.extraValue ?: "https://cekresi.com/?noresi=${item.rawValue}"
                                         runCatching { context.startActivity(Intent(Intent.ACTION_VIEW, Uri.parse(url))) }

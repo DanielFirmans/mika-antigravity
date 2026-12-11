@@ -49,7 +49,10 @@ data class FinanceOverviewSummary(
  * and opt-in banking/QRIS notification capture.
  */
 class FinanceManager(private val app: MikaApp) {
-    val store = FinanceStore(File(app.filesDir, "settings"))
+    val store = FinanceStore(
+        settingsDir = File(app.filesDir, "settings"),
+        onChanged = { com.wangzan101.mika.widget.WidgetThemeHelper.refreshFinanceWidgets(app) },
+    )
     val state: StateFlow<FinancePersistedState> = store.state
 
     private val client by lazy {
@@ -221,6 +224,43 @@ class FinanceManager(private val app: MikaApp) {
             cur.copy(cards = nextCards, transactions = cur.transactions.filterNot { it.id == txId })
         }
         return removed
+    }
+
+    fun addWishlistItem(
+        title: String,
+        amount: Double,
+        currencyCode: String = "IDR",
+        category: String = "Belanja",
+        note: String = "",
+        coolingHours: Int = 48,
+    ): WishlistItem? = store.addWishlistItem(title, amount, currencyCode, category, note, coolingHours)
+
+    fun skipWishlistItem(id: String): WishlistItem? = store.skipWishlistItem(id)
+
+    fun deleteWishlistItem(id: String): Boolean = store.deleteWishlistItem(id)
+
+    /** Converts a wishlist item into a real Charge transaction and marks it purchased. */
+    fun buyWishlistItem(
+        id: String,
+        cardId: String,
+        bypassCooling: Boolean = false,
+        nowMs: Long = System.currentTimeMillis(),
+    ): FinanceTransaction? {
+        val item = store.current().wishlist.firstOrNull { it.id == id && it.status == WishlistStatus.Cooling }
+            ?: return null
+        if (!bypassCooling && !item.isCoolingDone(nowMs)) return null
+        val tx = logTransaction(
+            type = TxType.Charge,
+            amount = item.amount,
+            currencyCode = item.currencyCode,
+            cardId = cardId,
+            merchantOrNote = item.title,
+            category = item.category,
+            isOnline = true,
+            source = TxSource.Manual,
+        ) ?: return null
+        store.markWishlistPurchased(id, cardId)
+        return tx
     }
 
     private fun applyTransactionBalanceDelta(

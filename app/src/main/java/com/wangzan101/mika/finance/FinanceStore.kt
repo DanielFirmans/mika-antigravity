@@ -6,6 +6,7 @@ import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.serialization.json.Json
 import java.io.File
+import java.util.UUID
 
 /**
  * Thread-safe persistent JSON store for Smart Finance (`settings/smart-finance.json`).
@@ -13,6 +14,7 @@ import java.io.File
 class FinanceStore(
     private val settingsDir: File,
     private val clock: () -> Long = System::currentTimeMillis,
+    private val onChanged: (() -> Unit)? = null,
 ) {
     private val file = File(settingsDir, FILE_NAME)
     private val json = Json { ignoreUnknownKeys = true; encodeDefaults = true }
@@ -97,6 +99,7 @@ class FinanceStore(
             _state.value = next
             writeState(next)
         }
+        onChanged?.invoke()
     }
 
     fun setBaseCurrency(code: String) = update {
@@ -137,6 +140,82 @@ class FinanceStore(
 
     fun updateFxRates(ratesToIdr: Map<String, Double>) = update { cur ->
         cur.copy(fxRatesToIdr = ratesToIdr, fxUpdatedAtMs = clock())
+    }
+
+    fun setImpulseThresholdIdr(thresholdIdr: Double) = update { cur ->
+        cur.copy(impulseThresholdIdr = thresholdIdr.coerceAtLeast(0.0))
+    }
+
+    fun addWishlistItem(
+        title: String,
+        amount: Double,
+        currencyCode: String = "IDR",
+        category: String = "Belanja",
+        note: String = "",
+        coolingHours: Int = 48,
+    ): WishlistItem? {
+        val cleanTitle = title.trim()
+        if (cleanTitle.isEmpty() || amount <= 0.0) return null
+        val now = clock()
+        val safeHours = coolingHours.coerceIn(0, 24 * 30)
+        val item = WishlistItem(
+            id = "wish_${UUID.randomUUID().toString().replace("-", "").take(10)}",
+            title = cleanTitle.take(120),
+            amount = amount,
+            currencyCode = CurrencyCatalog.spec(currencyCode).code,
+            category = category.trim().ifEmpty { "Belanja" },
+            note = note.trim().take(240),
+            coolingHours = safeHours,
+            createdAtMs = now,
+            unlockAtMs = now + safeHours * 3_600_000L,
+            status = WishlistStatus.Cooling,
+        )
+        update { cur -> cur.copy(wishlist = listOf(item) + cur.wishlist) }
+        return item
+    }
+
+    fun skipWishlistItem(id: String): WishlistItem? {
+        var result: WishlistItem? = null
+        val now = clock()
+        update { cur ->
+            val target = cur.wishlist.firstOrNull { it.id == id && it.status == WishlistStatus.Cooling }
+                ?: return@update cur
+            val savedIdr = CurrencyCatalog.convert(target.amount, target.currencyCode, "IDR", cur.fxRatesToIdr)
+            val nextItem = target.copy(status = WishlistStatus.Skipped, resolvedAtMs = now)
+            result = nextItem
+            cur.copy(
+                wishlist = cur.wishlist.map { if (it.id == id) nextItem else it },
+                impulseSavedTotalIdr = cur.impulseSavedTotalIdr + savedIdr,
+            )
+        }
+        return result
+    }
+
+    fun markWishlistPurchased(id: String, cardId: String): WishlistItem? {
+        var result: WishlistItem? = null
+        val now = clock()
+        update { cur ->
+            val target = cur.wishlist.firstOrNull { it.id == id && it.status == WishlistStatus.Cooling }
+                ?: return@update cur
+            val nextItem = target.copy(
+                status = WishlistStatus.Purchased,
+                resolvedAtMs = now,
+                boughtCardId = cardId,
+            )
+            result = nextItem
+            cur.copy(wishlist = cur.wishlist.map { if (it.id == id) nextItem else it })
+        }
+        return result
+    }
+
+    fun deleteWishlistItem(id: String): Boolean {
+        var removed = false
+        update { cur ->
+            val filtered = cur.wishlist.filterNot { it.id == id }
+            removed = filtered.size != cur.wishlist.size
+            if (removed) cur.copy(wishlist = filtered) else cur
+        }
+        return removed
     }
 
     private fun writeState(state: FinancePersistedState) {

@@ -52,6 +52,7 @@ import com.wangzan101.mika.finance.FinanceTransaction
 import com.wangzan101.mika.finance.PortfolioAsset
 import com.wangzan101.mika.finance.TxType
 import com.wangzan101.mika.finance.WalletCard
+import com.wangzan101.mika.finance.WishlistItem
 import com.wangzan101.mika.ui.components.ButtonKind
 import com.wangzan101.mika.ui.components.ButtonSize
 import com.wangzan101.mika.ui.components.GroupCard
@@ -98,12 +99,24 @@ fun FinanceScreen(onBack: () -> Unit) {
     var showAddRecurring by remember { mutableStateOf(false) }
     var showCsvImportCardId by remember { mutableStateOf<String?>(null) }
     var showBudgetDialog by remember { mutableStateOf(false) }
+    var showWishlistView by remember { mutableStateOf(false) }
+    var showAddWishlist by remember { mutableStateOf(false) }
+    var buyWishlistTarget by remember { mutableStateOf<WishlistItem?>(null) }
     var refreshingMarket by remember { mutableStateOf(false) }
 
     val openedCard = remember(state.cards, openedCardId) {
         openedCardId?.let { id -> state.cards.firstOrNull { it.id == id } }
     }
-    if (openedCard != null) {
+    if (showWishlistView) {
+        WishlistDetailView(
+            manager = manager,
+            state = state,
+            overview = overview,
+            onAddWishlist = { showAddWishlist = true },
+            onBuyRequest = { buyWishlistTarget = it },
+            onBack = { showWishlistView = false },
+        )
+    } else if (openedCard != null) {
         BackHandler { openedCardId = null }
     }
 
@@ -126,7 +139,16 @@ fun FinanceScreen(onBack: () -> Unit) {
         "$shortMonth $selectedYear"
     }
 
-    if (openedCard != null) {
+    if (showWishlistView) {
+        WishlistDetailView(
+            manager = manager,
+            state = state,
+            overview = overview,
+            onAddWishlist = { showAddWishlist = true },
+            onBuyRequest = { buyWishlistTarget = it },
+            onBack = { showWishlistView = false },
+        )
+    } else if (openedCard != null) {
         CardDetailView(
             manager = manager,
             card = openedCard,
@@ -195,6 +217,9 @@ fun FinanceScreen(onBack: () -> Unit) {
                     onEditBudget = { showBudgetDialog = true },
                     onOpenAssets = { tab = FinanceTab.Assets },
                     onOpenBills = { tab = FinanceTab.Bills },
+                    onAddWishlist = { showAddWishlist = true },
+                    onOpenWishlist = { showWishlistView = true },
+                    onBuyWishlist = { buyWishlistTarget = it },
                 )
                 FinanceTab.AllCards -> AllCardsTabContent(
                     state = state,
@@ -296,6 +321,25 @@ fun FinanceScreen(onBack: () -> Unit) {
             onDismiss = { showBudgetDialog = false },
         )
     }
+    if (showAddWishlist) {
+        AddWishlistDialog(
+            manager = manager,
+            categories = state.categories,
+            baseCurrency = state.baseCurrency,
+            onDismiss = { showAddWishlist = false },
+        )
+    }
+    buyWishlistTarget?.let { target ->
+        BuyWishlistConfirmDialog(
+            item = target,
+            cards = state.cards,
+            onConfirm = { cardId ->
+                manager.buyWishlistItem(target.id, cardId, bypassCooling = true)
+                buyWishlistTarget = null
+            },
+            onDismiss = { buyWishlistTarget = null },
+        )
+    }
 }
 
 @Composable
@@ -324,6 +368,9 @@ private fun OverviewTabContent(
     onEditBudget: () -> Unit,
     onOpenAssets: () -> Unit,
     onOpenBills: () -> Unit,
+    onAddWishlist: () -> Unit,
+    onOpenWishlist: () -> Unit,
+    onBuyWishlist: (WishlistItem) -> Unit,
 ) {
     val c = MikaTheme.colors
     val hide = state.hideBalances
@@ -470,6 +517,16 @@ private fun OverviewTabContent(
             }
         }
     }
+
+    // Smart Wishlist & Cooling-Off Anti-Impulse Guard
+    WishlistOverviewSection(
+        manager = manager,
+        state = state,
+        overview = overview,
+        onAddWishlist = onAddWishlist,
+        onOpenWishlist = onOpenWishlist,
+        onBuyRequest = onBuyWishlist,
+    )
 
     // Spending by category
     GroupLabel(stringResource(R.string.finance_spending_by_cat))

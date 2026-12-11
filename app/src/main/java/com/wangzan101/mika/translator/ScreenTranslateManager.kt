@@ -201,6 +201,16 @@ class ScreenTranslateManager(private val app: MikaApp) {
     private suspend fun translateLinesBatch(lines: List<String>): Pair<List<String>, TranslateEngineMode> {
         val cfg = store.current()
         val targetLang = cfg.targetLanguage
+
+        if (cfg.engineMode == TranslateEngineMode.MlKitOffline) {
+            val mlkitAttempt = runCatching {
+                MlKitOfflineTranslator.translateBatch(lines, targetLang)
+            }
+            if (mlkitAttempt.isSuccess) {
+                return mlkitAttempt.getOrThrow() to TranslateEngineMode.MlKitOffline
+            }
+        }
+
         val modelPair = selectModel(cfg)
             ?: throw IllegalStateException(tr(R.string.translate_no_model_available))
 
@@ -240,6 +250,10 @@ Preserve exact line count and numbering format `N| translated text`. Output ONLY
         }.getOrNull()
         val localModel = app.localAi.buildOfflineFallbackModel()
         return when (cfg.engineMode) {
+            TranslateEngineMode.MlKitOffline -> {
+                localModel?.let { it to TranslateEngineMode.LocalAi }
+                    ?: cloudModel?.let { it to TranslateEngineMode.CloudFast }
+            }
             TranslateEngineMode.LocalAi -> {
                 localModel?.let { it to TranslateEngineMode.LocalAi }
                     ?: cloudModel?.let { it to TranslateEngineMode.CloudFast }

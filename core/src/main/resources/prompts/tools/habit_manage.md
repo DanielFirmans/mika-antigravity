@@ -1,0 +1,1 @@
+Manages daily personal habits, check-ins, streak tracking, and nightly reflection journal summaries.

@@ -4,6 +4,10 @@ import android.content.Context
 import android.graphics.Bitmap
 import android.graphics.BitmapFactory
 import android.net.Uri
+import com.google.zxing.BinaryBitmap
+import com.google.zxing.MultiFormatReader
+import com.google.zxing.RGBLuminanceSource
+import com.google.zxing.common.HybridBinarizer
 import com.wangzan101.mika.MikaApp
 import com.wangzan101.mika.cap.phone.a11y.PhoneOcr
 import com.wangzan101.mika.finance.CurrencyCatalog
@@ -12,6 +16,7 @@ import kotlinx.coroutines.withContext
 import java.util.Locale
 
 enum class SnapEntityKind {
+    QrBarcode,
     TrackingNumber,
     PriceCurrency,
     DateTime,
@@ -40,14 +45,38 @@ class SnapActEngine(private val app: MikaApp) {
     suspend fun extractTextFromImageUri(context: Context, uri: Uri): String = withContext(Dispatchers.IO) {
         val raw = runCatching { context.contentResolver.openInputStream(uri)?.use { it.readBytes() } }.getOrNull() ?: return@withContext ""
         val bmp = BitmapFactory.decodeByteArray(raw, 0, raw.size) ?: return@withContext ""
+        val qrText = decodeQrOrBarcode(bmp)
         val lines = runCatching { PhoneOcr.read(bmp.copy(Bitmap.Config.ARGB_8888, false)) }.getOrDefault(emptyList())
         if (!bmp.isRecycled) bmp.recycle()
-        lines.joinToString("\n") { it.text }
+        val ocr = lines.joinToString("\n") { it.text }
+        if (!qrText.isNullOrBlank()) "[QR/BARCODE] $qrText\n$ocr".trim() else ocr
     }
 
     companion object {
+        fun decodeQrOrBarcode(bitmap: Bitmap): String? = runCatching {
+            val w = bitmap.width
+            val h = bitmap.height
+            if (w <= 0 || h <= 0) return null
+            val pixels = IntArray(w * h)
+            bitmap.getPixels(pixels, 0, w, 0, 0, w, h)
+            val source = RGBLuminanceSource(w, h, pixels)
+            val binBitmap = BinaryBitmap(HybridBinarizer(source))
+            MultiFormatReader().decode(binBitmap)?.text?.trim()?.takeIf { it.isNotEmpty() }
+        }.getOrNull()
+
         fun parseEntities(text: String, fxRates: Map<String, Double> = emptyMap()): List<SnapEntity> {
             val out = mutableListOf<SnapEntity>()
+
+            // 0. Explicit QR/Barcode tags if present
+            Regex("""\[QR/BARCODE]\s*(.+)""").findAll(text).forEach { m ->
+                val payload = m.groupValues[1].trim()
+                out += SnapEntity(
+                    kind = SnapEntityKind.QrBarcode,
+                    rawValue = payload,
+                    displayTitle = "QR/Barcode: $payload",
+                    actionHint = if (payload.startsWith("http", true)) "Buka / Download" else "Salin / Tanya Mika",
+                )
+            }
 
             // 1. URLs
             val urlRx = Regex("""https?://[^\s<>"')]+""", RegexOption.IGNORE_CASE)

@@ -26,10 +26,10 @@ internal object QuickControl : AgentTool {
         "quick_control",
         Prompts.tool("quick_control"),
         mapOf(
-            "op" to str("status (default), torch, dnd, volume, or media.", listOf("status", "torch", "dnd", "volume", "media")),
+            "op" to str("status (default), torch, dnd, volume, brightness, or media.", listOf("status", "torch", "dnd", "volume", "brightness", "media")),
             "enabled" to bool("Target boolean state for op=torch or op=dnd."),
             "stream" to str("For op=volume: media (default), ring, or alarm.", listOf("media", "ring", "alarm")),
-            "percent" to int("For op=volume: percentage 0..100.", 0, 100),
+            "percent" to int("For op=volume or op=brightness: percentage 0..100.", 0, 100),
             "mediaAction" to str("For op=media: play_pause, next, or previous.", listOf("play_pause", "next", "previous")),
         ),
         emptyList(),
@@ -47,6 +47,7 @@ internal object QuickControl : AgentTool {
                 stream = a.str("stream") ?: "media",
                 percent = a.int("percent", 0, 100) ?: 50,
             )
+            "brightness" -> port.setBrightnessPercent(a.int("percent", 0, 100) ?: 60)
             "media" -> port.mediaAction(a.str("mediaAction") ?: "play_pause")
             "status" -> port.status()
             else -> QuickControlResult(false, "unknown_op")

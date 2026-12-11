@@ -254,6 +254,18 @@ fun ScannerAndContactsScreen(
                             modifier = Modifier.weight(1f),
                         )
                         MikaButton(
+                            text = "Telegram",
+                            onClick = {
+                                if (!drafter.openTelegram(context, recipientPhone, draftIdea)) {
+                                    Toast.makeText(context, context.getString(R.string.tk_open_failed), Toast.LENGTH_SHORT).show()
+                                }
+                            },
+                            kind = ButtonKind.Tonal,
+                            size = ButtonSize.Small,
+                            enabled = recipientPhone.isNotBlank(),
+                            modifier = Modifier.weight(1f),
+                        )
+                        MikaButton(
                             text = "SMS",
                             onClick = {
                                 if (!drafter.openSms(context, recipientPhone, draftIdea)) {
@@ -265,13 +277,14 @@ fun ScannerAndContactsScreen(
                             enabled = recipientPhone.isNotBlank(),
                             modifier = Modifier.weight(1f),
                         )
-                        MikaButton(
-                            text = stringResource(R.string.tk_ask_mika),
-                            onClick = { onAskMika("Bantu susun pesan untuk $recipientName ($recipientPhone): $draftIdea") },
-                            kind = ButtonKind.Text,
-                            size = ButtonSize.Small,
-                        )
                     }
+                    MikaButton(
+                        text = stringResource(R.string.tk_ask_mika),
+                        onClick = { onAskMika("Bantu susun pesan untuk $recipientName ($recipientPhone): $draftIdea") },
+                        kind = ButtonKind.Text,
+                        size = ButtonSize.Small,
+                        modifier = Modifier.fillMaxWidth(),
+                    )
                 }
             }
         }

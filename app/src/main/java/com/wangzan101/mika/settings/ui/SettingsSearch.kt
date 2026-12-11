@@ -31,6 +31,13 @@ internal sealed interface SettingsDestination {
     data object DocFinder : SettingsDestination
     data object Finance : SettingsDestination
     data object Toolkit : SettingsDestination
+    data object Vault : SettingsDestination
+    data object DeepWork : SettingsDestination
+    data object PlaceTriggers : SettingsDestination
+    data object Habits : SettingsDestination
+    data object ScamShield : SettingsDestination
+    data object Flashcards : SettingsDestination
+    data object ShizukuTools : SettingsDestination
 }
 
 /** 只在某种能力或开关在时才出现的入口;和设置里对应那一行的显示条件一一对应。 */

@@ -11,7 +11,7 @@ import com.wangzan101.mika.settings.TaskTemplate
  * 点开胶囊后扇形里能放进固定四格的入口;[Saved] 是某一条常用任务、[MiniApp] 是某一个小应用(编号都在 [LaunchSlot.taskId])。
  * 只往后加:存下的写法按名字认,旧的写法照旧读得回。
  */
-enum class LaunchEntry { AskScreen, Talk, Type, Favorites, NewChat, VoiceCall, Teach, OpenMika, Saved, MiniApp, GhostChat, MeetingNotes, QuickCapture, Briefing, Reminders, Downloads, ScreenTranslate, DocFinder, Finance, Toolkit, SnapAct;
+enum class LaunchEntry { AskScreen, Talk, Type, Favorites, NewChat, VoiceCall, Teach, OpenMika, Saved, MiniApp, GhostChat, MeetingNotes, QuickCapture, Briefing, Reminders, Downloads, ScreenTranslate, DocFinder, Finance, Toolkit, SnapAct, DeepWork, PlaceTriggers, Habits, Vault, ScamShield, Flashcards, ShizukuTools;
     /** 这一格要带编号([LaunchSlot.taskId]):常用任务、小应用。 */
     val hasId: Boolean get() = this == Saved || this == MiniApp
 }
@@ -219,6 +219,13 @@ object CapsuleLauncher {
         LaunchEntry.Finance,
         LaunchEntry.Toolkit,
         LaunchEntry.SnapAct,
+        LaunchEntry.DeepWork,
+        LaunchEntry.PlaceTriggers,
+        LaunchEntry.Habits,
+        LaunchEntry.Vault,
+        LaunchEntry.ScamShield,
+        LaunchEntry.Flashcards,
+        LaunchEntry.ShizukuTools,
     ).map { LaunchSlot(it) }
 
     /**
@@ -288,5 +295,12 @@ object CapsuleLauncher {
         LaunchEntry.Finance -> tr(R.string.finance_short)
         LaunchEntry.Toolkit -> tr(R.string.toolkit_short)
         LaunchEntry.SnapAct -> tr(R.string.snap_act_short)
+        LaunchEntry.DeepWork -> tr(R.string.dw_short)
+        LaunchEntry.PlaceTriggers -> tr(R.string.trig_short)
+        LaunchEntry.Habits -> tr(R.string.hb_short)
+        LaunchEntry.Vault -> tr(R.string.vault_short)
+        LaunchEntry.ScamShield -> tr(R.string.scam_short)
+        LaunchEntry.Flashcards -> tr(R.string.fc_short)
+        LaunchEntry.ShizukuTools -> tr(R.string.shizuku_short)
     }
 }

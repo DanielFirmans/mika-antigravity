@@ -58,6 +58,12 @@ fun ToolkitHubScreen(
     onOpenDigest: () -> Unit,
     onOpenBriefing: () -> Unit,
     onOpenFinance: () -> Unit,
+    onOpenDeepWork: () -> Unit = {},
+    onOpenPlaceTriggers: () -> Unit = {},
+    onOpenHabits: () -> Unit = {},
+    onOpenFlashcards: () -> Unit = {},
+    onOpenScamShield: () -> Unit = {},
+    onOpenShizukuTools: () -> Unit = {},
 ) {
     val context = LocalContext.current
     val app = context.applicationContext as MikaApp
@@ -70,6 +76,7 @@ fun ToolkitHubScreen(
     var dndOn by remember { mutableStateOf(device.isDndEnabled()) }
     var mediaVol by remember { mutableIntStateOf(device.getVolumePercent("media")) }
     var ringVol by remember { mutableIntStateOf(device.getVolumePercent("ring")) }
+    var brightnessPct by remember { mutableIntStateOf(device.getBrightnessPercent()) }
     val routines by routinesMgr.routines.collectAsState()
 
     var showNewRoutine by remember { mutableStateOf(false) }
@@ -135,6 +142,28 @@ fun ToolkitHubScreen(
                     },
                     valueRange = 0f..100f,
                 )
+                Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween, verticalAlignment = Alignment.CenterVertically) {
+                    Text(stringResource(R.string.tk_brightness), style = MikaType.Body, color = c.ink)
+                    if (device.hasWriteSettingsPermission()) {
+                        Text("$brightnessPct%", style = MikaType.Caption, color = c.ink3)
+                    } else {
+                        ToolkitPillChip(
+                            label = stringResource(R.string.tk_grant),
+                            selected = true,
+                            onClick = { device.openWriteSettingsSettings() },
+                        )
+                    }
+                }
+                if (device.hasWriteSettingsPermission()) {
+                    Slider(
+                        value = brightnessPct.toFloat(),
+                        onValueChange = { v ->
+                            brightnessPct = v.roundToInt()
+                            device.setBrightnessPercent(brightnessPct)
+                        },
+                        valueRange = 1f..100f,
+                    )
+                }
                 Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                     MikaButton(
                         text = stringResource(R.string.tk_media_prev),
@@ -239,6 +268,66 @@ fun ToolkitHubScreen(
                     }
                 }
             }
+        }
+
+        Spacer(Modifier.height(MikaSpace.S16))
+        GroupLabel(stringResource(R.string.tk_section_focus_habits))
+        GroupCard {
+            ListRow(
+                icon = MikaIcons.Clock,
+                tone = TileTone.Accent,
+                title = stringResource(R.string.dw_title),
+                subtitle = stringResource(R.string.tk_mod_deepwork_sub),
+                first = true,
+                onClick = onOpenDeepWork,
+            ) { RowChevron() }
+            ListRow(
+                icon = MikaIcons.Route,
+                tone = TileTone.Ok,
+                title = stringResource(R.string.trig_title),
+                subtitle = stringResource(R.string.tk_mod_triggers_sub),
+                onClick = onOpenPlaceTriggers,
+            ) { RowChevron() }
+            ListRow(
+                icon = MikaIcons.ListChecks,
+                tone = TileTone.Ok,
+                title = stringResource(R.string.hb_title),
+                subtitle = stringResource(R.string.tk_mod_habits_sub),
+                onClick = onOpenHabits,
+            ) { RowChevron() }
+        }
+
+        Spacer(Modifier.height(MikaSpace.S16))
+        GroupLabel(stringResource(R.string.tk_section_study_safety))
+        val scamState by app.scamShield.state.collectAsState()
+        GroupCard {
+            ListRow(
+                icon = MikaIcons.Book,
+                tone = TileTone.Accent,
+                title = stringResource(R.string.fc_title),
+                subtitle = stringResource(R.string.tk_mod_flashcards_sub),
+                first = true,
+                onClick = onOpenFlashcards,
+            ) { RowChevron() }
+            ListRow(
+                icon = MikaIcons.Shield,
+                tone = if (scamState.enabled) TileTone.Ok else TileTone.Neutral,
+                title = stringResource(R.string.scam_title),
+                subtitle = stringResource(R.string.tk_mod_scam_sub),
+                onClick = onOpenScamShield,
+            ) {
+                Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                    MikaSwitch(checked = scamState.enabled, onCheckedChange = app.scamShield::setEnabled)
+                    RowChevron()
+                }
+            }
+            ListRow(
+                icon = MikaIcons.Terminal,
+                tone = TileTone.Warn,
+                title = stringResource(R.string.shizuku_tools_title),
+                subtitle = stringResource(R.string.tk_mod_shizuku_sub),
+                onClick = onOpenShizukuTools,
+            ) { RowChevron() }
         }
 
         Spacer(Modifier.height(MikaSpace.S16))

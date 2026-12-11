@@ -255,6 +255,37 @@ data class PendingReviewNotice(
 )
 
 @Serializable
+enum class WishlistStatus { Cooling, Purchased, Skipped }
+
+@Serializable
+data class WishlistItem(
+    val id: String,
+    val title: String,
+    val amount: Double,
+    val currencyCode: String = "IDR",
+    val category: String = "Belanja",
+    val note: String = "",
+    val coolingHours: Int = 48,
+    val createdAtMs: Long = 0L,
+    val unlockAtMs: Long = 0L,
+    val status: WishlistStatus = WishlistStatus.Cooling,
+    val resolvedAtMs: Long? = null,
+    val boughtCardId: String? = null,
+) {
+    fun remainingCoolingMs(nowMs: Long = System.currentTimeMillis()): Long =
+        (unlockAtMs - nowMs).coerceAtLeast(0L)
+
+    fun isCoolingDone(nowMs: Long = System.currentTimeMillis()): Boolean =
+        nowMs >= unlockAtMs
+
+    fun coolingProgress(nowMs: Long = System.currentTimeMillis()): Float {
+        val total = (unlockAtMs - createdAtMs).coerceAtLeast(1L)
+        val elapsed = (nowMs - createdAtMs).coerceIn(0L, total)
+        return (elapsed.toDouble() / total.toDouble()).toFloat().coerceIn(0f, 1f)
+    }
+}
+
+@Serializable
 data class FinancePersistedState(
     val baseCurrency: String = "IDR",
     val hideBalances: Boolean = false,
@@ -268,6 +299,9 @@ data class FinancePersistedState(
     val assets: List<PortfolioAsset> = emptyList(),
     val categories: List<String> = DEFAULT_CATEGORIES,
     val pendingReviews: List<PendingReviewNotice> = emptyList(),
+    val wishlist: List<WishlistItem> = emptyList(),
+    val impulseThresholdIdr: Double = 300_000.0,
+    val impulseSavedTotalIdr: Double = 0.0,
 ) {
     companion object {
         val DEFAULT_CATEGORIES = listOf(

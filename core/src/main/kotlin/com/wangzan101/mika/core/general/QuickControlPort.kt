@@ -5,6 +5,7 @@ interface QuickControlPort {
     suspend fun setTorch(enabled: Boolean): QuickControlResult
     suspend fun setDnd(enabled: Boolean): QuickControlResult
     suspend fun setVolumePercent(stream: String, percent: Int): QuickControlResult
+    suspend fun setBrightnessPercent(percent: Int): QuickControlResult
     suspend fun mediaAction(action: String): QuickControlResult
     suspend fun status(): QuickControlResult
 }

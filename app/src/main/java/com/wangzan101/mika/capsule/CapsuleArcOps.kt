@@ -222,7 +222,9 @@ internal fun CapsuleController.onArcItem(item: ArcItem) {
         LaunchEntry.Talk, LaunchEntry.VoiceCall, LaunchEntry.Teach, LaunchEntry.OpenMika, LaunchEntry.MiniApp,
         LaunchEntry.GhostChat, LaunchEntry.MeetingNotes, LaunchEntry.QuickCapture, LaunchEntry.Briefing, LaunchEntry.Reminders,
         LaunchEntry.Downloads, LaunchEntry.ScreenTranslate, LaunchEntry.DocFinder,
-        LaunchEntry.Finance, LaunchEntry.Toolkit, LaunchEntry.SnapAct -> false
+        LaunchEntry.Finance, LaunchEntry.Toolkit, LaunchEntry.SnapAct,
+        LaunchEntry.DeepWork, LaunchEntry.PlaceTriggers, LaunchEntry.Habits,
+        LaunchEntry.Vault, LaunchEntry.ScamShield, LaunchEntry.Flashcards, LaunchEntry.ShizukuTools -> false
     }
     // 先立起 launching:扇形一收起胶囊就要回来,这一下它得接着让开
     if (toCard) launching = true
@@ -264,6 +266,13 @@ internal fun CapsuleController.onArcItem(item: ArcItem) {
             LaunchEntry.Finance -> openMainAction(com.wangzan101.mika.ui.MainActivity.EXTRA_OPEN_FINANCE)
             LaunchEntry.Toolkit -> openMainAction(com.wangzan101.mika.ui.MainActivity.EXTRA_OPEN_TOOLKIT)
             LaunchEntry.SnapAct -> openMainAction(com.wangzan101.mika.ui.MainActivity.EXTRA_OPEN_SNAP_ACT)
+            LaunchEntry.DeepWork -> openMainAction(com.wangzan101.mika.ui.MainActivity.EXTRA_OPEN_DEEP_WORK)
+            LaunchEntry.PlaceTriggers -> openMainAction(com.wangzan101.mika.ui.MainActivity.EXTRA_OPEN_PLACE_TRIGGERS)
+            LaunchEntry.Habits -> openMainAction(com.wangzan101.mika.ui.MainActivity.EXTRA_OPEN_HABITS)
+            LaunchEntry.Vault -> openMainAction(com.wangzan101.mika.ui.MainActivity.EXTRA_OPEN_VAULT)
+            LaunchEntry.ScamShield -> openMainAction(com.wangzan101.mika.ui.MainActivity.EXTRA_OPEN_SCAM_SHIELD)
+            LaunchEntry.Flashcards -> openMainAction(com.wangzan101.mika.ui.MainActivity.EXTRA_OPEN_FLASHCARDS)
+            LaunchEntry.ShizukuTools -> openMainAction(com.wangzan101.mika.ui.MainActivity.EXTRA_OPEN_SHIZUKU_TOOLS)
         }
     }
 }

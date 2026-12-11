@@ -69,6 +69,7 @@ internal class ToolConfig(
     val finance: com.wangzan101.mika.core.general.FinancePort? = null,
     val email: com.wangzan101.mika.core.general.EmailPort? = null,
     val quickControl: com.wangzan101.mika.core.general.QuickControlPort? = null,
+    val habits: com.wangzan101.mika.core.general.HabitPort? = null,
 )
 
 /** 一个任务里按规矩不收的记忆写入,到这么多条为止不计入连续失败;再多就照常计(见 [ToolContext.noteMemoryRefusal])。 */
