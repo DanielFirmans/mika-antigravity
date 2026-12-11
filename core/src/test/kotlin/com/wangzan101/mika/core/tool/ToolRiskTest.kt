@@ -86,7 +86,7 @@ class ToolRiskTest {
     @Test fun externalToolsDeclareHowTheirTargetIsJudged() {
         for (t in allTools()) assertEquals(t.name, t.risk == Risk.External, t.gateTarget != null || t.approvalRisk != null)
         assertEquals(both("tap", "type_text", "press_key", "swipe", "scroll") + setOf("web_interact", "web_upload", "schedule_task",
-            "mika_open_in_browser", "mika_search_in_browser", "mika_login_site"),
+            "manage_reminder", "mika_open_in_browser", "mika_search_in_browser", "mika_login_site"),
             allTools().filter { it.risk == Risk.External }.map { it.name }.toSet())
     }
 
