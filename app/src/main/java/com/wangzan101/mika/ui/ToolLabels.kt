@@ -161,6 +161,8 @@ class ToolLabels(tools: () -> ToolIndex = ::knownTools, legacy: () -> LegacyName
             Verb.SpawnAgent to R.string.tool_spawn_agent,
             Verb.ScheduleTask to R.string.tool_schedule_task,
             Verb.ManageReminder to R.string.tool_manage_reminder,
+            Verb.ManageDownload to R.string.tool_manage_download,
+            Verb.FindDocuments to R.string.tool_find_documents,
             Verb.ProfileEdit to R.string.tool_profile_edit,
             Verb.DoEach to R.string.tool_do_each,
             Verb.HistoryRead to R.string.tool_history_read,

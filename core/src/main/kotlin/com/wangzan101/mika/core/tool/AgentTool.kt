@@ -41,7 +41,7 @@ enum class Verb {
     Wait, AskUser, RequestConfirmation, HandToUser, HandleObstacle, EndNotDone,
     KnowledgeSearch, KnowledgeRead, SkillSearch, SkillRead, SkillSave, SkillImport, MemorySearch, MemorySave, MemoryEdit, ProfileEdit, HistoryRead, NoticesRead, WebSearch, WebFetch, ChannelSendOwner,
     TaskMemorySearch, TaskMemoryTimeline, TaskMemoryStep,
-    ScheduleTask, ManageReminder,
+    ScheduleTask, ManageReminder, ManageDownload, FindDocuments,
     PhoneDataRead, PhoneDataWrite, SmsSend,
     SpawnAgent, SettingsList, SettingsSet,
     SelfStatus, SelfOpenScreen, SelfOpenFile, SelfNotify, SelfCopy,

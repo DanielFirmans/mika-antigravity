@@ -184,6 +184,9 @@ class MainActivity : ComponentActivity() {
     private var requestedQuickAsk by mutableStateOf(false)
     private var requestedOpenGhost by mutableStateOf(false)
     private var requestedOpenReminders by mutableStateOf(false)
+    private var requestedOpenDownloads by mutableStateOf(false)
+    private var requestedOpenTranslate by mutableStateOf(false)
+    private var requestedOpenDocFinder by mutableStateOf(false)
     private var appLocked by mutableStateOf(false)
     private var backgroundedAtMs: Long = 0L
     private var requestedSharedDraft by mutableStateOf<SharedDraftRequest?>(null)
@@ -270,6 +273,12 @@ class MainActivity : ComponentActivity() {
                         onGhostOpened = { requestedOpenGhost = false },
                         openReminders = requestedOpenReminders,
                         onRemindersOpened = { requestedOpenReminders = false },
+                        openDownloads = requestedOpenDownloads,
+                        onDownloadsOpened = { requestedOpenDownloads = false },
+                        openTranslate = requestedOpenTranslate,
+                        onTranslateOpened = { requestedOpenTranslate = false },
+                        openDocFinder = requestedOpenDocFinder,
+                        onDocFinderOpened = { requestedOpenDocFinder = false },
                     )
                     if (appLocked) {
                         BiometricLockGate(
@@ -545,6 +554,18 @@ class MainActivity : ComponentActivity() {
             requestedOpenReminders = true
             intent.removeExtra(EXTRA_OPEN_REMINDERS)
         }
+        if (intent.getBooleanExtra(EXTRA_OPEN_DOWNLOADS, false)) {
+            requestedOpenDownloads = true
+            intent.removeExtra(EXTRA_OPEN_DOWNLOADS)
+        }
+        if (intent.getBooleanExtra(EXTRA_OPEN_TRANSLATE, false)) {
+            requestedOpenTranslate = true
+            intent.removeExtra(EXTRA_OPEN_TRANSLATE)
+        }
+        if (intent.getBooleanExtra(EXTRA_OPEN_DOC_FINDER, false)) {
+            requestedOpenDocFinder = true
+            intent.removeExtra(EXTRA_OPEN_DOC_FINDER)
+        }
     }
 
     companion object {
@@ -563,6 +584,9 @@ class MainActivity : ComponentActivity() {
         const val EXTRA_OPEN_BRIEFING = "open_briefing"
         const val EXTRA_OPEN_GHOST = "open_ghost"
         const val EXTRA_OPEN_REMINDERS = "open_reminders"
+        const val EXTRA_OPEN_DOWNLOADS = "open_downloads"
+        const val EXTRA_OPEN_TRANSLATE = "open_translate"
+        const val EXTRA_OPEN_DOC_FINDER = "open_doc_finder"
         private const val STATE_SHARE_IN_CURRENT = "share_in_current"
         private const val STATE_SHARE_HANDLED = "share_handled"
         private const val STATE_VERIFIED_SHARE_URIS = "verified_share_uris"
@@ -641,6 +665,12 @@ private fun MikaRoot(
     onGhostOpened: () -> Unit = {},
     openReminders: Boolean = false,
     onRemindersOpened: () -> Unit = {},
+    openDownloads: Boolean = false,
+    onDownloadsOpened: () -> Unit = {},
+    openTranslate: Boolean = false,
+    onTranslateOpened: () -> Unit = {},
+    openDocFinder: Boolean = false,
+    onDocFinderOpened: () -> Unit = {},
 ) {
     val context = LocalContext.current
     var focusedCallHistoryId by remember { mutableStateOf<String?>(null) }
@@ -861,6 +891,24 @@ private fun MikaRoot(
             onRemindersOpened()
         }
     }
+    LaunchedEffect(openDownloads) {
+        if (openDownloads) {
+            nav.push(Route.Downloads)
+            onDownloadsOpened()
+        }
+    }
+    LaunchedEffect(openTranslate) {
+        if (openTranslate) {
+            nav.push(Route.ScreenTranslate)
+            onTranslateOpened()
+        }
+    }
+    LaunchedEffect(openDocFinder) {
+        if (openDocFinder) {
+            nav.push(Route.DocFinder)
+            onDocFinderOpened()
+        }
+    }
     // 第一次打开:欢迎 → 配置模型 → 手机操作;配过模型的跳过前两步,手机操作已就绪或看过引导的跳过最后一步
     val onboardingState = remember { OnboardingState(context) }
     fun onboardingInputs() = Onboarding.Inputs(
@@ -1031,6 +1079,9 @@ private fun MikaRoot(
                 onOpenObsidian = { nav.push(Route.Obsidian) },
                 onOpenMeeting = { nav.push(Route.Meeting) },
                 onOpenBriefing = { nav.push(Route.Briefing) },
+                onOpenDownloads = { nav.push(Route.Downloads) },
+                onOpenScreenTranslate = { nav.push(Route.ScreenTranslate) },
+                onOpenDocFinder = { nav.push(Route.DocFinder) },
                 onOpenModelRoute = { route ->
                     nav.push(when (route) {
                         SettingsModelRoute.Usage -> Route.Usage
@@ -1050,6 +1101,17 @@ private fun MikaRoot(
         Route.Meeting -> com.wangzan101.mika.ui.components.PlainListTheme { MeetingScreen(onBack = back, onOpenVoicePacks = { nav.push(Route.VoicePacks) }) }
         Route.Briefing -> com.wangzan101.mika.ui.components.PlainListTheme { BriefingScreen(onBack = back) }
         Route.Reminders -> com.wangzan101.mika.ui.components.PlainListTheme { com.wangzan101.mika.reminders.ui.RemindersScreen(onBack = back) }
+        Route.Downloads -> com.wangzan101.mika.ui.components.PlainListTheme { com.wangzan101.mika.downloads.ui.DownloadsScreen(onBack = back) }
+        Route.ScreenTranslate -> com.wangzan101.mika.ui.components.PlainListTheme { com.wangzan101.mika.translator.ui.ScreenTranslateScreen(onBack = back) }
+        Route.DocFinder -> com.wangzan101.mika.ui.components.PlainListTheme {
+            com.wangzan101.mika.docfinder.ui.DocFinderScreen(
+                onBack = back,
+                onAskMikaAboutFile = { doc ->
+                    val prompt = context.getString(R.string.docfinder_ask_mika_prompt, doc.name, doc.path)
+                    if (app.chat.openSharedDraft(SharedDraft("", prompt), inCurrentConversation = false)) nav.reset()
+                },
+            )
+        }
         Route.VoiceModel -> com.wangzan101.mika.ui.components.PlainListTheme { VoiceModelScreen(store, onBack = back, onOpenServices = { nav.push(Route.VoiceServices) }) }
         Route.VoiceCall -> VoiceCallScreen(voiceCall, onGone = { nav.leave(Route.VoiceCall) })
         Route.CallMode -> com.wangzan101.mika.ui.components.PlainListTheme { CallModeScreen(onBack = back, onOpenStt = { nav.push(Route.SpeechModel) }, onOpenThink = { nav.push(Route.CallThink) }, onOpenTts = { nav.push(Route.VoiceModel) }, onOpenRealtime = { nav.push(Route.RealtimeVoice) }) }
@@ -1259,6 +1321,9 @@ private fun MikaRoot(
                 onQuickCapture = { showQuickCaptureDialog = true },
                 onBriefing = { openFromSidebar(Route.Briefing) },
                 onReminders = { openFromSidebar(Route.Reminders) },
+                onDownloads = { openFromSidebar(Route.Downloads) },
+                onScreenTranslate = { openFromSidebar(Route.ScreenTranslate) },
+                onDocFinder = { openFromSidebar(Route.DocFinder) },
                 frames = if (nav.current == Route.Chat) app.taskState.frames else null,
                 operationRun = app.taskState::run,
                 chatActive = nav.current == Route.Chat || nav.current == Route.Personal,

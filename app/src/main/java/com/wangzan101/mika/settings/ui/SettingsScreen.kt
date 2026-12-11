@@ -160,6 +160,9 @@ fun SettingsScreen(
     onOpenObsidian: () -> Unit = {},
     onOpenMeeting: () -> Unit = {},
     onOpenBriefing: () -> Unit = {},
+    onOpenDownloads: () -> Unit = {},
+    onOpenScreenTranslate: () -> Unit = {},
+    onOpenDocFinder: () -> Unit = {},
 ) {
     val configs by store.configs.collectAsState()
     val roles by store.roles.collectAsState()
@@ -331,6 +334,9 @@ fun SettingsScreen(
             SettingsDestination.Obsidian -> onOpenObsidian()
             SettingsDestination.Meeting -> onOpenMeeting()
             SettingsDestination.Briefing -> onOpenBriefing()
+            SettingsDestination.Downloads -> onOpenDownloads()
+            SettingsDestination.ScreenTranslate -> onOpenScreenTranslate()
+            SettingsDestination.DocFinder -> onOpenDocFinder()
         }
     }
 
@@ -371,6 +377,9 @@ fun SettingsScreen(
             onOpenObsidian = onOpenObsidian,
             onOpenMeeting = onOpenMeeting,
             onOpenBriefing = onOpenBriefing,
+            onOpenDownloads = onOpenDownloads,
+            onOpenScreenTranslate = onOpenScreenTranslate,
+            onOpenDocFinder = onOpenDocFinder,
             autoArchiveDays = autoArchiveDays,
             onOpenAutoArchive = { editingAutoArchive = true },
             onOpenMemory = onOpenMemory,
@@ -663,6 +672,9 @@ internal fun SettingsContent(
     onOpenObsidian: () -> Unit = {},
     onOpenMeeting: () -> Unit = {},
     onOpenBriefing: () -> Unit = {},
+    onOpenDownloads: () -> Unit = {},
+    onOpenScreenTranslate: () -> Unit = {},
+    onOpenDocFinder: () -> Unit = {},
     /** 自动归档:多久没有新消息的对话自动归档;0 表示关闭。 */
     autoArchiveDays: Int = 0,
     onOpenAutoArchive: () -> Unit = {},
@@ -706,6 +718,31 @@ internal fun SettingsContent(
             }
             ListRow(MikaIcons.Mic, stringResource(R.string.meeting_title), stringResource(R.string.meeting_settings_sub), onClick = onOpenMeeting) { RowChevron() }
             ListRow(MikaIcons.Clock, stringResource(R.string.briefing_title), stringResource(R.string.briefing_settings_sub), onClick = onOpenBriefing) { RowChevron() }
+            ListRow(MikaIcons.Download, stringResource(R.string.downloads_title), stringResource(R.string.downloads_settings_sub), onClick = onOpenDownloads) { RowChevron() }
+            val mikaApp = LocalContext.current.applicationContext as? com.wangzan101.mika.MikaApp
+            val translateCfg = mikaApp?.let { it.translator.config.collectAsState().value }
+            val translateLocal = translateCfg?.engineMode == com.wangzan101.mika.translator.TranslateEngineMode.LocalAi
+            ListRow(
+                MikaIcons.Globe,
+                stringResource(R.string.translate_title),
+                stringResource(if (translateLocal) R.string.translate_mode_local_short else R.string.translate_mode_cloud_short),
+                onClick = onOpenScreenTranslate,
+            ) {
+                if (mikaApp != null && translateCfg != null) {
+                    com.wangzan101.mika.ui.components.MikaSwitch(
+                        checked = translateLocal,
+                        onCheckedChange = { useLocal ->
+                            mikaApp.translator.setMode(
+                                if (useLocal) com.wangzan101.mika.translator.TranslateEngineMode.LocalAi
+                                else com.wangzan101.mika.translator.TranslateEngineMode.CloudFast
+                            )
+                        },
+                    )
+                } else {
+                    RowChevron()
+                }
+            }
+            ListRow(MikaIcons.Search, stringResource(R.string.docfinder_title), stringResource(R.string.docfinder_settings_sub), onClick = onOpenDocFinder) { RowChevron() }
             ListRow(MikaIcons.Clock, stringResource(R.string.drawer_plans), onClick = onOpenPlans) { RowChevron() }
             ListRow(MikaIcons.Paperclip, stringResource(R.string.file_library_title), onClick = onOpenFiles) { RowChevron() }
             ListRow(MikaIcons.Chats, stringResource(R.string.messaging_channels_title), onClick = onOpenMessagingChannels) {

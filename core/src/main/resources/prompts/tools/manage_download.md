@@ -1,0 +1,1 @@
+Downloads files, videos (including TikTok/social links), APKs, archives, and documents from any internet URL with multi-connection Prism acceleration, pause/resume support, and custom destination folders. Use op=enqueue to start a download, list to check queue/progress, pause/resume/cancel to control tasks, or set_folder to inspect folder configuration.

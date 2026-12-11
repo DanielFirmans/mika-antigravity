@@ -43,6 +43,7 @@ service	com.wangzan101.mika.proactive.NoticeListenerService
 service	com.wangzan101.mika.sandbox.SandboxService
 service	com.wangzan101.mika.secretary.MeetingRecorderService
 service	com.wangzan101.mika.secretary.MeetingTileService
+service	com.wangzan101.mika.translator.TranslateTileService
 service	com.wangzan101.mika.settings.ChatGptSignInService
 service	com.wangzan101.mika.slack.SlackService
 service	com.wangzan101.mika.task.TaskService
