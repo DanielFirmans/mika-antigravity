@@ -143,14 +143,18 @@ internal fun WishlistDetailView(
     PageScaffold(
         title = stringResource(R.string.finance_wishlist_title),
         onBack = onBack,
-        actions = {
+    ) {
+        Row(
+            modifier = Modifier.fillMaxWidth(),
+            horizontalArrangement = Arrangement.End,
+        ) {
             MikaButton(
                 text = "+ " + stringResource(R.string.finance_wishlist_add_short),
                 onClick = onAddWishlist,
                 size = ButtonSize.Small,
             )
-        },
-    ) {
+        }
+        Spacer(Modifier.height(8.dp))
         GroupCard {
             Column(
                 modifier = Modifier.fillMaxWidth().padding(MikaSpace.S16),
@@ -160,13 +164,13 @@ internal fun WishlistDetailView(
                 Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween) {
                     Column {
                         Text(stringResource(R.string.finance_wishlist_saved_label), style = MikaType.Caption, color = c.ink3)
-                        Text(CurrencyCatalog.format(savedBase, overview.baseCurrency), style = MikaType.Headline, color = c.ok)
+                        Text(CurrencyCatalog.format(savedBase, overview.baseCurrency), style = MikaType.Title, color = c.ok)
                     }
                     Column(horizontalAlignment = Alignment.End) {
                         Text(stringResource(R.string.finance_left_to_spend_days, overview.daysLeftInMonth), style = MikaType.Caption, color = c.ink3)
                         Text(
                             CurrencyCatalog.format(overview.leftToSpendBase, overview.baseCurrency),
-                            style = MikaType.Headline,
+                            style = MikaType.Title,
                             color = if (overview.leftToSpendBase >= 0.0) c.ink else c.bad,
                         )
                     }

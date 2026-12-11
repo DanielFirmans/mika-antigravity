@@ -107,16 +107,7 @@ fun FinanceScreen(onBack: () -> Unit) {
     val openedCard = remember(state.cards, openedCardId) {
         openedCardId?.let { id -> state.cards.firstOrNull { it.id == id } }
     }
-    if (showWishlistView) {
-        WishlistDetailView(
-            manager = manager,
-            state = state,
-            overview = overview,
-            onAddWishlist = { showAddWishlist = true },
-            onBuyRequest = { buyWishlistTarget = it },
-            onBack = { showWishlistView = false },
-        )
-    } else if (openedCard != null) {
+    if (openedCard != null) {
         BackHandler { openedCardId = null }
     }
 

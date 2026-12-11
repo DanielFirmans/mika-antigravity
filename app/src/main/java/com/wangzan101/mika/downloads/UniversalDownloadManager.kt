@@ -126,12 +126,13 @@ class UniversalDownloadManager(private val app: MikaApp) {
                             it.copy(totalBytes = 100L, downloadedBytes = pct.toLong().coerceIn(0L, 100L))
                         }
                     }
-                    val cat = UniversalMediaExtractor.categoryOf(out.name, null)
+                    val mime = if (out.extension.equals("zip", true)) "application/zip" else "application/octet-stream"
+                    val cat = UniversalMediaExtractor.categoryOf(out.name, mime)
                     val committed = DownloadDestination.commitFile(
                         context = app,
                         partFile = out,
                         desiredName = out.name,
-                        mimeType = if (out.extension.equals("zip", true)) "application/zip" else "application/octet-stream",
+                        mimeType = mime,
                         customFolderUri = cfg.customFolderUri,
                         customFolderLabel = cfg.customFolderLabel,
                         subfolder = subfolder,
