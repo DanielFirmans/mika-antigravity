@@ -91,7 +91,7 @@ class AgyAccountStore(
 
     private fun persist() {
         settingsDir.mkdirs()
-        AtomicFiles.writeText(file, json.encodeToString(listSer, records))
+        AtomicFiles.write(file, json.encodeToString(listSer, records), durable = false, move = AtomicFiles.Move.Rename, fallback = AtomicFiles.Fallback.WriteDirect)
     }
 
     companion object {

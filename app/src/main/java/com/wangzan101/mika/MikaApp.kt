@@ -295,7 +295,7 @@ class MikaApp : Application(), WebOwner, SandboxOwner, TaskEnvironment.Owner, Ph
             antigravityModels = antigravity::refreshModels,
             antigravitySignedIn = antigravity::isSignedInFast,
             isOffline = { !networkMonitor.isOnline.value && localAi.store.current().autoOffline && localAi.store.activeModel() != null },
-            autoOfflineModel = { localAi.buildOfflineFallbackModel() },
+            autoOfflineModel = { _ -> localAi.buildOfflineFallbackModel() },
             smartFallbackEnabled = { localAi.store.current().smartFallback },
             localAiWrap = { cfg, model -> localAi.wrapChatModelIfLocal(cfg, model) },
         ).also { store ->

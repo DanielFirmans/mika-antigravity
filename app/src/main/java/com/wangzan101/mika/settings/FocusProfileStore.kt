@@ -55,7 +55,7 @@ data class FocusProfile(
 private data class FocusProfilesFile(
     val version: Int = 1,
     val profiles: List<FocusProfile> = emptyList(),
-    val activeId: String = DEFAULT_WORK_ID,
+    val activeId: String = FocusProfileStore.DEFAULT_WORK_ID,
 )
 
 /** Stores focus profiles and the active focus mode in `files/settings/focus-profiles.json`. */

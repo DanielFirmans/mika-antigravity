@@ -151,7 +151,7 @@ class ObsidianSyncManager(private val app: MikaApp) {
         val localFile = File(localNotesDir, fileName)
         val existingLocal = if (localFile.isFile) localFile.readText() else null
         val updatedLocal = ObsidianMarkdown.appendDailyCapture(existingLocal, clean, tag, now, cfg.redactSensitive)
-        AtomicFiles.writeText(localFile, updatedLocal)
+        AtomicFiles.write(localFile, updatedLocal, durable = false, move = AtomicFiles.Move.Rename, fallback = AtomicFiles.Fallback.WriteDirect)
         Result.success(fileName)
     }
 

@@ -102,7 +102,7 @@ class LocalAiStore(
             val next = transform(_config.value)
             if (next != _config.value) {
                 settingsDir.mkdirs()
-                AtomicFiles.writeText(file, json.encodeToString(LocalAiConfig.serializer(), next))
+                AtomicFiles.write(file, json.encodeToString(LocalAiConfig.serializer(), next), durable = false, move = AtomicFiles.Move.Rename, fallback = AtomicFiles.Fallback.WriteDirect)
                 _config.value = next
             }
         }

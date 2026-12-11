@@ -277,22 +277,6 @@ class MainActivity : ComponentActivity() {
         }
     }
 
-    override fun onStart() {
-        super.onStart()
-        val prev = backgroundedAtMs
-        if (prev > 0L && System.currentTimeMillis() - prev > 15_000L &&
-            FeatureFlags.get(this).biometricLock() && AppLockManager.canAuthenticate(this)
-        ) {
-            appLocked = true
-        }
-        backgroundedAtMs = 0L
-    }
-
-    override fun onStop() {
-        super.onStop()
-        backgroundedAtMs = System.currentTimeMillis()
-    }
-
     override fun onNewIntent(intent: Intent) {
         super.onNewIntent(intent)
         if (Build.VERSION.SDK_INT >= 35) {
@@ -386,6 +370,13 @@ class MainActivity : ComponentActivity() {
 
     override fun onStart() {
         super.onStart()
+        val prev = backgroundedAtMs
+        if (prev > 0L && System.currentTimeMillis() - prev > 15_000L &&
+            FeatureFlags.get(this).biometricLock() && AppLockManager.canAuthenticate(this)
+        ) {
+            appLocked = true
+        }
+        backgroundedAtMs = 0L
         // 用户先前点了「完全退出」:打开 Mika 就回来,胶囊和退出时略过的启动工作在这里补上
         com.wangzan101.mika.MikaQuit.resume(this)
         // 主人亲手打开 Mika:清掉「系统里被主动停止」的记录,按已有授权重新排上来电待命的周期检查
@@ -416,6 +407,7 @@ class MainActivity : ComponentActivity() {
     }
 
     override fun onStop() {
+        backgroundedAtMs = System.currentTimeMillis()
         updateWatch?.cancel()
         monitor.stop()
         foreground = false

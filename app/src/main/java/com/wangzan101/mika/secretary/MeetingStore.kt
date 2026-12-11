@@ -75,7 +75,7 @@ class MeetingStore(private val rootDir: File) {
 
     private fun persist(next: List<MeetingRecord>) {
         rootDir.mkdirs()
-        AtomicFiles.writeText(file, json.encodeToString(ser, next))
+        AtomicFiles.write(file, json.encodeToString(ser, next), durable = false, move = AtomicFiles.Move.Rename, fallback = AtomicFiles.Fallback.WriteDirect)
         _meetings.value = next
     }
 

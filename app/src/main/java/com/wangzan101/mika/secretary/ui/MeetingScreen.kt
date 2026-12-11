@@ -101,11 +101,11 @@ fun MeetingScreen(
         Column(Modifier.fillMaxSize().windowInsetsPadding(WindowInsets.navigationBars)) {
             TopBar(
                 title = selected?.title ?: stringResource(R.string.meeting_title),
-                navIcon = MikaIcons.Back,
-                onNav = {
+                left = MikaIcons.Back,
+                onLeft = {
                     if (selected != null) selectedId = null else onBack()
                 },
-                navDescription = stringResource(R.string.back),
+                leftLabel = stringResource(R.string.back),
             )
 
             Column(Modifier.weight(1f).verticalScroll(rememberScrollState()).padding(horizontal = 16.dp)) {
