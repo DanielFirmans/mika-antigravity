@@ -1,6 +1,8 @@
 package com.wangzan101.mika.antigravity
 
+import com.wangzan101.mika.cap.sandbox.JVM_GATE
 import com.wangzan101.mika.cap.sandbox.SandboxDirs
+import com.wangzan101.mika.core.workspace.SandboxTree
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
 import org.junit.Assert.assertTrue
@@ -25,8 +27,7 @@ class AgyPathsMultiAccountTest {
 
     @Test
     fun hostTokensAreIsolatedPerAccount() {
-        val root = tmp.newFolder("app")
-        val dirs = SandboxDirs(root)
+        val dirs = SandboxDirs(tmp.newFolder("sandbox"), tmp.newFolder("tmp"), tmp.newFolder("lib"), JVM_GATE, SandboxTree())
         val defToken = AgyPaths.hostToken(dirs, AgyPaths.DEFAULT_ACCOUNT_ID)
         val ultraToken = AgyPaths.hostToken(dirs, "ultra")
 

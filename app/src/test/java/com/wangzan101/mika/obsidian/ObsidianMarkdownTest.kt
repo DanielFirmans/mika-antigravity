@@ -29,7 +29,7 @@ class ObsidianMarkdownTest {
     @Test
     fun formatsActiveMemories() {
         val items = listOf(
-            MemoryItem("m1", MemoryKind.preference, "Likes concise replies", listOf("style"), MemorySource.explicit, MemoryStatus.active, pinned = true, createdAt = 1L, updatedAt = 1L),
+            MemoryItem("m1", MemoryKind.preference, "Likes concise replies", listOf("style"), MemorySource(type = "manual", atMs = 1L), MemoryStatus.active, pinned = true, createdAt = 1L, updatedAt = 1L),
         )
         val md = ObsidianMarkdown.formatMemories(items, redact = true)
         assertEquals(true, md.contains("- [preference] ★ Likes concise replies #style"))
