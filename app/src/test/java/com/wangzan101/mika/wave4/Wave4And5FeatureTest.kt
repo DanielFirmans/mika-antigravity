@@ -44,7 +44,8 @@ class Wave4And5FeatureTest {
 
         val dir = temp.newFolder("translate-cfg")
         val store = TranslateStore(dir)
-        store.update { it.copy(engineMode = TranslateEngineMode.MlKitOffline, targetLanguage = "Indonesian") }
+        store.setEngineMode(TranslateEngineMode.MlKitOffline)
+        store.setTargetLanguage("Indonesian")
         val reloaded = TranslateStore(dir)
         assertEquals(TranslateEngineMode.MlKitOffline, reloaded.config.value.engineMode)
         assertEquals("Indonesian", reloaded.config.value.targetLanguage)
