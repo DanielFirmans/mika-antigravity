@@ -3,6 +3,8 @@ package com.wangzan101.mika.task
 import com.wangzan101.mika.cap.sandbox.SandboxDirs
 import android.util.Log
 import com.wangzan101.mika.MikaApp
+import com.wangzan101.mika.chat.ConversationStore
+import com.wangzan101.mika.chat.GhostMode
 import com.wangzan101.mika.i18n.AppLanguage
 import com.wangzan101.mika.core.agent.SystemPrompt
 import com.wangzan101.mika.core.prompt.PersonaPrompt
