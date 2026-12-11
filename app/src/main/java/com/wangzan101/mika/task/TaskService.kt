@@ -106,6 +106,8 @@ class TaskService : Service() {
     internal fun rememberRecord(run: TaskRun, recordId: String) = center.markRecord(run, recordId)
     /** 几个任务共用的屏幕常亮锁。 */
     internal val wakeLock by lazy { SharedWakeLock(ScreenWakeLock(this)) }
+    /** Keeps main screen bright without dimming in Foreground screen mode. */
+    internal val brightWakeLock by lazy { SharedWakeLock(BrightScreenWakeLock(this)) }
     /** 几个任务(和派发中的工作流步骤)共用的 CPU 锁:熄屏、Doze 里也接着跑;各持一份,见 [KeepAwake]。 */
     internal val cpuWake by lazy { SharedWakeLock(CpuWakeLock(this, "Mika:run")) }
 

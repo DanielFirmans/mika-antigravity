@@ -177,4 +177,18 @@ class CapsuleDockTest {
         val up = area.above(1200, gap = 20, room = 10)
         assertEquals(1190 - 500, CardDocking.dragY(430, 2000f, area, up, full, 500))
     }
+
+    @Test fun cardXFollowsFractionAndClampsDrag() {
+        val width = 800
+        // edgeLeft = -10, edgeRight = 1010 -> range = 220 -> centered at -10 + 110 = 100
+        assertEquals(100, CardDocking.x(CardDocking.DEFAULT_X_FRACTION, area, width))
+        assertEquals(-10, CardDocking.x(0f, area, width))
+        assertEquals(210, CardDocking.x(1f, area, width))
+        assertEquals(-10, CardDocking.dragX(100, -500f, area, width))
+        assertEquals(210, CardDocking.dragX(100, 500f, area, width))
+        assertEquals(140, CardDocking.dragX(100, 40f, area, width))
+        assertEquals(0f, CardDocking.releaseX(-10, area, width), 0.001f)
+        assertEquals(1f, CardDocking.releaseX(210, area, width), 0.001f)
+        assertEquals(0.5f, CardDocking.releaseX(100, area, width), 0.001f)
+    }
 }

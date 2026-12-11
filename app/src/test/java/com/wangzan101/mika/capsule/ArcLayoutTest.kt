@@ -25,15 +25,17 @@ class ArcLayoutTest {
     @Test fun rightSideFansLeftward() {
         val spots = right(5)
         assertEquals(5, spots.size)
-        assertTrue(spots.all { it.x < 1000 })
-        // 中间那个(θ=0)最靠左,上下按从上到下排
+        assertTrue(spots.all { it.x <= 1000 })
+        // Outermost buttons sit flush against cx at the screen edge; middle (theta=0) curves furthest inward.
+        assertEquals(1000, spots.first().x)
+        assertEquals(1000, spots.last().x)
         assertEquals(spots[2], spots.minBy { it.x })
         assertEquals(spots.sortedBy { it.y }, spots)
-        // 地方够:不挪、不缩,中间那个正对胶囊中心,最外面那个离圆心整整一个半径
         assertEquals(1200, spots[2].y)
-        assertEquals(1000 - 96 * 3, spots[2].x)
-        val outer = hypot((spots[0].x - 1000).toDouble(), (spots[0].y - 1200).toDouble())
-        assertEquals(96.0 * 3, outer, 1.0)
+        val expectedInset = ((1.0 - kotlin.math.cos(Math.toRadians(68.0))) * 96 * 3).let { kotlin.math.round(it).toInt() }
+        assertEquals(1000 - expectedInset, spots[2].x)
+        val chord = hypot((spots[0].x - spots[2].x).toDouble(), (spots[0].y - spots[2].y).toDouble())
+        assertTrue(chord > ArcLayout.BUTTON_DP * 3)
     }
 
     @Test fun leftSideMirrors() {
@@ -140,7 +142,8 @@ class ArcLayoutTest {
         assertEquals(5, rSpots.size)
         assertEquals(1, rSpots.map { it.x }.distinct().size)
         assertEquals(1, lSpots.map { it.x }.distinct().size)
-        assertTrue(rSpots[0].x < 1000 && lSpots[0].x > 80)
+        assertEquals(1000, rSpots[0].x)
+        assertEquals(80, lSpots[0].x)
         rSpots.zip(lSpots).forEach { (r, l) ->
             assertEquals(-(r.x - 1000), l.x - 80)
             assertEquals(r.y, l.y)

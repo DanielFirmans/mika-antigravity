@@ -55,6 +55,7 @@ internal class RunAssembly(
     val tally = RunUsageTally(tokenBudget, if (showCost) RunCost() else null)
     // 手机一侧(内置助手、无障碍、虚拟屏)第一次 launch_app 时才接上:只用网页、沙箱的任务不需要它们
     var connection: com.wangzan101.mika.cap.phone.shell.ShellBinding? = null
+    var foregroundPort: com.wangzan101.mika.cap.phone.a11y.ForegroundScreenPort? = null
     var smsLogin: com.wangzan101.mika.cap.phone.sms.AndroidSmsLogin? = null
     var watcher: DeviceStateWatcher? = null
     var mute: AudioMute? = null

@@ -73,7 +73,12 @@ internal fun CapsuleController.placeCard() {
     val expected = if (c is CardView.Chat) cardHeight + 2 * room() else dp(PILL_DP)
     cardY = CardDocking.y(cardFraction, base, a, cardFull(base), maxOf(w.height, expected))
     cardTop = cardY
-    w.place(OverlayPlacement(Gravity.TOP or Gravity.CENTER_HORIZONTAL, 0, cardY))
+    if (w.width > 0) {
+        cardX = CardDocking.x(cardXFraction, a, w.width)
+        w.place(OverlayPlacement(Gravity.TOP or Gravity.LEFT, cardX, cardY))
+    } else {
+        w.place(OverlayPlacement(Gravity.TOP or Gravity.CENTER_HORIZONTAL, 0, cardY))
+    }
 }
 
 /** 最高的卡片(对话卡片)在没让输入法的范围 [base] 里的窗口高(含阴影边):卡片上边的比例按它算。 */

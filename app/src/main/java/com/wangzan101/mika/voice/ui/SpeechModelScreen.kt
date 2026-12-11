@@ -34,7 +34,9 @@ import androidx.compose.ui.unit.sp
 import com.wangzan101.mika.MikaApp
 import com.wangzan101.mika.R
 import com.wangzan101.mika.i18n.tr
+import com.wangzan101.mika.settings.FeatureFlags
 import com.wangzan101.mika.settings.ProviderStore
+import com.wangzan101.mika.settings.VoiceInputMode
 import com.wangzan101.mika.ui.components.CapabilityTag
 import com.wangzan101.mika.ui.components.FooterNote
 import com.wangzan101.mika.ui.components.GroupCard
@@ -244,6 +246,7 @@ private fun MigratedSpeechModelContent(
     val c = MikaTheme.colors
     Page(tr(R.string.voice_hub_stt), onBack) {
         PageIntro(tr(R.string.speech_hint))
+        VoiceInputModeSection()
         GroupCard {
             RadioRow(
                 tr(R.string.speech_system), selected = systemSelected, enabled = system.available,
@@ -308,6 +311,7 @@ fun SpeechModelContent(
     val systemSelected = system.usable && (choice == SpeechChoice.System || choice == SpeechChoice.Auto)
     Page(tr(R.string.role_speech), onBack) {
         PageIntro(tr(R.string.speech_hint))
+        VoiceInputModeSection()
         GroupCard {
             RadioRow(
                 tr(R.string.speech_system), selected = systemSelected, enabled = system.available,
@@ -468,5 +472,30 @@ fun DoubaoSetupPage(choice: SpeechChoice, configured: Boolean, actions: SpeechPi
                 )
             }
         }
+    }
+}
+
+@Composable
+private fun VoiceInputModeSection() {
+    val context = LocalContext.current
+    val flags = remember(context) { FeatureFlags.get(context) }
+    val mode by remember(flags) { flags.voiceInputModeChanges() }.collectAsState(flags.voiceInputMode())
+    GroupLabel(tr(R.string.voice_input_mode_title))
+    GroupCard {
+        RadioRow(
+            tr(R.string.voice_input_mode_hold),
+            subtitle = tr(R.string.voice_input_mode_hold_sub),
+            selected = mode == VoiceInputMode.Hold,
+            first = true,
+            onClick = { flags.setVoiceInputMode(VoiceInputMode.Hold) },
+            modifier = Modifier.testTag("voice-mode-hold"),
+        )
+        RadioRow(
+            tr(R.string.voice_input_mode_tap),
+            subtitle = tr(R.string.voice_input_mode_tap_sub),
+            selected = mode == VoiceInputMode.Tap,
+            onClick = { flags.setVoiceInputMode(VoiceInputMode.Tap) },
+            modifier = Modifier.testTag("voice-mode-tap"),
+        )
     }
 }

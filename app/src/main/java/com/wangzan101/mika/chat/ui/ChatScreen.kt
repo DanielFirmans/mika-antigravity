@@ -643,6 +643,7 @@ fun ChatScreen(
                 onMore = openSettings,
                 onDismiss = { showMainModel = false },
                 onPickEffort = vm::chooseReasoningEffort,
+                onPickOption = vm::chooseMainModelOption,
             )
         }
         if (showThinking) {

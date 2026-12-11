@@ -38,10 +38,9 @@ object Releases {
     private val json = Json { ignoreUnknownKeys = true }
 
     /**
-     * 发布里除了全架构的 `Mika-v<版本>.apk`,还可能有只带某个架构原生库的包,名字以 `-<后缀>.apk` 结尾。
-     * 键是 Android 的 ABI 名,值是附件名后缀。
+     * Fork and upstream arch-specific APK suffixes keyed by Android ABI.
      */
-    private val ABI_APK_SUFFIX = mapOf("arm64-v8a" to "arm64")
+    private val ABI_APK_SUFFIXES = mapOf("arm64-v8a" to listOf("arm64", "arm64-v8a-perf", "arm64-v8a"))
 
     /** 发布里的一个附件。检查更新走发布页兜底时,附件信息从网页里读出来,字段和 API 的一致。 */
     internal data class ReleaseAsset(val name: String, val url: String, val size: Long? = null, val digest: String? = null)
@@ -95,9 +94,12 @@ object Releases {
      */
     internal fun pickAsset(assets: List<ReleaseAsset>, deviceAbis: List<String>): ReleaseAsset? {
         val apks = assets.filter { it.name.endsWith(".apk", ignoreCase = true) }
-        fun named(suffix: String) = apks.firstOrNull { it.name.endsWith("-$suffix.apk", ignoreCase = true) }
-        val forDevice = deviceAbis.firstNotNullOfOrNull { abi -> ABI_APK_SUFFIX[abi]?.let(::named) }
-        val universal = apks.firstOrNull { a -> ABI_APK_SUFFIX.values.none { a.name.endsWith("-$it.apk", ignoreCase = true) } }
+        val pool = apks.filterNot { it.name.endsWith("-debug.apk", ignoreCase = true) }.ifEmpty { apks }
+        fun named(suffix: String) = pool.firstOrNull { it.name.endsWith("-$suffix.apk", ignoreCase = true) }
+        val forDevice = deviceAbis.firstNotNullOfOrNull { abi -> ABI_APK_SUFFIXES[abi]?.firstNotNullOfOrNull(::named) }
+        val allSuffixes = ABI_APK_SUFFIXES.values.flatten()
+        val universals = pool.filter { a -> allSuffixes.none { a.name.endsWith("-$it.apk", ignoreCase = true) } }
+        val universal = universals.firstOrNull { it.name.contains("universal", ignoreCase = true) } ?: universals.firstOrNull()
         return forDevice ?: universal
     }
 
@@ -105,9 +107,10 @@ object Releases {
     internal fun apkPreference(url: String?, deviceAbis: List<String>): Int {
         if (url == null) return 0
         val name = url.substringBefore('?').substringBefore('#').substringAfterLast('/')
-        val suffix = ABI_APK_SUFFIX.values.firstOrNull { name.endsWith("-$it.apk", ignoreCase = true) }
-            ?: return 1
-        val index = deviceAbis.indexOfFirst { ABI_APK_SUFFIX[it] == suffix }
+        val abi = ABI_APK_SUFFIXES.entries.firstOrNull { (_, suffixes) ->
+            suffixes.any { name.endsWith("-$it.apk", ignoreCase = true) }
+        }?.key ?: return 1
+        val index = deviceAbis.indexOf(abi)
         return if (index < 0) 0 else deviceAbis.size - index + 1
     }
 

@@ -7,6 +7,7 @@ import com.wangzan101.mika.ui.components.keepsKeyboard
 import com.wangzan101.mika.ui.components.pageBackground
 import android.widget.Toast
 import androidx.compose.foundation.background
+import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
@@ -22,6 +23,7 @@ import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.union
 import androidx.compose.foundation.layout.windowInsetsPadding
 import androidx.compose.foundation.shape.CircleShape
+import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.text.BasicTextField
 import androidx.compose.foundation.text.KeyboardActions
 import androidx.compose.foundation.text.KeyboardOptions
@@ -29,6 +31,7 @@ import androidx.compose.material3.Icon
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
@@ -42,6 +45,7 @@ import androidx.compose.ui.focus.FocusRequester
 import androidx.compose.ui.focus.focusRequester
 import androidx.compose.ui.focus.onFocusChanged
 import androidx.compose.ui.graphics.Brush
+import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.SolidColor
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalDensity
@@ -55,8 +59,9 @@ import androidx.compose.ui.text.input.TextFieldValue
 import androidx.compose.ui.text.style.TextDirection
 import androidx.compose.ui.unit.dp
 import com.wangzan101.mika.R
+import com.wangzan101.mika.settings.FeatureFlags
+import com.wangzan101.mika.settings.VoiceInputMode
 import com.wangzan101.mika.ui.components.GlassBackdrop
-import com.wangzan101.mika.ui.components.GlassBar
 import com.wangzan101.mika.ui.theme.MikaIcons
 import com.wangzan101.mika.ui.theme.MikaSize
 import com.wangzan101.mika.ui.theme.MikaTheme
@@ -64,6 +69,7 @@ import com.wangzan101.mika.ui.theme.MikaType
 import com.wangzan101.mika.voice.HoldToTalk
 import com.wangzan101.mika.voice.VoiceSource
 import com.wangzan101.mika.i18n.trPlural
+import com.wangzan101.mika.voice.ui.GeminiTapVoiceBar
 import com.wangzan101.mika.voice.ui.VoiceBarCover
 import com.wangzan101.mika.voice.ui.VoiceConverting
 import com.wangzan101.mika.voice.ui.VoiceFloat
@@ -165,9 +171,11 @@ internal fun Composer(
     val ime = WindowInsets.ime
     val nav = WindowInsets.navigationBars
     // 「松开 发送」和发送键一样直接发出
+    val voiceInputMode by remember(context) { FeatureFlags.get(context).voiceInputModeChanges() }.collectAsState(FeatureFlags.get(context).voiceInputMode())
+    val tapToTalk = voiceInputMode == VoiceInputMode.Tap
     val vh = androidx.compose.runtime.key(draftKey) { rememberVoiceHold(voice, onVoiceText, onVoiceSend?.let { send -> { text -> send(text) } }) }
     val vState = voiceState(vh)
-    val voiceHolding = vh?.holding == true
+    val voiceHolding = vh?.holding == true && vh.tapActive == false
     LaunchedEffect(voiceHolding) { onVoiceHolding(voiceHolding) }
     LaunchedEffect(editRequest) {
         if (editRequest > 0) {
@@ -176,7 +184,7 @@ internal fun Composer(
         }
     }
     // 输入框聚焦时长按留给系统的选字、粘贴(悬浮、分体、实体键盘也一样);没聚焦时输入框上盖一层按住说话的手势
-    val voiceGesture = vh != null && (!fieldFocused || voiceHolding)
+    val voiceGesture = vh != null && !tapToTalk && (!fieldFocused || voiceHolding)
     // 键盘从弹着到收起(返回键、键盘自己的收起键):输入框跟着失焦,又能按住说话。只看键盘的变化,实体键盘(从不弹出)不受影响
     LaunchedEffect(ime, density, vh != null) {
         if (vh == null) return@LaunchedEffect
@@ -237,23 +245,45 @@ internal fun Composer(
                     }
                 }
             }
-            if (vh != null) {
+            if (vh != null && !vh.tapActive) {
                 val title = if (busy && !steerTarget.isNullOrBlank()) stringResource(R.string.voice_steer_to, steerTarget)
                 else stringResource(R.string.voice_listening)
                 VoiceFloat(vh, vState, title, backdrop, reduceMotion)
             }
             Box(Modifier.fillMaxWidth()) {
-            // 实底卡片:半透明玻璃在两行身后衬的底不一致会显出两个色,输入栏不走高斯模糊
-            GlassBar(Modifier.fillMaxWidth().keepsKeyboard()) {
+            val composerShape = RoundedCornerShape(22.dp)
+            val cardBorder = if (fieldFocused) Color(0xFF4C5B8F) else c.edge
+            val listeningState = if (vh != null && vh.tapActive) vState as? HoldToTalk.State.Listening else null
+            Row(
+                Modifier
+                    .fillMaxWidth()
+                    .clip(composerShape)
+                    .background(c.surface)
+                    .border(1.dp, cardBorder, composerShape)
+                    .keepsKeyboard(),
+                verticalAlignment = Alignment.Bottom,
+            ) {
+                if (listeningState != null) {
+                    GeminiTapVoiceBar(
+                        level = listeningState.level,
+                        stable = listeningState.stable,
+                        tail = listeningState.tail,
+                        reduceMotion = reduceMotion,
+                        canSendNow = onVoiceSend != null,
+                        onCancel = { vh!!.cancelTap() },
+                        onStopFill = { vh!!.stopTap(send = false) },
+                        onSendNow = { vh!!.stopTap(send = true) },
+                        modifier = Modifier.weight(1f),
+                    )
+                } else {
                 val canSend = if (editing != null) EditableMessageParts.canSave(editing.originalGoal, text)
                 else AttachTray.canSend(text, attachments, importing)
-                // 两行:第一行纯输入,第二行按钮;字再多按钮排布也不动
+                // Antigravity two-row prompt card: spacious text input on top, action & model bar on bottom.
                 Column(Modifier.weight(1f)) {
-                    // start 14dp:文字左缘对齐＋图标可视左缘(40dp 按钮内 20dp 图标居中,字形自身再内缩约 4dp)
-                    Box(Modifier.fillMaxWidth().padding(start = 14.dp, end = 8.dp, top = 4.dp)) {
+                    Box(Modifier.fillMaxWidth().padding(start = 16.dp, end = 16.dp, top = 14.dp, bottom = 10.dp)) {
                         val converting = vState is HoldToTalk.State.Converting
                         if (text.isEmpty() && !converting) {
-                            if (vh != null) VoicePlaceholder(mode)
+                            if (vh != null && !tapToTalk) VoicePlaceholder(mode)
                             else Text(ChatCopy.placeholder(mode, hasHistory), style = MikaType.Body, color = c.ink3, maxLines = 1)
                         }
                         BasicTextField(
@@ -282,12 +312,20 @@ internal fun Composer(
                             Box(Modifier.matchParentSize().holdToTalk(vh) { field.requestFocus(); keyboard?.show() })
                         }
                     }
-                    Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
+                    Row(
+                        Modifier.fillMaxWidth().padding(start = 10.dp, end = 10.dp, bottom = 10.dp),
+                        verticalAlignment = Alignment.CenterVertically,
+                        horizontalArrangement = Arrangement.spacedBy(8.dp),
+                    ) {
                         if (showAttach) {
                             val label = AttachCopy.ADD
                             val blockedHint = stringResource(R.string.attach_blocked_running)
                             Box(
-                                Modifier.size(MikaSize.IconButton).clip(CircleShape)
+                                Modifier
+                                    .size(36.dp)
+                                    .clip(CircleShape)
+                                    .background(c.fill)
+                                    .border(1.dp, c.edge, CircleShape)
                                     .clickable(enabled = !importing, onClickLabel = label, onClick = {
                                         if (attachBlocked) {
                                             Toast.makeText(context, blockedHint, Toast.LENGTH_SHORT).show()
@@ -295,47 +333,63 @@ internal fun Composer(
                                     }),
                                 contentAlignment = Alignment.Center,
                             ) {
-                                Icon(MikaIcons.Plus, label, Modifier.size(20.dp), tint = c.ink)
+                                Icon(MikaIcons.Plus, label, Modifier.size(18.dp), tint = c.ink)
                             }
                         }
-                        MainModelChip(mainModel, onClick = onMainModel, onReset = onResetMainModel, Modifier.padding(start = 2.dp))
+                        MainModelChip(mainModel, onClick = onMainModel, onReset = onResetMainModel, Modifier.weight(1f, fill = false))
                         Spacer(Modifier.weight(1f))
-                        // 话筒常驻:按住才听,点一下提示按住(引擎不可用则直接弹说明页);键盘出来以后长按输入框留给系统选字
+                        // 话筒常驻:按住才听(或Tap模式单击),键盘出来以后长按输入框留给系统选字
                         if (vh != null) {
-                            val hint = stringResource(R.string.voice_hold_to_talk)
-                            Box(
-                                Modifier.size(MikaSize.IconButton).testTag("composer-mic").holdToTalk(vh) { if (vh.engineUsable) vh.toast = hint else vh.explainUnavailable() },
-                                contentAlignment = Alignment.Center,
-                            ) {
-                                Icon(MikaIcons.Mic, hint, Modifier.size(MikaSize.Icon), tint = c.ink)
+                            if (tapToTalk) {
+                                val tapLabel = stringResource(R.string.voice_input_mode_tap)
+                                Box(
+                                    Modifier.size(36.dp).clip(CircleShape).testTag("composer-mic")
+                                        .clickable(onClickLabel = tapLabel) {
+                                            if (vh.engineUsable) vh.startTap() else vh.explainUnavailable()
+                                        },
+                                    contentAlignment = Alignment.Center,
+                                ) {
+                                    Icon(MikaIcons.Mic, tapLabel, Modifier.size(MikaSize.Icon), tint = c.ink2)
+                                }
+                            } else {
+                                val hint = stringResource(R.string.voice_hold_to_talk)
+                                Box(
+                                    Modifier.size(36.dp).testTag("composer-mic").holdToTalk(vh) { if (vh.engineUsable) vh.toast = hint else vh.explainUnavailable() },
+                                    contentAlignment = Alignment.Center,
+                                ) {
+                                    Icon(MikaIcons.Mic, hint, Modifier.size(MikaSize.Icon), tint = c.ink2)
+                                }
                             }
                         }
                         // 在干活时(任务在跑、Mika 在回话或派出的事在跑)没字就停止;写了字停止让位给发送,发出去的话交给 Mika
                         if ((busy || working) && !canSend) {
                             Box(
-                                Modifier.size(MikaSize.IconButton).clip(CircleShape)
+                                Modifier.size(36.dp).clip(CircleShape)
+                                    .background(c.fill)
+                                    .border(1.dp, c.edge, CircleShape)
                                     .clickable(onClickLabel = stringResource(R.string.chat_stop), onClick = onStop),
                                 contentAlignment = Alignment.Center,
                             ) {
-                                Icon(MikaIcons.Stop, stringResource(R.string.chat_stop), Modifier.size(26.dp), tint = c.ink)
+                                Icon(MikaIcons.Stop, stringResource(R.string.chat_stop), Modifier.size(20.dp), tint = c.ink)
                             }
                         }
                         if (!(busy || working) || canSend) {
-                            // 可发时黑底白箭头(主操作);空输入灰底灰箭头——发送是主行动,空态也有圆底和＋/话筒拉开层级,但灰箭头表明还不可用。全用 token,深色主题自动反转
                             Box(
-                                Modifier.size(MikaSize.IconButton)
+                                Modifier.size(36.dp)
                                     .clip(CircleShape)
-                                    .background(if (canSend) c.ink else c.neutralSoft)
+                                    .background(if (canSend) c.ink else c.fill)
+                                    .then(if (canSend) Modifier else Modifier.border(1.dp, c.edge, CircleShape))
                                     .clickable(enabled = canSend, onClickLabel = stringResource(R.string.chat_send)) { onSend() },
                                 contentAlignment = Alignment.Center,
                             ) {
-                                Icon(MikaIcons.Up, stringResource(R.string.chat_send), Modifier.size(20.dp), tint = if (canSend) c.bg else c.ink3)
+                                Icon(MikaIcons.Up, stringResource(R.string.chat_send), Modifier.size(18.dp), tint = if (canSend) c.bg else c.ink3)
                             }
                         }
                     }
                 }
+                }
             }
-            if (vh != null) VoiceBarCover(vh, vState, reduceMotion, Modifier.matchParentSize())
+            if (vh != null && !vh.tapActive) VoiceBarCover(vh, vState, reduceMotion, Modifier.matchParentSize())
             }
             if (vh != null) VoiceSheetHost(vh, onPickSpeech, onOpenVoicePacks)
         }

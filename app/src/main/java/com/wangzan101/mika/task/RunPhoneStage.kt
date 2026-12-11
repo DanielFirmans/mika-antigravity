@@ -17,10 +17,13 @@ import android.util.Log
 import com.wangzan101.mika.cap.phone.a11y.AndroidScreen
 import com.wangzan101.mika.cap.phone.a11y.AppCopyReader
 import com.wangzan101.mika.cap.phone.a11y.CalendarBulkWriter
+import com.wangzan101.mika.cap.phone.a11y.ForegroundScreenPort
 import com.wangzan101.mika.cap.phone.a11y.LazyPhoneScreen
 import com.wangzan101.mika.cap.phone.a11y.ScreenAccessibility
 import com.wangzan101.mika.cap.phone.a11y.PhoneUnavailable
 import com.wangzan101.mika.cap.phone.a11y.launchableApps
+import com.wangzan101.mika.core.screen.uistate.ScreenPort
+import com.wangzan101.mika.settings.ScreenControlMode
 import com.wangzan101.mika.task.ConfirmationNotifier
 import com.wangzan101.mika.MikaApp
 import com.wangzan101.mika.chat.ConversationStore
@@ -90,7 +93,7 @@ internal suspend fun TaskRun.assemblePhone(a: RunAssembly): RunPhone {
     ) { connectPhone(a, appAccess, metrics, pace, shellUp, states) }
     val accessedPhone = com.wangzan101.mika.core.screen.uistate.AppAccessScreenPort(
         phoneScreen, appAccess,
-        packages = { phone?.screen?.accessPackages().orEmpty() },
+        packages = { phone?.screen?.accessPackages() ?: a.foregroundPort?.accessPackages().orEmpty() },
         protectedUi = { appAccess.sensitiveUi }, ownPackage = service.packageName,
         windowToken = { ScreenAccessibility.windowGeneration() },
     ).also { accessGuard = it }
@@ -118,8 +121,8 @@ private suspend fun TaskRun.takePhoneSeat() {
     if (waiting != null && runState._state.value == waiting) publish(before)
 }
 
-/** 接上手机:连内置助手、等无障碍、备好(到第一次 launch_app 才建的)虚拟屏;缺一样就报 phone_unavailable。 */
-internal suspend fun TaskRun.connectPhone(a: RunAssembly, appAccess: com.wangzan101.mika.settings.AppAccessStore, metrics: DisplayMetrics, pace: AppPacePlan, shellUp: MutableStateFlow<Boolean>, states: DeviceStateWatcher): AndroidScreen {
+/** Connects either main-screen accessibility port or virtual agent display + built-in shell helper. */
+internal suspend fun TaskRun.connectPhone(a: RunAssembly, appAccess: com.wangzan101.mika.settings.AppAccessStore, metrics: DisplayMetrics, pace: AppPacePlan, shellUp: MutableStateFlow<Boolean>, states: DeviceStateWatcher): ScreenPort {
     var connection by a::connection
     var mute by a::mute
     var shellDeath by a::shellDeath
@@ -127,6 +130,17 @@ internal suspend fun TaskRun.connectPhone(a: RunAssembly, appAccess: com.wangzan
     var dispatcher by a::dispatcher
     val resources = a.resources
     val side = a.side
+    if (FeatureFlags.get(service).screenControlMode() == ScreenControlMode.Foreground) {
+        takePhoneSeat()
+        val a11y = AccessibilityRepair.awaitService(ScreenAccessibility.instance, phoneServices.recovery.accessibilityRepair.phase, A11Y_WAIT_MS)
+            ?: throw PhoneUnavailable(StatusCopy.accessibilityUnavailable(phoneServices.recovery.accessibility.value.enabled))
+        return ForegroundScreenPort(
+            a11y = a11y,
+            screenWidth = metrics.widthPixels,
+            screenHeight = metrics.heightPixels,
+            appAccess = appAccess,
+        ).also { a.foregroundPort = it }
+    }
     // 版本要求只属于手机操作;旧系统仍可聊天、使用网页和沙箱,也不应被引导去配对不支持的助手。
     if (Build.VERSION.SDK_INT < Prerequisites.MIN_SDK) throw PhoneUnavailable(TaskService.TOO_OLD)
     takePhoneSeat()

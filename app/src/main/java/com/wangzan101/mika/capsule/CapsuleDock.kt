@@ -107,6 +107,25 @@ object CardDocking {
     const val SHARE = 0.58f
     /** 没记过时卡片上边的比例:最高的卡片摆在可摆范围的正中。 */
     const val DEFAULT_FRACTION = 0.5f
+    const val DEFAULT_X_FRACTION = 0.5f
+
+    /** Horizontal window left edge from [fraction] across [area] minus [w], clamped inside screen bounds. */
+    fun x(fraction: Float, area: DockArea, w: Int): Int {
+        val r = xRange(area, w)
+        return area.edgeLeft + (fraction.coerceIn(0f, 1f) * r).roundToInt()
+    }
+
+    /** Horizontal window left edge during 2D card drag. */
+    fun dragX(startX: Int, dx: Float, area: DockArea, w: Int): Int =
+        (startX + dx.roundToInt()).coerceIn(area.edgeLeft, area.edgeLeft + xRange(area, w))
+
+    /** Saves horizontal card position as a 0..1 fraction across screen width. */
+    fun releaseX(x: Int, area: DockArea, w: Int): Float {
+        val r = xRange(area, w)
+        return if (r == 0) DEFAULT_X_FRACTION else ((x - area.edgeLeft).toFloat() / r).coerceIn(0f, 1f)
+    }
+
+    private fun xRange(area: DockArea, w: Int) = maxOf(0, area.edgeRight - area.edgeLeft - w)
 
     /**
      * 看得见的卡片最高多高(对话卡片就是这么高):屏幕高 [screenHeight] 的 [SHARE],但不超过 [area] 里放得下的

@@ -24,6 +24,22 @@ import kotlinx.coroutines.flow.callbackFlow
 import kotlinx.coroutines.flow.distinctUntilChanged
 import java.time.LocalTime
 
+/** Voice input gesture mode in the chat composer. */
+enum class VoiceInputMode {
+    Hold, Tap;
+    companion object {
+        fun parse(raw: String?): VoiceInputMode = entries.firstOrNull { it.name == raw } ?: Hold
+    }
+}
+
+/** Where task phone automation executes: Virtual background display vs Foreground main screen. */
+enum class ScreenControlMode {
+    Virtual, Foreground;
+    companion object {
+        fun parse(raw: String?): ScreenControlMode = entries.firstOrNull { it.name == raw } ?: Virtual
+    }
+}
+
 /** 功能开关。提速开关存成 [SpeedFlags.describe] 的格式,评测跑器可用参数覆盖。 */
 class FeatureFlags(private val prefs: SharedPreferences) {
     fun scheduledQuietHours(): ScheduledQuietHours {
@@ -606,6 +622,44 @@ class FeatureFlags(private val prefs: SharedPreferences) {
         prefs.edit().putFloat(CAPSULE_CARD_HEIGHT, fraction.coerceIn(0f, 1f)).apply()
     }
 
+    fun capsuleCardXFraction(): Float = prefs.getFloat(CAPSULE_CARD_X, CardDocking.DEFAULT_X_FRACTION).coerceIn(0f, 1f)
+
+    fun setCapsuleCardXFraction(fraction: Float) {
+        prefs.edit().putFloat(CAPSULE_CARD_X, fraction.coerceIn(0f, 1f)).apply()
+    }
+
+    /** Chat composer voice input mode: Hold-to-talk (default) vs Gemini-style Tap-to-talk. */
+    fun voiceInputMode(): VoiceInputMode = VoiceInputMode.parse(prefs.getString(VOICE_INPUT_MODE, null))
+
+    fun setVoiceInputMode(mode: VoiceInputMode) {
+        prefs.edit().putString(VOICE_INPUT_MODE, mode.name).commit()
+    }
+
+    fun voiceInputModeChanges(): Flow<VoiceInputMode> = callbackFlow {
+        val listener = SharedPreferences.OnSharedPreferenceChangeListener { _, key ->
+            if (key == null || key == VOICE_INPUT_MODE) trySend(voiceInputMode())
+        }
+        prefs.registerOnSharedPreferenceChangeListener(listener)
+        send(voiceInputMode())
+        awaitClose { prefs.unregisterOnSharedPreferenceChangeListener(listener) }
+    }.distinctUntilChanged()
+
+    /** Task screen control mode: Virtual background display (default) vs Foreground main screen. */
+    fun screenControlMode(): ScreenControlMode = ScreenControlMode.parse(prefs.getString(SCREEN_CONTROL_MODE, null))
+
+    fun setScreenControlMode(mode: ScreenControlMode) {
+        prefs.edit().putString(SCREEN_CONTROL_MODE, mode.name).commit()
+    }
+
+    fun screenControlModeChanges(): Flow<ScreenControlMode> = callbackFlow {
+        val listener = SharedPreferences.OnSharedPreferenceChangeListener { _, key ->
+            if (key == null || key == SCREEN_CONTROL_MODE) trySend(screenControlMode())
+        }
+        prefs.registerOnSharedPreferenceChangeListener(listener)
+        send(screenControlMode())
+        awaitClose { prefs.unregisterOnSharedPreferenceChangeListener(listener) }
+    }.distinctUntilChanged()
+
     companion object {
         const val PREFS = "feature_flags"
         private const val SCHEDULED_QUIET_HOURS = "scheduled_quiet_hours"
@@ -693,6 +747,9 @@ class FeatureFlags(private val prefs: SharedPreferences) {
         private const val CAPSULE_SIDE = "capsule_side"
         private const val CAPSULE_HEIGHT = "capsule_height"
         private const val CAPSULE_CARD_HEIGHT = "capsule_card_height"
+        private const val CAPSULE_CARD_X = "capsule_card_x"
+        private const val VOICE_INPUT_MODE = "voice_input_mode"
+        private const val SCREEN_CONTROL_MODE = "screen_control_mode"
 
         fun get(context: Context) = FeatureFlags(context.applicationContext.getSharedPreferences(PREFS, Context.MODE_PRIVATE))
     }

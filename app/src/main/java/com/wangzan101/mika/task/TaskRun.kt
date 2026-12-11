@@ -55,6 +55,7 @@ import com.wangzan101.mika.knowledge.FileRouteStore
 import com.wangzan101.mika.settings.FeatureFlags
 import com.wangzan101.mika.settings.ProviderStore
 import com.wangzan101.mika.settings.RunApproval
+import com.wangzan101.mika.settings.ScreenControlMode
 import com.wangzan101.mika.settings.imageModel
 import com.wangzan101.mika.settings.ttsModel
 import com.wangzan101.mika.settings.videoModel
@@ -707,7 +708,7 @@ class TaskRun(
         runState._phoneFrames.value = null
         runState._webOpen.value = false
         synchronized(runState.publishLock) { runState.ended = true }
-        if (awake != null && service.hasQueuedRuns()) wakeHandoff = service.wakeLock.lease().also { it.acquire() }
+        if (awake != null && service.hasQueuedRuns()) wakeHandoff = taskScreenWakeLock().also { it.acquire() }
         awake?.close()
         awake = null
         c.shellDeath?.let { d -> runCatching { c.shellBinder?.unlinkToDeath(d, 0) } }
@@ -792,7 +793,7 @@ class TaskRun(
             // 用户在「干活时」关掉了常亮就不拿唤醒锁;开跑就按此刻的状态(准备中)拿上,而且是 execute 的第一件事:
             // 读对话设置、开模型、读知识、选路线、判断意图这些第一步之前的准备和推理期间屏幕也不熄。
             // 准备工作一律放在这之后,别再挪到锁前面
-            awake = if (FeatureFlags.get(service).keepScreenOn()) KeepAwake(service.wakeLock.lease(), a.side).also { it.onState(runState._state.value) } else null
+            awake = if (FeatureFlags.get(service).keepScreenOn()) KeepAwake(taskScreenWakeLock(), a.side).also { it.onState(runState._state.value) } else null
             // 前一个任务替这个拿着的那份,自己的拿上了就放开
             wakeHandoff?.release()
             wakeHandoff = null
@@ -896,6 +897,14 @@ class TaskRun(
 
     /** 网页接管界面顶部的说明:接管原因的话,付款时再带上商品、金额、地址。 */
     internal fun takeoverMessage(state: TaskState): String? = runControl.takeoverMessage(state)
+
+    /** Use bright wake lock in Foreground screen mode so the main screen stays undimmed while automating. */
+    private fun taskScreenWakeLock(): WakeLockPort =
+        if (FeatureFlags.get(service).screenControlMode() == ScreenControlMode.Foreground) {
+            service.brightWakeLock.lease()
+        } else {
+            service.wakeLock.lease()
+        }
 
     internal companion object {
         /** 网页界面时画中画取画面的间隔。 */

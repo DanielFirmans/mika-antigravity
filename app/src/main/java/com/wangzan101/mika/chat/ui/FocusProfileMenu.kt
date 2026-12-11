@@ -137,10 +137,10 @@ internal fun DrawerIdentitySwitcher(
             onDismissRequest = { menuExpanded = false },
             modifier = Modifier
                 .widthIn(min = 230.dp, max = 270.dp)
-                .background(c.surface)
-                .border(1.dp, c.edge, RoundedCornerShape(14.dp))
+                .background(c.surface, RoundedCornerShape(18.dp))
+                .border(1.dp, c.edge, RoundedCornerShape(18.dp))
                 .testTag("focus-profile-menu"),
-            shape = RoundedCornerShape(14.dp),
+            shape = RoundedCornerShape(18.dp),
             containerColor = c.surface,
         ) {
             profiles.forEachIndexed { idx, profile ->
@@ -191,25 +191,34 @@ internal fun DrawerIdentitySwitcher(
                         DropdownMenu(
                             expanded = rowMenuOpen,
                             onDismissRequest = { rowMenuOpen = false },
+                            modifier = Modifier
+                                .background(c.surface, RoundedCornerShape(18.dp))
+                                .border(1.dp, c.edge, RoundedCornerShape(18.dp)),
+                            shape = RoundedCornerShape(18.dp),
                             containerColor = c.surface,
                         ) {
                             DropdownMenuItem(
-                                text = { Text(stringResource(R.string.focus_edit_name), style = MikaType.Body, color = c.ink) },
+                                leadingIcon = { Icon(MikaIcons.Edit, null, Modifier.size(18.dp), tint = c.ink2) },
+                                text = { Text(stringResource(R.string.focus_menu_edit), style = MikaType.Body, color = c.ink) },
                                 onClick = {
                                     rowMenuOpen = false
                                     menuExpanded = false
                                     editingNameFor = profile
                                 },
                             )
+                            HorizontalDivider(color = c.hair, thickness = 0.75.dp)
                             DropdownMenuItem(
-                                text = { Text(stringResource(R.string.focus_custom_style), style = MikaType.Body, color = c.ink) },
+                                leadingIcon = { Icon(MikaIcons.Archive, null, Modifier.size(18.dp), tint = c.ink2) },
+                                text = { Text(stringResource(R.string.focus_menu_customize), style = MikaType.Body, color = c.ink) },
                                 onClick = {
                                     rowMenuOpen = false
                                     menuExpanded = false
                                     editingStyleFor = profile
                                 },
                             )
+                            HorizontalDivider(color = c.hair, thickness = 0.75.dp)
                             DropdownMenuItem(
+                                leadingIcon = { Icon(MikaIcons.Trash, null, Modifier.size(18.dp), tint = c.bad) },
                                 text = {
                                     Text(
                                         stringResource(R.string.focus_delete),

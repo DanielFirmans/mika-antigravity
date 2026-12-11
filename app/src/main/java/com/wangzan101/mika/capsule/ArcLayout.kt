@@ -23,7 +23,7 @@ object ArcLayout {
     fun spanDeg(n: Int): Int = if (n >= 6) 148 else 136
 
     const val VERTICAL_STEP_DP = 54
-    const val VERTICAL_OFFSET_DP = 54
+    const val VERTICAL_OFFSET_DP = 0
 
     /**
      * [n] 个按钮的中心,从上到下。支持紧凑圆弧([CapsuleMenuStyle.Arc])与直列下拉([CapsuleMenuStyle.Vertical])。
@@ -60,10 +60,13 @@ object ArcLayout {
         }
         val span = spanDeg(n).toDouble()
         val r = fitRadius(n, span, radiusDp(n) * density.toDouble(), BUTTON_DP * density.toDouble(), bottom - top - 2 * half)
+        // Subtract cos(span/2) * r so the outermost arc buttons sit flush against cx at the screen edge.
+        val edgeCos = if (n == 1) 1.0 else cos(Math.toRadians(span / 2.0))
         // 先把偏移量取整再加减,左右两边才严格镜像
         val raw = List(n) { i ->
             val theta = Math.toRadians(if (n == 1) 0.0 else -span / 2 + i * span / (n - 1))
-            ArcSpot(cx + dir * (cos(theta) * r).roundToInt(), cy + (sin(theta) * r).roundToInt())
+            val inset = ((cos(theta) - edgeCos) * r).roundToInt()
+            ArcSpot(cx + dir * inset, cy + (sin(theta) * r).roundToInt())
         }
         val upper = raw.first().y - half
         val lower = raw.last().y + half

@@ -39,6 +39,7 @@ internal object SettingsSearchIndex {
         SettingsSearchEntry("local_ai", SettingsDestination.LocalAi, R.string.local_ai_title, listOf(MODEL)),
         modelRoute("usage", SettingsModelRoute.Usage, R.string.usage_title),
         modelRoute("voice_stt", SettingsModelRoute.Speech, R.string.voice_hub_stt, listOf(MODEL, R.string.voice_hub_group)),
+        modelRoute("voice_input_mode", SettingsModelRoute.Speech, R.string.voice_input_mode_title, listOf(MODEL, R.string.voice_hub_group)),
         modelRoute("voice_tts", SettingsModelRoute.Voice, R.string.voice_hub_tts, listOf(MODEL, R.string.voice_hub_group)),
         modelRoute("call_mode", SettingsModelRoute.CallMode, R.string.voice_hub_call_mode, listOf(MODEL, R.string.voice_hub_group)),
         modelRoute("voice_services", SettingsModelRoute.VoiceServices, R.string.voice_hub_services, listOf(MODEL, R.string.voice_hub_group)),
@@ -70,6 +71,7 @@ internal object SettingsSearchIndex {
         SettingsSearchEntry("personal", SettingsDestination.Personal, R.string.drawer_personal, listOf(CAPABILITIES), SettingsRequirement.PersonalStart),
 
         SettingsSearchEntry("during_work", Page(SettingsPage.DuringWork), R.string.settings_during_work, listOf(PREFERENCES)),
+        pageItem(SettingsPage.DuringWork, SettingsFocusKey.SCREEN_CONTROL_MODE, R.string.screen_control_mode_title, listOf(PREFERENCES, R.string.settings_during_work)),
         pageItem(SettingsPage.DuringWork, SettingsFocusKey.AUTONOMOUS, R.string.dev_autonomy, listOf(PREFERENCES, R.string.settings_during_work)),
         pageItem(SettingsPage.DuringWork, SettingsFocusKey.KEEP_SCREEN_ON, R.string.settings_keep_on, listOf(PREFERENCES, R.string.settings_during_work)),
         pageItem(SettingsPage.DuringWork, SettingsFocusKey.POCKET_GUARD, R.string.pocket_guard_title, listOf(PREFERENCES, R.string.settings_during_work)),

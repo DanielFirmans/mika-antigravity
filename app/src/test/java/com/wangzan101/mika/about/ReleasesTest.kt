@@ -98,4 +98,27 @@ class ReleasesTest {
         assertEquals(r.pageUrl, r.downloadUrl)
         assertEquals("https://github.com/x/Mika-v0.1.40-arm64.apk", Releases.fromGitHub(only, listOf("arm64-v8a")).apkUrl)
     }
+
+    @Test
+    fun forkPerfApksPreferArm64ThenUniversalAndSkipDebug() {
+        val fork = """
+            {
+              "tag_name": "v0.1.58-antigravity.3",
+              "html_url": "https://github.com/DanielFirmans/mika-antigravity/releases/tag/v0.1.58-antigravity.3",
+              "assets": [
+                {"name": "app-debug.apk", "browser_download_url": "https://github.com/DanielFirmans/mika-antigravity/releases/download/v0.1.58-antigravity.3/app-debug.apk"},
+                {"name": "app-universal-perf.apk", "browser_download_url": "https://github.com/DanielFirmans/mika-antigravity/releases/download/v0.1.58-antigravity.3/app-universal-perf.apk"},
+                {"name": "app-arm64-v8a-perf.apk", "browser_download_url": "https://github.com/DanielFirmans/mika-antigravity/releases/download/v0.1.58-antigravity.3/app-arm64-v8a-perf.apk"}
+              ]
+            }
+        """.trimIndent()
+        assertEquals(
+            "https://github.com/DanielFirmans/mika-antigravity/releases/download/v0.1.58-antigravity.3/app-arm64-v8a-perf.apk",
+            Releases.fromGitHub(fork, listOf("arm64-v8a", "armeabi-v7a")).apkUrl,
+        )
+        assertEquals(
+            "https://github.com/DanielFirmans/mika-antigravity/releases/download/v0.1.58-antigravity.3/app-universal-perf.apk",
+            Releases.fromGitHub(fork, listOf("x86_64")).apkUrl,
+        )
+    }
 }

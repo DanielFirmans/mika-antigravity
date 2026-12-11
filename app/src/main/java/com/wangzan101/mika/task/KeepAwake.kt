@@ -146,6 +146,21 @@ class ScreenWakeLock(context: Context) : WakeLockPort {
     }
 }
 
+/** Keeps the main display bright & interactive while running in Foreground mode. */
+class BrightScreenWakeLock(context: Context) : WakeLockPort {
+    @Suppress("DEPRECATION")
+    private val lock = context.getSystemService(PowerManager::class.java)
+        .newWakeLock(PowerManager.SCREEN_BRIGHT_WAKE_LOCK, "Mika:foreground-task")
+        .apply { setReferenceCounted(false) }
+
+    override fun acquire() = lock.acquire(MAX_HOLD_MS)
+    override fun release() { if (lock.isHeld) lock.release() }
+
+    companion object {
+        private const val MAX_HOLD_MS = 6 * 60 * 60 * 1000L
+    }
+}
+
 /**
  * CPU 唤醒锁(PARTIAL_WAKE_LOCK):熄屏、Doze 里也让任务的网络与推理接着走,不点亮屏幕。
  * 和屏幕锁一样由 [SharedWakeLock] 分成每个任务各持一份、按任务状态拿放(见 [KeepAwake] 的 keepThroughEnd);

@@ -173,6 +173,7 @@ class CapsuleController(
     /** 卡片看得见的最高高度(像素,按屏幕和输入法定);0 是还没摆过。[cardFraction] 是卡片上边的比例,记在 [FeatureFlags]。 */
     internal var cardHeight by mutableIntStateOf(0)
     internal var cardFraction = flags.capsuleCardFraction()
+    internal var cardXFraction = flags.capsuleCardXFraction()
     /** 卡片标题栏在窗口里的位置:只有按着它能拖卡片。 */
     internal var cardHandle: Rect? = null
     /** 用户屏幕上输入法的上边;没弹出为 null。胶囊和卡片都让开它。 */
@@ -216,7 +217,8 @@ class CapsuleController(
     internal var dragStartX = 0
     internal var dragStartY = 0
     internal var placedY = 0
-    /** 卡片窗口的上边。 */
+    /** 卡片窗口的左边和上边。 */
+    internal var cardX = 0
     internal var cardY = 0
     internal var snap: ValueAnimator? = null
 
@@ -398,11 +400,14 @@ class CapsuleController(
         if (expanded) collapse()
     }
 
-    /** 按着标题栏上下拖卡片(左右居中不动);松手记下上边的比例,下次展开、换卡片和转屏后按它摆。 */
+    /** 按着标题栏上下左右自由拖卡片;松手记下比例,下次展开、换卡片和转屏后按它摆。 */
     internal val cardDrag = object : OverlayDrag {
         override fun start() {
+            val w = cardWindow
+            val a = cardArea()
             dragging = true
             dragStartY = cardY
+            dragStartX = if (w != null && a != null && w.width > 0) CardDocking.x(cardXFraction, a, w.width) else cardX
         }
 
         override fun move(dx: Float, dy: Float) {
@@ -410,7 +415,14 @@ class CapsuleController(
             val a = cardArea() ?: return
             if (!dragging) return
             val base = area(ime = false) ?: a
-            w.place(OverlayPlacement(Gravity.TOP or Gravity.CENTER_HORIZONTAL, 0, CardDocking.dragY(dragStartY, dy, base, a, cardFull(base), w.height)))
+            val y = CardDocking.dragY(dragStartY, dy, base, a, cardFull(base), w.height)
+            if (w.width > 0) {
+                val x = CardDocking.dragX(dragStartX, dx, a, w.width)
+                cardX = x
+                w.place(OverlayPlacement(Gravity.TOP or Gravity.LEFT, x, y))
+            } else {
+                w.place(OverlayPlacement(Gravity.TOP or Gravity.CENTER_HORIZONTAL, 0, y))
+            }
         }
 
         override fun end(dx: Float, dy: Float) {
@@ -423,6 +435,12 @@ class CapsuleController(
             val full = cardFull(base)
             cardFraction = CardDocking.release(CardDocking.dragY(dragStartY, dy, base, a, full, w.height), base, full)
             flags.setCapsuleCardFraction(cardFraction)
+            if (w.width > 0) {
+                val x = CardDocking.dragX(dragStartX, dx, a, w.width)
+                cardX = x
+                cardXFraction = CardDocking.releaseX(x, a, w.width)
+                flags.setCapsuleCardXFraction(cardXFraction)
+            }
             place()
         }
     }

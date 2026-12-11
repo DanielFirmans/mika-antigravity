@@ -306,6 +306,16 @@ class ChatViewModel(
         updateSettings { it.copy(main = choice) }
     }
 
+    /** Resolves an option (including connected provider models not yet instantiated as configs) and applies it cleanly. */
+    fun chooseMainModelOption(option: MainModelOption?) {
+        if (option == null) {
+            chooseMainModel(null)
+            return
+        }
+        val resolved = mainModels?.resolveOption(option) ?: return
+        chooseMainModel(resolved)
+    }
+
     /** 这个对话主模型的思考档位；null 跟随全局设置。同样只影响下一次任务。 */
     fun chooseReasoningEffort(effort: String?) {
         if (mainModels == null) return

@@ -310,8 +310,11 @@ internal class VoiceHold(private val voice: VoiceSource, private val scope: Coro
         (voice.spec() as? SpeechEngineSpec.Unavailable)?.let { sheet = VoiceSheet.Unavailable(it.why) }
     }
 
-    /** 长按开始以后手指还没离开。 */
+    /** 长按开始以后手指还没离开,或点击说话正在听。 */
     var holding by mutableStateOf(false)
+        private set
+    /** True while an active Tap-to-Talk session is listening inside the composer waveform bar. */
+    var tapActive by mutableStateOf(false)
         private set
     var engine by mutableStateOf("")
         private set
@@ -331,11 +334,17 @@ internal class VoiceHold(private val voice: VoiceSource, private val scope: Coro
     /** 调用方能直接发出时才有「松开 发送」;不能时手指在卡片里也只是填进输入框。 */
     internal var canSend = false
 
-    /**
-     * 长按到时:先看能不能用、有没有权限,都行才开始听。
-     * 上一段松开后还在转(服务商卡住、或自带识别在收尾)也可以重新按:上一段不要了,由 [HoldToTalk.press] 取消。
-     */
+    /** 长按到时:先看能不能用、有没有权限,都行才开始听。 */
     fun begin() {
+        startSession(tap = false)
+    }
+
+    /** Starts a Tap-to-Talk session displayed inline with Gemini-style waveform controls. */
+    fun startTap() {
+        startSession(tap = true)
+    }
+
+    private fun startSession(tap: Boolean) {
         if (holding) return
         toast = null
         hold.reset()
@@ -350,8 +359,32 @@ internal class VoiceHold(private val voice: VoiceSource, private val scope: Coro
         engine = VoiceCopy.engine(spec)
         hold.press(session)
         holding = true
+        tapActive = tap
         collector?.cancel()
         collector = scope.launch { session.events.collect { hold.onEvent(it) } }
+    }
+
+    /** Stops an active Tap-to-Talk session and either inserts text ([send] = false) or sends immediately. */
+    fun stopTap(send: Boolean) {
+        if (!tapActive) return
+        tapActive = false
+        holding = false
+        hold.aim(cancel = false, send = send && canSend)
+        hold.release(ignoreMin = true)
+    }
+
+    /** Cancels an active Tap-to-Talk session and discards audio. */
+    fun cancelTap() {
+        if (!tapActive) return
+        tapActive = false
+        holding = false
+        hold.aim(cancel = true, send = false)
+        hold.release(ignoreMin = true)
+    }
+
+    internal fun clearTap() {
+        tapActive = false
+        holding = false
     }
 
     /** 手指移到了根布局里的 [finger],比按下处往上 [upPx]:算出落点告诉状态机。 */
@@ -365,12 +398,14 @@ internal class VoiceHold(private val voice: VoiceSource, private val scope: Coro
     fun end() {
         if (!holding) return
         holding = false
+        tapActive = false
         hold.release()
     }
 
     /** 手势被打断、离开页面、转屏、App 到后台:这一段不要了。 */
     fun abort() {
         holding = false
+        tapActive = false
         hold.dispose()
         collector?.cancel()
         collector = null
@@ -410,10 +445,12 @@ internal fun rememberVoiceHold(voice: VoiceSource?, onText: (String) -> Unit, on
     LaunchedEffect(state) {
         when (val s = state) {
             is HoldToTalk.State.Done -> {
+                vh.clearTap()
                 if (s.send && onSend != null) onSend(s.text) else onText(s.text)
                 vh.hold.reset()
             }
             is HoldToTalk.State.Problem -> {
+                vh.clearTap()
                 when (val why = s.why) {
                     null -> vh.toast = VoiceCopy.NO_MATCH
                     is SpeechFailure.Unavailable -> vh.sheet = VoiceSheet.Unavailable(why.why)

@@ -10,6 +10,7 @@ object SettingsFocusKey {
     const val BIOMETRIC_LOCK = "biometric_lock"
 
     // 任务运行
+    const val SCREEN_CONTROL_MODE = "screen_control_mode"
     const val AUTONOMOUS = "autonomous"
     const val KEEP_SCREEN_ON = "keep_screen_on"
     const val POCKET_GUARD = "pocket_guard"
@@ -77,6 +78,7 @@ object SettingsFocusKey {
     val ALL: Set<String> = setOf(
         PERSONAL_START,
         BIOMETRIC_LOCK,
+        SCREEN_CONTROL_MODE,
         AUTONOMOUS,
         KEEP_SCREEN_ON,
         POCKET_GUARD,

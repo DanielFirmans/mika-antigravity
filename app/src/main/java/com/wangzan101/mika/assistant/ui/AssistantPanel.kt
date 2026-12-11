@@ -1,5 +1,7 @@
 package com.wangzan101.mika.assistant.ui
 
+import android.os.Build
+import android.view.WindowManager
 import androidx.compose.foundation.Image
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
@@ -20,9 +22,7 @@ import androidx.compose.foundation.layout.ime
 import androidx.compose.foundation.layout.navigationBars
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
-import androidx.compose.foundation.layout.union
 import androidx.compose.foundation.layout.width
-import androidx.compose.foundation.layout.windowInsetsPadding
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.text.BasicTextField
@@ -32,7 +32,9 @@ import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
@@ -40,6 +42,10 @@ import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.SolidColor
 import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.layout.ContentScale
+import androidx.compose.ui.layout.onGloballyPositioned
+import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.platform.LocalDensity
+import androidx.compose.ui.platform.LocalView
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.contentDescription
@@ -78,14 +84,38 @@ internal fun AssistantPanel(
     val colors = MikaTheme.colors
     val none = remember { MutableInteractionSource() }
     val nickname = rememberAssistantNickname()
+    val view = LocalView.current
+    val context = LocalContext.current
+    val density = LocalDensity.current
+    val targetInsetPx = maxOf(WindowInsets.ime.getBottom(density), WindowInsets.navigationBars.getBottom(density))
+    var viewBottomOnScreen by remember { mutableIntStateOf(0) }
+    val screenHeightPx = remember(context) {
+        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.R) {
+            context.getSystemService(WindowManager::class.java).maximumWindowMetrics.bounds.height()
+        } else {
+            context.resources.displayMetrics.heightPixels
+        }
+    }
+    // Compute only residual overlap between the assistant window's actual bottom and IME top so
+    // OEM skins (HyperOS/MIUI) that already resize SoftInputWindow above the IME don't double-pad.
+    val residualPaddingPx = if (viewBottomOnScreen > 0) {
+        (viewBottomOnScreen - (screenHeightPx - targetInsetPx)).coerceAtLeast(0)
+    } else {
+        targetInsetPx
+    }
     Box(
         Modifier.fillMaxSize().background(Color.Black.copy(alpha = 0.32f))
+            .onGloballyPositioned { coords ->
+                val loc = IntArray(2)
+                view.getLocationOnScreen(loc)
+                viewBottomOnScreen = loc[1] + coords.size.height
+            }
             .clickable(interactionSource = none, indication = null, onClick = onDismiss),
         contentAlignment = Alignment.BottomCenter,
     ) {
         Column(
             Modifier.fillMaxWidth()
-                .windowInsetsPadding(WindowInsets.ime.union(WindowInsets.navigationBars))
+                .padding(bottom = with(density) { residualPaddingPx.toDp() })
                 .padding(10.dp)
                 .clip(RoundedCornerShape(24.dp)).background(colors.surface)
                 .clickable(interactionSource = none, indication = null) {}
@@ -108,7 +138,7 @@ internal fun AssistantPanel(
                     Modifier.weight(1f).clip(MikaShapes.Chip).background(colors.fill)
                         .padding(horizontal = 14.dp, vertical = 10.dp),
                 ) {
-                    if (ui.draft.isEmpty()) Text(stringResource(R.string.assistant_hint), style = MikaType.Body, color = colors.ink3)
+                    if (ui.draft.isEmpty()) Text(stringResource(R.string.assistant_hint_named, nickname), style = MikaType.Body, color = colors.ink3)
                     BasicTextField(
                         ui.draft, { ui.draft = it },
                         textStyle = MikaType.Body.copy(color = colors.ink, fontFamily = MikaTheme.fontFamily),

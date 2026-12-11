@@ -9,6 +9,7 @@ import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.testTag
 import com.wangzan101.mika.settings.DeviceAccessSettings
 import com.wangzan101.mika.settings.FeatureFlags
+import com.wangzan101.mika.settings.ScreenControlMode
 import com.wangzan101.mika.ui.components.MikaSwitch
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Column
@@ -69,6 +70,8 @@ fun DuringWorkScreen(
     workspaceMaxGb: Int = 4, onWorkspaceMaxGb: (Int) -> Unit = {},
     tokenBudget: Long? = null, onTokenBudget: (Long?) -> Unit = {},
     showTaskCost: Boolean = false, onShowTaskCost: (Boolean) -> Unit = {},
+    screenControlMode: ScreenControlMode = ScreenControlMode.Virtual,
+    onScreenControlMode: (ScreenControlMode) -> Unit = {},
     deviceAccess: DeviceAccessSettings? = null,
     scrollState: ScrollState = rememberScrollState(),
 ) {
@@ -88,6 +91,24 @@ fun DuringWorkScreen(
             ) {
                 MikaSwitch(autonomous, onAutonomous, Modifier.testTag("work-autonomous"))
             }
+        }
+        GroupLabel(stringResource(R.string.screen_control_mode_title))
+        GroupCard(Modifier.focusHighlightTarget(SettingsFocusKey.SCREEN_CONTROL_MODE)) {
+            RadioRow(
+                title = stringResource(R.string.screen_control_mode_virtual),
+                subtitle = stringResource(R.string.screen_control_mode_virtual_sub),
+                selected = screenControlMode == ScreenControlMode.Virtual,
+                first = true,
+                onClick = { onScreenControlMode(ScreenControlMode.Virtual) },
+                modifier = Modifier.testTag("work-mode-virtual"),
+            )
+            RadioRow(
+                title = stringResource(R.string.screen_control_mode_foreground),
+                subtitle = stringResource(R.string.screen_control_mode_foreground_sub),
+                selected = screenControlMode == ScreenControlMode.Foreground,
+                onClick = { onScreenControlMode(ScreenControlMode.Foreground) },
+                modifier = Modifier.testTag("work-mode-foreground"),
+            )
         }
         GroupCard {
             ListRow(

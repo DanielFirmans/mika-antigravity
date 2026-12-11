@@ -81,7 +81,7 @@ class HoldToTalk(private val clock: () -> Long, private val maxMs: Long = 60_000
         if (cancel != s.cancelArmed || sending != s.sendArmed) _state.value = s.copy(cancelArmed = cancel, sendArmed = sending)
     }
 
-    fun release() {
+    fun release(ignoreMin: Boolean = false) {
         val s = _state.value as? State.Listening ?: return
         if (released) return
         val early = pending
@@ -95,7 +95,7 @@ class HoldToTalk(private val clock: () -> Long, private val maxMs: Long = 60_000
                 _state.value = State.Idle
             }
             // 按得太短多半是误触:不去转(服务商的还要花额度),当没听清
-            clock() - startedAt < minMs -> {
+            !ignoreMin && clock() - startedAt < minMs -> {
                 current?.cancel()
                 session = null
                 pending = null
