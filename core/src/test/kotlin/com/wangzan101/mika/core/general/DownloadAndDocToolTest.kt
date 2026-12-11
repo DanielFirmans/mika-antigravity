@@ -69,14 +69,14 @@ class DownloadAndDocToolTest {
         }
 
         val d = toolDispatcher(FakeScreen(), docFinder = port)
-        assertTrue(d.offeredNow().any { it.name == "find_documents" })
+        assertTrue(d.offeredNow().any { it.name == "doc_search" })
 
-        val res = d.execute(Part.ToolCall("d1", "find_documents", """{"query":"kontrak","category":"document"}"""), ActionPass()).content
+        val res = d.execute(Part.ToolCall("d1", "doc_search", """{"query":"kontrak","category":"document"}"""), ActionPass()).content
         assertEquals("true", res["ok"]?.jsonPrimitive?.content)
         assertEquals(1, res["items"]?.jsonArray?.size)
         assertEquals("kontrak.pdf", res["items"]?.jsonArray?.first()?.jsonObject?.get("name")?.jsonPrimitive?.content)
 
         val dOff = toolDispatcher(FakeScreen())
-        assertFalse(dOff.offeredNow().any { it.name == "find_documents" })
+        assertFalse(dOff.offeredNow().any { it.name == "doc_search" })
     }
 }

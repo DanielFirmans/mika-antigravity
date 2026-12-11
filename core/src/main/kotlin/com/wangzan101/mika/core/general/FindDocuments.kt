@@ -24,8 +24,8 @@ internal object FindDocuments : AgentTool {
     override val risk = Risk.Read
     override val offScreen = true
     override val def = ToolDef(
-        "find_documents",
-        Prompts.tool("find_documents"),
+        "doc_search",
+        Prompts.tool("doc_search"),
         mapOf(
             "query" to str("Filename, extension, or keyword substring to search (empty lists recent files)."),
             "category" to str("all (default), document, apk, archive, video, audio, or image.", listOf("all", "document", "apk", "archive", "video", "audio", "image")),
