@@ -102,7 +102,7 @@ internal fun DrawerShortcuts(
         ) {
             Text(
                 stringResource(R.string.drawer_shortcuts_header),
-                style = MikaType.Section,
+                style = MikaType.Label,
                 color = c.ink3,
                 modifier = Modifier.padding(start = 4.dp),
             )
@@ -222,7 +222,7 @@ private fun DrawerShortcutsCustomizeSheet(
                 item("hdr-selected") {
                     Text(
                         stringResource(R.string.drawer_shortcuts_active),
-                        style = MikaType.Section,
+                        style = MikaType.Label,
                         color = c.ink3,
                         modifier = Modifier.padding(vertical = 4.dp),
                     )
@@ -262,7 +262,7 @@ private fun DrawerShortcutsCustomizeSheet(
                         HorizontalDivider(Modifier.padding(vertical = 8.dp), color = c.hair.copy(alpha = 0.5f))
                         Text(
                             stringResource(R.string.drawer_shortcuts_available),
-                            style = MikaType.Section,
+                            style = MikaType.Label,
                             color = c.ink3,
                             modifier = Modifier.padding(bottom = 4.dp),
                         )

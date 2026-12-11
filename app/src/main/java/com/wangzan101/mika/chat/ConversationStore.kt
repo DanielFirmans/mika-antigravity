@@ -867,6 +867,7 @@ class ConversationStore(
         }
         ConversationSettings(main, str(o, "effort")?.takeIf(String::isNotEmpty))
     }.getOrDefault(ConversationSettings())
+    }
 
     /**
      * 改这个对话下一次任务的运行设置；默认设置删掉旁文件，不留下空文件。

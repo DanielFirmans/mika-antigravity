@@ -222,7 +222,7 @@ internal fun GhostModeBannerPill(
                 Box(
                     Modifier
                         .clip(CircleShape)
-                        .background(c.surface2)
+                        .background(c.fill)
                         .clickable(onClickLabel = stringResource(R.string.ghost_exit), onClick = onExit)
                         .padding(horizontal = 8.dp, vertical = 3.dp)
                         .testTag("chat-ghost-exit"),

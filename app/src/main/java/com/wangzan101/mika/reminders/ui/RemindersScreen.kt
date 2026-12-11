@@ -197,7 +197,7 @@ fun RemindersScreen(onBack: () -> Unit) {
                         title = item.title,
                         subtitle = subtitle,
                         first = idx == 0,
-                        iconTint = if (item.priority == ReminderPriority.FullScreenAlarm && item.enabled) MikaTheme.colors.accent else null,
+                        tone = if (item.priority == ReminderPriority.FullScreenAlarm && item.enabled) TileTone.Accent else TileTone.Neutral,
                         onClick = { acting = item },
                         modifier = Modifier.testTag("reminder-row-$idx"),
                     ) {
@@ -332,7 +332,7 @@ private fun ReminderEditorDialog(
                     maxLines = 3,
                 )
 
-                Text(stringResource(R.string.reminders_when_label), style = MikaType.Section, color = c.ink3)
+                Text(stringResource(R.string.reminders_when_label), style = MikaType.Label, color = c.ink3)
                 Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                     val zdt = Instant.ofEpochMilli(triggerAtMs).atZone(ZoneId.systemDefault())
                     val dateStr = DateTimeFormatter.ofLocalizedDate(FormatStyle.MEDIUM).withLocale(uiLocale()).format(zdt)
@@ -377,7 +377,7 @@ private fun ReminderEditorDialog(
                     }
                 }
 
-                Text(stringResource(R.string.reminders_mode_label), style = MikaType.Section, color = c.ink3)
+                Text(stringResource(R.string.reminders_mode_label), style = MikaType.Label, color = c.ink3)
                 Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                     ModeCard(
                         selected = priority == ReminderPriority.Notification,
@@ -397,7 +397,7 @@ private fun ReminderEditorDialog(
                     )
                 }
 
-                Text(stringResource(R.string.reminders_repeat_label), style = MikaType.Section, color = c.ink3)
+                Text(stringResource(R.string.reminders_repeat_label), style = MikaType.Label, color = c.ink3)
                 FlowRow(horizontalArrangement = Arrangement.spacedBy(6.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
                     ReminderRepeat.entries.forEach { rep ->
                         val active = repeat == rep

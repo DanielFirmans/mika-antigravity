@@ -773,7 +773,7 @@ class MikaApp : Application(), WebOwner, SandboxOwner, TaskEnvironment.Owner, Ph
                         val pureGhost = conversations.ghostMode(id) == com.wangzan101.mika.chat.GhostMode.Pure
                         val systemPrompt = com.wangzan101.mika.core.frontdesk.DeskPrompt.user(
                             spoken = false,
-                            persona = if (pureGhost) null else com.wangzan101.mika.frontdesk.deskPersona(app),
+                            persona = if (pureGhost) com.wangzan101.mika.core.frontdesk.DeskPersona() else com.wangzan101.mika.frontdesk.deskPersona(app),
                             toolIndex = com.wangzan101.mika.core.assembly.DeskToolIndex.text,
                         )
                         val toolSpecs = com.wangzan101.mika.core.frontdesk.DeskTools.specs(com.wangzan101.mika.core.frontdesk.DeskToolSet.User)
