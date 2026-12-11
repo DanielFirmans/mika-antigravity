@@ -54,9 +54,18 @@ internal object ManageFinance : AgentTool {
         val port = ctx.config.finance ?: return ToolExecution(okObj { put("ok", false); put("reason", "unavailable") })
         val op = a.str("op") ?: "summary"
         return when (op) {
-            "summary" -> ToolExecution(okObj { put("ok", true); put("summary", port.summary()) })
-            "list_cards" -> ToolExecution(okObj { put("ok", true); put("cards", port.listCards()) })
-            "portfolio" -> ToolExecution(okObj { put("ok", true); put("portfolio", port.portfolio()) })
+            "summary" -> {
+                val summary = port.summary()
+                ToolExecution(okObj { put("ok", true); put("summary", summary) })
+            }
+            "list_cards" -> {
+                val cards = port.listCards()
+                ToolExecution(okObj { put("ok", true); put("cards", cards) })
+            }
+            "portfolio" -> {
+                val portfolio = port.portfolio()
+                ToolExecution(okObj { put("ok", true); put("portfolio", portfolio) })
+            }
             "log_tx" -> {
                 val amount = a.number("amount") ?: return ToolExecution(okObj { put("ok", false); put("reason", "missing_amount") })
                 val res = port.logTx(
