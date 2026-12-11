@@ -187,6 +187,9 @@ class MainActivity : ComponentActivity() {
     private var requestedOpenDownloads by mutableStateOf(false)
     private var requestedOpenTranslate by mutableStateOf(false)
     private var requestedOpenDocFinder by mutableStateOf(false)
+    private var requestedOpenFinance by mutableStateOf(false)
+    private var requestedOpenToolkit by mutableStateOf(false)
+    private var requestedOpenSnapAct by mutableStateOf(false)
     private var appLocked by mutableStateOf(false)
     private var backgroundedAtMs: Long = 0L
     private var requestedSharedDraft by mutableStateOf<SharedDraftRequest?>(null)
@@ -279,6 +282,12 @@ class MainActivity : ComponentActivity() {
                         onTranslateOpened = { requestedOpenTranslate = false },
                         openDocFinder = requestedOpenDocFinder,
                         onDocFinderOpened = { requestedOpenDocFinder = false },
+                        openFinance = requestedOpenFinance,
+                        onFinanceOpened = { requestedOpenFinance = false },
+                        openToolkit = requestedOpenToolkit,
+                        onToolkitOpened = { requestedOpenToolkit = false },
+                        openSnapAct = requestedOpenSnapAct,
+                        onSnapActOpened = { requestedOpenSnapAct = false },
                     )
                     if (appLocked) {
                         BiometricLockGate(
@@ -566,6 +575,18 @@ class MainActivity : ComponentActivity() {
             requestedOpenDocFinder = true
             intent.removeExtra(EXTRA_OPEN_DOC_FINDER)
         }
+        if (intent.getBooleanExtra(EXTRA_OPEN_FINANCE, false)) {
+            requestedOpenFinance = true
+            intent.removeExtra(EXTRA_OPEN_FINANCE)
+        }
+        if (intent.getBooleanExtra(EXTRA_OPEN_TOOLKIT, false)) {
+            requestedOpenToolkit = true
+            intent.removeExtra(EXTRA_OPEN_TOOLKIT)
+        }
+        if (intent.getBooleanExtra(EXTRA_OPEN_SNAP_ACT, false)) {
+            requestedOpenSnapAct = true
+            intent.removeExtra(EXTRA_OPEN_SNAP_ACT)
+        }
     }
 
     companion object {
@@ -587,6 +608,9 @@ class MainActivity : ComponentActivity() {
         const val EXTRA_OPEN_DOWNLOADS = "open_downloads"
         const val EXTRA_OPEN_TRANSLATE = "open_translate"
         const val EXTRA_OPEN_DOC_FINDER = "open_doc_finder"
+        const val EXTRA_OPEN_FINANCE = "open_finance"
+        const val EXTRA_OPEN_TOOLKIT = "open_toolkit"
+        const val EXTRA_OPEN_SNAP_ACT = "open_snap_act"
         private const val STATE_SHARE_IN_CURRENT = "share_in_current"
         private const val STATE_SHARE_HANDLED = "share_handled"
         private const val STATE_VERIFIED_SHARE_URIS = "verified_share_uris"
@@ -671,6 +695,12 @@ private fun MikaRoot(
     onTranslateOpened: () -> Unit = {},
     openDocFinder: Boolean = false,
     onDocFinderOpened: () -> Unit = {},
+    openFinance: Boolean = false,
+    onFinanceOpened: () -> Unit = {},
+    openToolkit: Boolean = false,
+    onToolkitOpened: () -> Unit = {},
+    openSnapAct: Boolean = false,
+    onSnapActOpened: () -> Unit = {},
 ) {
     val context = LocalContext.current
     var focusedCallHistoryId by remember { mutableStateOf<String?>(null) }
@@ -909,6 +939,24 @@ private fun MikaRoot(
             onDocFinderOpened()
         }
     }
+    LaunchedEffect(openFinance) {
+        if (openFinance) {
+            nav.push(Route.Finance)
+            onFinanceOpened()
+        }
+    }
+    LaunchedEffect(openToolkit) {
+        if (openToolkit) {
+            nav.push(Route.Toolkit)
+            onToolkitOpened()
+        }
+    }
+    LaunchedEffect(openSnapAct) {
+        if (openSnapAct) {
+            nav.push(Route.SnapAct)
+            onSnapActOpened()
+        }
+    }
     // 第一次打开:欢迎 → 配置模型 → 手机操作;配过模型的跳过前两步,手机操作已就绪或看过引导的跳过最后一步
     val onboardingState = remember { OnboardingState(context) }
     fun onboardingInputs() = Onboarding.Inputs(
@@ -1082,6 +1130,8 @@ private fun MikaRoot(
                 onOpenDownloads = { nav.push(Route.Downloads) },
                 onOpenScreenTranslate = { nav.push(Route.ScreenTranslate) },
                 onOpenDocFinder = { nav.push(Route.DocFinder) },
+                onOpenFinance = { nav.push(Route.Finance) },
+                onOpenToolkit = { nav.push(Route.Toolkit) },
                 onOpenModelRoute = { route ->
                     nav.push(when (route) {
                         SettingsModelRoute.Usage -> Route.Usage
@@ -1108,6 +1158,79 @@ private fun MikaRoot(
                 onBack = back,
                 onAskMikaAboutFile = { doc ->
                     val prompt = context.getString(R.string.docfinder_ask_mika_prompt, doc.name, doc.path)
+                    if (app.chat.openSharedDraft(SharedDraft("", prompt), inCurrentConversation = false)) nav.reset()
+                },
+            )
+        }
+        Route.Finance -> com.wangzan101.mika.ui.components.PlainListTheme {
+            com.wangzan101.mika.finance.ui.FinanceScreen(onBack = back)
+        }
+        Route.Toolkit -> com.wangzan101.mika.ui.components.PlainListTheme {
+            com.wangzan101.mika.toolkit.ui.ToolkitHubScreen(
+                onBack = back,
+                onOpenEmail = { nav.push(Route.Email) },
+                onOpenSnapAct = { nav.push(Route.SnapAct) },
+                onOpenScanner = { nav.push(Route.Scanner) },
+                onOpenContacts = { nav.push(Route.ContactDrafter) },
+                onOpenScreenTime = { nav.push(Route.ScreenTime) },
+                onOpenDigest = { nav.push(Route.NotifDigest) },
+                onOpenBriefing = { nav.push(Route.Briefing) },
+                onOpenFinance = { nav.push(Route.Finance) },
+            )
+        }
+        Route.Email -> com.wangzan101.mika.ui.components.PlainListTheme {
+            com.wangzan101.mika.toolkit.ui.EmailScreen(
+                onBack = back,
+                onAskMika = { prompt ->
+                    if (app.chat.openSharedDraft(SharedDraft("", prompt), inCurrentConversation = false)) nav.reset()
+                },
+            )
+        }
+        Route.SnapAct -> com.wangzan101.mika.ui.components.PlainListTheme {
+            com.wangzan101.mika.toolkit.ui.SnapActAndClipboardScreen(
+                onBack = back,
+                initialTab = 0,
+                onOpenFinance = { nav.push(Route.Finance) },
+                onOpenReminders = { nav.push(Route.Reminders) },
+                onOpenDownloads = { nav.push(Route.Downloads) },
+                onOpenEmail = { nav.push(Route.Email) },
+                onAskMika = { prompt ->
+                    if (app.chat.openSharedDraft(SharedDraft("", prompt), inCurrentConversation = false)) nav.reset()
+                },
+            )
+        }
+        Route.Scanner -> com.wangzan101.mika.ui.components.PlainListTheme {
+            com.wangzan101.mika.toolkit.ui.ScannerAndContactsScreen(
+                onBack = back,
+                initialTab = 0,
+                onAskMika = { prompt ->
+                    if (app.chat.openSharedDraft(SharedDraft("", prompt), inCurrentConversation = false)) nav.reset()
+                },
+            )
+        }
+        Route.ContactDrafter -> com.wangzan101.mika.ui.components.PlainListTheme {
+            com.wangzan101.mika.toolkit.ui.ScannerAndContactsScreen(
+                onBack = back,
+                initialTab = 1,
+                onAskMika = { prompt ->
+                    if (app.chat.openSharedDraft(SharedDraft("", prompt), inCurrentConversation = false)) nav.reset()
+                },
+            )
+        }
+        Route.ScreenTime -> com.wangzan101.mika.ui.components.PlainListTheme {
+            com.wangzan101.mika.toolkit.ui.ScreenTimeAndDigestScreen(
+                onBack = back,
+                initialTab = 0,
+                onAskMika = { prompt ->
+                    if (app.chat.openSharedDraft(SharedDraft("", prompt), inCurrentConversation = false)) nav.reset()
+                },
+            )
+        }
+        Route.NotifDigest -> com.wangzan101.mika.ui.components.PlainListTheme {
+            com.wangzan101.mika.toolkit.ui.ScreenTimeAndDigestScreen(
+                onBack = back,
+                initialTab = 1,
+                onAskMika = { prompt ->
                     if (app.chat.openSharedDraft(SharedDraft("", prompt), inCurrentConversation = false)) nav.reset()
                 },
             )
@@ -1324,6 +1447,8 @@ private fun MikaRoot(
                 onDownloads = { openFromSidebar(Route.Downloads) },
                 onScreenTranslate = { openFromSidebar(Route.ScreenTranslate) },
                 onDocFinder = { openFromSidebar(Route.DocFinder) },
+                onFinance = { openFromSidebar(Route.Finance) },
+                onToolkit = { openFromSidebar(Route.Toolkit) },
                 frames = if (nav.current == Route.Chat) app.taskState.frames else null,
                 operationRun = app.taskState::run,
                 chatActive = nav.current == Route.Chat || nav.current == Route.Personal,

@@ -163,6 +163,8 @@ fun SettingsScreen(
     onOpenDownloads: () -> Unit = {},
     onOpenScreenTranslate: () -> Unit = {},
     onOpenDocFinder: () -> Unit = {},
+    onOpenFinance: () -> Unit = {},
+    onOpenToolkit: () -> Unit = {},
 ) {
     val configs by store.configs.collectAsState()
     val roles by store.roles.collectAsState()
@@ -337,6 +339,8 @@ fun SettingsScreen(
             SettingsDestination.Downloads -> onOpenDownloads()
             SettingsDestination.ScreenTranslate -> onOpenScreenTranslate()
             SettingsDestination.DocFinder -> onOpenDocFinder()
+            SettingsDestination.Finance -> onOpenFinance()
+            SettingsDestination.Toolkit -> onOpenToolkit()
         }
     }
 
@@ -380,6 +384,8 @@ fun SettingsScreen(
             onOpenDownloads = onOpenDownloads,
             onOpenScreenTranslate = onOpenScreenTranslate,
             onOpenDocFinder = onOpenDocFinder,
+            onOpenFinance = onOpenFinance,
+            onOpenToolkit = onOpenToolkit,
             autoArchiveDays = autoArchiveDays,
             onOpenAutoArchive = { editingAutoArchive = true },
             onOpenMemory = onOpenMemory,
@@ -675,6 +681,8 @@ internal fun SettingsContent(
     onOpenDownloads: () -> Unit = {},
     onOpenScreenTranslate: () -> Unit = {},
     onOpenDocFinder: () -> Unit = {},
+    onOpenFinance: () -> Unit = {},
+    onOpenToolkit: () -> Unit = {},
     /** 自动归档:多久没有新消息的对话自动归档;0 表示关闭。 */
     autoArchiveDays: Int = 0,
     onOpenAutoArchive: () -> Unit = {},
@@ -743,6 +751,8 @@ internal fun SettingsContent(
                 }
             }
             ListRow(MikaIcons.Search, stringResource(R.string.docfinder_title), stringResource(R.string.docfinder_settings_sub), onClick = onOpenDocFinder) { RowChevron() }
+            ListRow(MikaIcons.Chart, stringResource(R.string.finance_title), stringResource(R.string.finance_settings_sub), onClick = onOpenFinance) { RowChevron() }
+            ListRow(MikaIcons.Apps, stringResource(R.string.tk_hub_title), stringResource(R.string.toolkit_settings_sub), onClick = onOpenToolkit) { RowChevron() }
             ListRow(MikaIcons.Clock, stringResource(R.string.drawer_plans), onClick = onOpenPlans) { RowChevron() }
             ListRow(MikaIcons.Paperclip, stringResource(R.string.file_library_title), onClick = onOpenFiles) { RowChevron() }
             ListRow(MikaIcons.Chats, stringResource(R.string.messaging_channels_title), onClick = onOpenMessagingChannels) {

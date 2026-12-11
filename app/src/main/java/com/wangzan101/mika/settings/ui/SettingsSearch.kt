@@ -29,6 +29,8 @@ internal sealed interface SettingsDestination {
     data object Downloads : SettingsDestination
     data object ScreenTranslate : SettingsDestination
     data object DocFinder : SettingsDestination
+    data object Finance : SettingsDestination
+    data object Toolkit : SettingsDestination
 }
 
 /** 只在某种能力或开关在时才出现的入口;和设置里对应那一行的显示条件一一对应。 */

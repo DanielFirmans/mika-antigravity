@@ -298,6 +298,38 @@ class MikaApp : Application(), WebOwner, SandboxOwner, TaskEnvironment.Owner, Ph
         com.wangzan101.mika.docfinder.DocumentFinderManager(this)
     }
 
+    /** Wave 3: Smart Finance / Wallet / Portfolio PnL + Assistant Productivity Toolkit. */
+    val finance: com.wangzan101.mika.finance.FinanceManager by lazy {
+        com.wangzan101.mika.finance.FinanceManager(this)
+    }
+    val notifDigest: com.wangzan101.mika.toolkit.NotificationDigestManager by lazy {
+        com.wangzan101.mika.toolkit.NotificationDigestManager(this)
+    }
+    val email: com.wangzan101.mika.toolkit.EmailConnectorManager by lazy {
+        com.wangzan101.mika.toolkit.EmailConnectorManager(this)
+    }
+    val deviceControl: com.wangzan101.mika.toolkit.DeviceControlManager by lazy {
+        com.wangzan101.mika.toolkit.DeviceControlManager(this)
+    }
+    val snapAct: com.wangzan101.mika.toolkit.SnapActEngine by lazy {
+        com.wangzan101.mika.toolkit.SnapActEngine(this)
+    }
+    val clipboard: com.wangzan101.mika.toolkit.ClipboardGuardianManager by lazy {
+        com.wangzan101.mika.toolkit.ClipboardGuardianManager(this)
+    }
+    val routines: com.wangzan101.mika.toolkit.SmartRoutinesManager by lazy {
+        com.wangzan101.mika.toolkit.SmartRoutinesManager(this)
+    }
+    val screenTime: com.wangzan101.mika.toolkit.ScreenTimeManager by lazy {
+        com.wangzan101.mika.toolkit.ScreenTimeManager(this)
+    }
+    val contactDrafter: com.wangzan101.mika.toolkit.ContactDrafterManager by lazy {
+        com.wangzan101.mika.toolkit.ContactDrafterManager(this)
+    }
+    val scanner: com.wangzan101.mika.toolkit.DocumentScannerManager by lazy {
+        com.wangzan101.mika.toolkit.DocumentScannerManager(this)
+    }
+
     /** 模型配置与 Key;建出的模型都套上计量,记到 [usage]。 */
     override val providers: ProviderStore by lazy {
         ProviderStore.create(this, usage, "Mika/${BuildConfig.VERSION_NAME}", usage::providerTokensToday,

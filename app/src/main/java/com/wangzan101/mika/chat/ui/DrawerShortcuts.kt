@@ -73,6 +73,8 @@ internal fun DrawerShortcuts(
     onDownloads: () -> Unit,
     onScreenTranslate: () -> Unit,
     onDocFinder: () -> Unit,
+    onFinance: () -> Unit = {},
+    onToolkit: () -> Unit = {},
     modifier: Modifier = Modifier,
 ) {
     val c = MikaTheme.colors
@@ -98,6 +100,8 @@ internal fun DrawerShortcuts(
         DrawerShortcutId.Downloads -> onDownloads()
         DrawerShortcutId.ScreenTranslate -> onScreenTranslate()
         DrawerShortcutId.DocFinder -> onDocFinder()
+        DrawerShortcutId.Finance -> onFinance()
+        DrawerShortcutId.Toolkit -> onToolkit()
     }
 
     Column(modifier.fillMaxWidth(), verticalArrangement = Arrangement.spacedBy(8.dp)) {
@@ -171,6 +175,8 @@ private fun shortcutIcon(id: DrawerShortcutId): ImageVector = when (id) {
     DrawerShortcutId.Downloads -> MikaIcons.Download
     DrawerShortcutId.ScreenTranslate -> MikaIcons.Globe
     DrawerShortcutId.DocFinder -> MikaIcons.Search
+    DrawerShortcutId.Finance -> MikaIcons.Chart
+    DrawerShortcutId.Toolkit -> MikaIcons.Apps
 }
 
 @Composable
@@ -191,6 +197,8 @@ private fun shortcutLabel(id: DrawerShortcutId, assistantNickname: String): Stri
     DrawerShortcutId.Downloads -> stringResource(R.string.downloads_short)
     DrawerShortcutId.ScreenTranslate -> stringResource(R.string.translate_short)
     DrawerShortcutId.DocFinder -> stringResource(R.string.docfinder_short)
+    DrawerShortcutId.Finance -> stringResource(R.string.finance_short)
+    DrawerShortcutId.Toolkit -> stringResource(R.string.toolkit_short)
 }
 
 @OptIn(ExperimentalMaterial3Api::class)

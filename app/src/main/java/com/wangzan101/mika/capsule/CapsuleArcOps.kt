@@ -221,7 +221,8 @@ internal fun CapsuleController.onArcItem(item: ArcItem) {
         LaunchEntry.Saved -> saved != null && CapsuleLauncher.savedAction(saved) == SavedAction.Fill
         LaunchEntry.Talk, LaunchEntry.VoiceCall, LaunchEntry.Teach, LaunchEntry.OpenMika, LaunchEntry.MiniApp,
         LaunchEntry.GhostChat, LaunchEntry.MeetingNotes, LaunchEntry.QuickCapture, LaunchEntry.Briefing, LaunchEntry.Reminders,
-        LaunchEntry.Downloads, LaunchEntry.ScreenTranslate, LaunchEntry.DocFinder -> false
+        LaunchEntry.Downloads, LaunchEntry.ScreenTranslate, LaunchEntry.DocFinder,
+        LaunchEntry.Finance, LaunchEntry.Toolkit, LaunchEntry.SnapAct -> false
     }
     // 先立起 launching:扇形一收起胶囊就要回来,这一下它得接着让开
     if (toCard) launching = true
@@ -260,6 +261,9 @@ internal fun CapsuleController.onArcItem(item: ArcItem) {
             LaunchEntry.Downloads -> openMainAction(com.wangzan101.mika.ui.MainActivity.EXTRA_OPEN_DOWNLOADS)
             LaunchEntry.ScreenTranslate -> openMainAction(com.wangzan101.mika.ui.MainActivity.EXTRA_OPEN_TRANSLATE)
             LaunchEntry.DocFinder -> openMainAction(com.wangzan101.mika.ui.MainActivity.EXTRA_OPEN_DOC_FINDER)
+            LaunchEntry.Finance -> openMainAction(com.wangzan101.mika.ui.MainActivity.EXTRA_OPEN_FINANCE)
+            LaunchEntry.Toolkit -> openMainAction(com.wangzan101.mika.ui.MainActivity.EXTRA_OPEN_TOOLKIT)
+            LaunchEntry.SnapAct -> openMainAction(com.wangzan101.mika.ui.MainActivity.EXTRA_OPEN_SNAP_ACT)
         }
     }
 }

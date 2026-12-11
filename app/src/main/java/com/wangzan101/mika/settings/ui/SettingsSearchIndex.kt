@@ -63,6 +63,8 @@ internal object SettingsSearchIndex {
         SettingsSearchEntry("downloads", SettingsDestination.Downloads, R.string.downloads_title, listOf(CAPABILITIES)),
         SettingsSearchEntry("screen_translate", SettingsDestination.ScreenTranslate, R.string.translate_title, listOf(CAPABILITIES)),
         SettingsSearchEntry("doc_finder", SettingsDestination.DocFinder, R.string.docfinder_title, listOf(CAPABILITIES)),
+        SettingsSearchEntry("finance", SettingsDestination.Finance, R.string.finance_title, listOf(CAPABILITIES)),
+        SettingsSearchEntry("toolkit", SettingsDestination.Toolkit, R.string.tk_hub_title, listOf(CAPABILITIES)),
         SettingsSearchEntry("files", SettingsDestination.Files, R.string.file_library_title, listOf(CAPABILITIES)),
         SettingsSearchEntry("miniapps", SettingsDestination.MiniApps, R.string.miniapp_flag_title, listOf(CAPABILITIES)),
         SettingsSearchEntry("messaging_channels", Page(SettingsPage.MessagingChannels), R.string.messaging_channels_title, listOf(CAPABILITIES)),

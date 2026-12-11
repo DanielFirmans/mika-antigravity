@@ -105,6 +105,8 @@ fun ChatWithDrawer(
     onDownloads: () -> Unit = {},
     onScreenTranslate: () -> Unit = {},
     onDocFinder: () -> Unit = {},
+    onFinance: () -> Unit = {},
+    onToolkit: () -> Unit = {},
     onSettings: () -> Unit,
     onAbout: () -> Unit = {},
     /** 有新版本:侧栏「关于 Mika」带小红点。 */
@@ -466,6 +468,8 @@ fun ChatWithDrawer(
                     onDownloads = { leave(onDownloads) },
                     onScreenTranslate = { leave(onScreenTranslate) },
                     onDocFinder = { leave(onDocFinder) },
+                    onFinance = { leave(onFinance) },
+                    onToolkit = { leave(onToolkit) },
                     onAbout = { leave(onAbout) },
                     aboutDot = updateAvailable,
                     onActions = { item, bounds -> if (item.id != null) acting = item to bounds },

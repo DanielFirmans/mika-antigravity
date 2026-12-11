@@ -88,6 +88,8 @@ fun ChatDrawer(
     onDownloads: () -> Unit = {},
     onScreenTranslate: () -> Unit = {},
     onDocFinder: () -> Unit = {},
+    onFinance: () -> Unit = {},
+    onToolkit: () -> Unit = {},
     onSettings: () -> Unit,
     onOpen: (DrawerConversation) -> Unit,
     onAbout: () -> Unit = {},
@@ -179,6 +181,8 @@ fun ChatDrawer(
                 onDownloads = onDownloads,
                 onScreenTranslate = onScreenTranslate,
                 onDocFinder = onDocFinder,
+                onFinance = onFinance,
+                onToolkit = onToolkit,
                 modifier = Modifier.padding(horizontal = 12.dp, vertical = 6.dp),
             )
             if (permanent) onShowScreen?.let {

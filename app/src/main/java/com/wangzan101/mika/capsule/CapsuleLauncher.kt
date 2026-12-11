@@ -11,7 +11,7 @@ import com.wangzan101.mika.settings.TaskTemplate
  * 点开胶囊后扇形里能放进固定四格的入口;[Saved] 是某一条常用任务、[MiniApp] 是某一个小应用(编号都在 [LaunchSlot.taskId])。
  * 只往后加:存下的写法按名字认,旧的写法照旧读得回。
  */
-enum class LaunchEntry { AskScreen, Talk, Type, Favorites, NewChat, VoiceCall, Teach, OpenMika, Saved, MiniApp, GhostChat, MeetingNotes, QuickCapture, Briefing, Reminders, Downloads, ScreenTranslate, DocFinder;
+enum class LaunchEntry { AskScreen, Talk, Type, Favorites, NewChat, VoiceCall, Teach, OpenMika, Saved, MiniApp, GhostChat, MeetingNotes, QuickCapture, Briefing, Reminders, Downloads, ScreenTranslate, DocFinder, Finance, Toolkit, SnapAct;
     /** 这一格要带编号([LaunchSlot.taskId]):常用任务、小应用。 */
     val hasId: Boolean get() = this == Saved || this == MiniApp
 }
@@ -216,6 +216,9 @@ object CapsuleLauncher {
         LaunchEntry.Downloads,
         LaunchEntry.ScreenTranslate,
         LaunchEntry.DocFinder,
+        LaunchEntry.Finance,
+        LaunchEntry.Toolkit,
+        LaunchEntry.SnapAct,
     ).map { LaunchSlot(it) }
 
     /**
@@ -282,5 +285,8 @@ object CapsuleLauncher {
         LaunchEntry.Downloads -> tr(R.string.downloads_short)
         LaunchEntry.ScreenTranslate -> tr(R.string.translate_short)
         LaunchEntry.DocFinder -> tr(R.string.docfinder_short)
+        LaunchEntry.Finance -> tr(R.string.finance_short)
+        LaunchEntry.Toolkit -> tr(R.string.toolkit_short)
+        LaunchEntry.SnapAct -> tr(R.string.snap_act_short)
     }
 }

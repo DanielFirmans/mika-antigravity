@@ -1,5 +1,6 @@
 package com.wangzan101.mika.proactive
 
+import android.app.Notification
 import android.service.notification.NotificationListenerService
 import android.service.notification.StatusBarNotification
 import com.wangzan101.mika.MikaApp
@@ -31,7 +32,7 @@ class NoticeListenerService : NotificationListenerService() {
         }
         // 没有运行时:原来是它看到没在看守就请系统解绑;现在只剩通知数据来源要不要连着这一条(要读登记,放到后台)
         app.appScope.launch(Dispatchers.IO) {
-            if (current === this@NoticeListenerService && !NoticeFeedListener.keepBound(app)) unbindQuietly()
+            if (current === this@NoticeListenerService && !NoticeFeedListener.keepBound(app) && !app.finance.state.value.bankNotifCaptureEnabled) unbindQuietly()
         }
     }
 
@@ -44,6 +45,13 @@ class NoticeListenerService : NotificationListenerService() {
     override fun onNotificationPosted(sbn: StatusBarNotification?, rankingMap: RankingMap?) {
         // 小应用的数据来源:只入队、在后台办,出什么错都吞掉,不耽误、不挡下面主动能力那一份
         if (sbn != null) runCatching { NoticeFeedDispatcher.post(this, sbn) }
+        if (sbn != null) runCatching {
+            val extras = sbn.notification?.extras
+            val title = extras?.getCharSequence(Notification.EXTRA_TITLE)?.toString().orEmpty()
+            val text = extras?.getCharSequence(Notification.EXTRA_TEXT)?.toString().orEmpty()
+            app.finance.onNotificationPosted(sbn.packageName, title, text)
+            app.notifDigest.recordNotification(sbn.packageName, title, text)
+        }
         if (sbn != null) runtimeOrNull()?.onPosted(sbn)
     }
 
