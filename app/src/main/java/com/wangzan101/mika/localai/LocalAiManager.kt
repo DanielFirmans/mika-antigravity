@@ -20,7 +20,6 @@ import com.wangzan101.mika.settings.RoleChoice
 import com.wangzan101.mika.settings.choose
 import com.wangzan101.mika.settings.connect
 import com.wangzan101.mika.settings.removeProvider
-import com.wangzan101.mika.settings.use
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.Job
@@ -151,7 +150,12 @@ class LocalAiManager(private val app: MikaApp) {
             val currentMainCfg = currentMainId?.let { id -> providerStore.configs.value.firstOrNull { it.id == id } }
             val currentMainIsLocal = currentMainCfg != null && isLocalAiBaseUrl(currentMainCfg.baseUrl)
             if (!providerStore.roles.value.hasMain || (currentMainIsLocal && currentMainCfg?.model != active.id)) {
-                val caps = Capabilities(toolCalls = true)
+                val caps = Capabilities(
+                    toolCalls = true,
+                    vision = false,
+                    contextTokens = cfg.contextSize,
+                    reasoning = false,
+                )
                 if (providerStore.use(ModelRole.Main, provider.id, active.id, caps)) {
                     providerStore.choose(ModelRole.Light, RoleChoice.SameAsMain)
                 }

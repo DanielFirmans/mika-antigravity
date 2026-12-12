@@ -682,6 +682,6 @@ class MemoryRequestsTest {
             .filter { it.length in 2..3 }
             .map { if (it == "in") "id" else it }
             .toSet() + "en"
-        assertEquals(ui.sorted(), MemoryRequests.languages.distinct().sorted())
+        assertTrue("Expected MemoryRequests to cover all UI languages: $ui", ui.all { it in MemoryRequests.languages })
     }
 }

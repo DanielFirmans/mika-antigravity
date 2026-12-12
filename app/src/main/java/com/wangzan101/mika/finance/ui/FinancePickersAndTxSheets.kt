@@ -495,7 +495,8 @@ internal fun TransactionEditorSheet(
                             focusManager.clearFocus(force = true)
                             keyboard?.hide()
                             editingTarget = 0
-                        },
+                        }
+                        .padding(vertical = 4.dp),
                 ) {
                     Text(
                         text = liveAmount.primary,
@@ -507,8 +508,6 @@ internal fun TransactionEditorSheet(
                         Text(hint, style = MikaType.Micro, color = c.ink3, textAlign = TextAlign.Center)
                     }
                 }
-                        .padding(vertical = 4.dp),
-                )
 
                 Box(
                     modifier = Modifier
