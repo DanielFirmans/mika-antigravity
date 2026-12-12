@@ -659,6 +659,15 @@ class FeatureFlags(private val prefs: SharedPreferences) {
         prefs.edit().putInt(CAPSULE_CARD_HEIGHT_DP, dp.coerceAtLeast(0)).apply()
     }
 
+    /** Keep expanded capsule card open when tapping/scrolling the underlying screen. */
+    fun capsuleKeepOpenOnOutside(): Boolean = prefs.getBoolean(CAPSULE_KEEP_OPEN_ON_OUTSIDE, false)
+
+    fun setCapsuleKeepOpenOnOutside(on: Boolean) {
+        prefs.edit().putBoolean(CAPSULE_KEEP_OPEN_ON_OUTSIDE, on).commit()
+    }
+
+    fun capsuleKeepOpenOnOutsideChanges(): Flow<Boolean> = booleanChanges(CAPSULE_KEEP_OPEN_ON_OUTSIDE, ::capsuleKeepOpenOnOutside)
+
     /** Chat composer voice input mode: Hold-to-talk (default) vs Gemini-style Tap-to-talk. */
     fun voiceInputMode(): VoiceInputMode = VoiceInputMode.parse(prefs.getString(VOICE_INPUT_MODE, null))
 
@@ -781,6 +790,7 @@ class FeatureFlags(private val prefs: SharedPreferences) {
         private const val CAPSULE_CARD_X = "capsule_card_x"
         private const val CAPSULE_CARD_WIDTH_DP = "capsule_card_width_dp"
         private const val CAPSULE_CARD_HEIGHT_DP = "capsule_card_height_dp"
+        private const val CAPSULE_KEEP_OPEN_ON_OUTSIDE = "capsule_keep_open_on_outside"
         private const val DRAWER_SHORTCUTS = "drawer_shortcuts"
         private const val VOICE_INPUT_MODE = "voice_input_mode"
         private const val SCREEN_CONTROL_MODE = "screen_control_mode"

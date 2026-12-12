@@ -52,15 +52,15 @@ class DeviceControlManager(private val app: MikaApp) {
         }
     }
 
-    fun isDndEnabled(): Boolean {
-        val nm = app.getSystemService(NotificationManager::class.java) ?: return false
-        return nm.currentInterruptionFilter != NotificationManager.INTERRUPTION_FILTER_ALL
-    }
+    fun isDndEnabled(): Boolean = runCatching {
+        val nm = app.getSystemService(NotificationManager::class.java) ?: return@runCatching false
+        nm.currentInterruptionFilter != NotificationManager.INTERRUPTION_FILTER_ALL
+    }.getOrDefault(false)
 
-    fun hasDndPermission(): Boolean {
-        val nm = app.getSystemService(NotificationManager::class.java) ?: return false
-        return nm.isNotificationPolicyAccessGranted
-    }
+    fun hasDndPermission(): Boolean = runCatching {
+        val nm = app.getSystemService(NotificationManager::class.java) ?: return@runCatching false
+        nm.isNotificationPolicyAccessGranted
+    }.getOrDefault(false)
 
     fun openDndPermissionSettings() {
         runCatching {
@@ -87,13 +87,13 @@ class DeviceControlManager(private val app: MikaApp) {
         }
     }
 
-    fun getVolumePercent(stream: String): Int {
-        val am = app.getSystemService(AudioManager::class.java) ?: return 50
+    fun getVolumePercent(stream: String): Int = runCatching {
+        val am = app.getSystemService(AudioManager::class.java) ?: return@runCatching 50
         val streamType = streamOf(stream)
         val cur = am.getStreamVolume(streamType)
         val max = am.getStreamMaxVolume(streamType).coerceAtLeast(1)
-        return ((cur.toFloat() / max) * 100f).roundToInt().coerceIn(0, 100)
-    }
+        ((cur.toFloat() / max) * 100f).roundToInt().coerceIn(0, 100)
+    }.getOrDefault(50)
 
     fun setVolumePercent(stream: String, percent: Int): QuickControlResult {
         val am = app.getSystemService(AudioManager::class.java)
@@ -136,7 +136,7 @@ class DeviceControlManager(private val app: MikaApp) {
         runCatching { context.startActivity(Intent(Settings.ACTION_DISPLAY_SETTINGS).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)) }
     }
 
-    fun hasWriteSettingsPermission(): Boolean = Settings.System.canWrite(app)
+    fun hasWriteSettingsPermission(): Boolean = runCatching { Settings.System.canWrite(app) }.getOrDefault(false)
 
     fun openWriteSettingsSettings() {
         runCatching {
@@ -148,7 +148,7 @@ class DeviceControlManager(private val app: MikaApp) {
 
     fun getBrightnessPercent(): Int = runCatching {
         val raw = Settings.System.getInt(app.contentResolver, Settings.System.SCREEN_BRIGHTNESS, 128)
-        ((raw.toFloat() / 255f) * 100f).roundToInt().coerceIn(0, 100)
+        ((raw.toFloat() / 255f) * 100f).roundToInt().coerceIn(1, 100)
     }.getOrDefault(50)
 
     fun setBrightnessPercent(percent: Int): QuickControlResult {

@@ -20,7 +20,6 @@ enum class DrawerShortcutId(val tag: String) {
     Screens("drawer-screens"),
     Downloads("drawer-downloads"),
     ScreenTranslate("drawer-translate"),
-    DocFinder("drawer-doc-finder"),
     Finance("drawer-finance"),
     Toolkit("drawer-toolkit"),
     DeepWork("drawer-deepwork"),

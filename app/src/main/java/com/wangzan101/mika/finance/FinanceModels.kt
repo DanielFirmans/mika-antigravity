@@ -197,6 +197,8 @@ data class PortfolioAsset(
     val priceChange24hPct: Double? = null,
     val manualPriceIdr: Double? = null,
     val priceUpdatedAtMs: Long = 0L,
+    val categoryGroup: String = "Portofolio",
+    val notes: String = "",
 ) {
     fun netQuantity(): Double = lots.sumOf { if (it.side == LotSide.Buy) it.quantity else -it.quantity }.coerceAtLeast(0.0)
 
@@ -298,12 +300,14 @@ data class FinancePersistedState(
     val recurringRules: List<RecurringRule> = emptyList(),
     val assets: List<PortfolioAsset> = emptyList(),
     val categories: List<String> = DEFAULT_CATEGORIES,
+    val assetCategories: List<String> = DEFAULT_ASSET_CATEGORIES,
     val pendingReviews: List<PendingReviewNotice> = emptyList(),
     val wishlist: List<WishlistItem> = emptyList(),
     val impulseThresholdIdr: Double = 300_000.0,
     val impulseSavedTotalIdr: Double = 0.0,
 ) {
     companion object {
+        val DEFAULT_ASSET_CATEGORIES = listOf("Portofolio", "Cash", "Crypto", "Emas", "Saham", "Reksadana")
         val DEFAULT_CATEGORIES = listOf(
             "Jajan",
             "Makan",

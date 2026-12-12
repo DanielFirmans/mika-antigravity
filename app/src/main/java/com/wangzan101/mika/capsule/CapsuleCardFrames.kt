@@ -9,12 +9,12 @@ import com.wangzan101.mika.chat.ui.KeptPageCopy
 import com.wangzan101.mika.R
 import com.wangzan101.mika.i18n.tr
 import android.graphics.Bitmap
+import android.graphics.Rect
 import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.Image
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
-import androidx.compose.foundation.gestures.detectDragGestures
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -34,11 +34,10 @@ import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.Icon
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.key
-import androidx.compose.runtime.mutableFloatStateOf
 import androidx.compose.runtime.remember
-import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
@@ -47,11 +46,10 @@ import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.StrokeCap
 import androidx.compose.ui.graphics.asImageBitmap
 import androidx.compose.ui.graphics.vector.ImageVector
-import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.layout.ContentScale
-import androidx.compose.ui.layout.onSizeChanged
+import androidx.compose.ui.layout.boundsInWindow
+import androidx.compose.ui.layout.onGloballyPositioned
 import androidx.compose.ui.platform.LocalConfiguration
-import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.collapse
@@ -87,12 +85,9 @@ import com.wangzan101.mika.ui.theme.MikaTheme
 @Composable
 internal fun CardFrame(height: Dp, fixed: Boolean = true, content: @Composable ColumnScope.() -> Unit) {
     val c = MikaTheme.colors
-    val density = LocalDensity.current.density
-    val resize = LocalCapsuleCardResize.current
+    val onResizeHandle = LocalCapsuleResizeHandle.current
     val customSize = LocalCapsuleCardCustomSize.current
     val effectiveWidth = cardWidth()
-    var measuredWidthDp by remember { mutableFloatStateOf(effectiveWidth.value) }
-    var measuredHeightDp by remember { mutableFloatStateOf(if (height != Dp.Unspecified) height.value else 360f) }
 
     val heightModifier = when {
         fixed -> Modifier.height(height)
@@ -100,61 +95,58 @@ internal fun CardFrame(height: Dp, fixed: Boolean = true, content: @Composable C
         else -> Modifier.heightIn(max = height)
     }
 
+    if (onResizeHandle != null) {
+        DisposableEffect(onResizeHandle) {
+            onDispose { onResizeHandle(null) }
+        }
+    }
+
     Box(
         Modifier
             .testTag("capsule-card")
             .width(effectiveWidth)
             .then(heightModifier)
-            .onSizeChanged {
-                measuredWidthDp = it.width / density
-                measuredHeightDp = it.height / density
-            }
             .glass(c, CardShape, need = false),
     ) {
         Column(
             modifier = (if (fixed) Modifier.fillMaxSize() else Modifier.fillMaxWidth()).padding(12.dp),
             content = content,
         )
-        if (resize != null) {
+        if (onResizeHandle != null) {
             Box(
                 Modifier
                     .align(Alignment.BottomEnd)
-                    .size(30.dp)
-                    .pointerInput(resize, density) {
-                        detectDragGestures(
-                            onDragStart = { resize.onStart(measuredWidthDp, measuredHeightDp) },
-                            onDrag = { change, dragAmount ->
-                                change.consume()
-                                resize.onDelta(dragAmount.x / density, dragAmount.y / density)
-                            },
-                            onDragEnd = { resize.onEnd() },
-                            onDragCancel = { resize.onEnd() },
-                        )
+                    .size(42.dp)
+                    .onGloballyPositioned { coords ->
+                        val b = coords.boundsInWindow()
+                        onResizeHandle(Rect(b.left.toInt(), b.top.toInt(), b.right.toInt(), b.bottom.toInt()))
                     }
                     .testTag("capsule-card-resize"),
                 contentAlignment = Alignment.BottomEnd,
             ) {
-                Canvas(Modifier.padding(end = 6.dp, bottom = 6.dp).size(10.dp)) {
-                    val stroke = 1.6.dp.toPx()
-                    val col = c.ink3.copy(alpha = 0.55f)
-                    drawLine(col, Offset(size.width * 0.35f, size.height), Offset(size.width, size.height * 0.35f), stroke, StrokeCap.Round)
-                    drawLine(col, Offset(size.width * 0.72f, size.height), Offset(size.width, size.height * 0.72f), stroke, StrokeCap.Round)
+                Canvas(Modifier.padding(end = 6.dp, bottom = 6.dp).size(12.dp)) {
+                    val stroke = 1.8.dp.toPx()
+                    val col = c.ink3.copy(alpha = 0.6f)
+                    drawLine(col, Offset(size.width * 0.28f, size.height), Offset(size.width, size.height * 0.28f), stroke, StrokeCap.Round)
+                    drawLine(col, Offset(size.width * 0.68f, size.height), Offset(size.width, size.height * 0.68f), stroke, StrokeCap.Round)
                 }
             }
         }
     }
 }
 
-/** 标题栏(按着它能拖卡片,见 [CapsuleCard] 的 onHandle):左边 Mika 图标,中间标题和状态,右边收起。 */
+/** 标题栏(按着它能拖卡片,见 [CapsuleCard] 的 onHandle):左边 Mika 图标,中间标题和状态,右边图钉、退出、收起。 */
 @Composable
 internal fun Header(title: String, sub: String, actions: CardActions, handle: Modifier) {
     val c = MikaTheme.colors
-    Row(handle.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(10.dp)) {
+    val keepOpen = LocalCapsuleKeepOpen.current
+    Row(handle.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
         MikaLogo(28.dp, corner = 14.dp)
         Column(Modifier.weight(1f).semantics(mergeDescendants = true) {}) {
             Text(title, style = Title, color = c.ink, maxLines = 1, overflow = TextOverflow.Ellipsis)
             Text(sub, style = Sub, color = c.ink3, maxLines = 1, overflow = TextOverflow.Ellipsis)
         }
+        PinButton(keepOpen, actions::toggleKeepOpen)
         IconButton(MikaIcons.Power, tr(R.string.quit_title), actions::askQuit)
         IconButton(MikaIcons.Close, CardCopy.COLLAPSE, actions::collapse)
     }
@@ -167,8 +159,9 @@ internal fun cardTitle(raw: String?): String = ScreenCopy.plain(raw.orEmpty()).l
 @Composable
 internal fun IdleHeader(card: CardView.Chat, actions: CardActions, handle: Modifier) {
     val c = MikaTheme.colors
+    val keepOpen = LocalCapsuleKeepOpen.current
     val continuing = !card.fresh && card.conversationId != null
-    Row(handle.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(10.dp)) {
+    Row(handle.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
         MikaLogo(28.dp, corner = 14.dp)
         Row(Modifier.weight(1f), verticalAlignment = Alignment.CenterVertically) {
             Text(
@@ -180,8 +173,27 @@ internal fun IdleHeader(card: CardView.Chat, actions: CardActions, handle: Modif
                 TextLink(if (continuing) CardCopy.NEW_CHAT else CardCopy.CONTINUE_LAST) { actions.freshChat(continuing) }
             }
         }
+        PinButton(keepOpen, actions::toggleKeepOpen)
         IconButton(MikaIcons.Power, tr(R.string.quit_title), actions::askQuit)
         IconButton(MikaIcons.Close, CardCopy.COLLAPSE, actions::collapse)
+    }
+}
+
+@Composable
+private fun PinButton(pinned: Boolean, onClick: () -> Unit) {
+    val c = MikaTheme.colors
+    val label = tr(R.string.capsule_keep_open_title)
+    Box(
+        Modifier
+            .size(30.dp)
+            .clip(MikaShapes.Pill)
+            .background(if (pinned) c.accentSoft else Color.Transparent)
+            .clickable(role = Role.Button, onClickLabel = label, onClick = onClick)
+            .semantics { contentDescription = label }
+            .testTag("capsule-card-pin"),
+        contentAlignment = Alignment.Center,
+    ) {
+        Icon(MikaIcons.Pin, null, Modifier.size(16.dp), tint = if (pinned) c.accent else c.ink3)
     }
 }
 

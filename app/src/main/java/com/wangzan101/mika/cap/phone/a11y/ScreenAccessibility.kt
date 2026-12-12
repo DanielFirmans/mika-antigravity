@@ -98,6 +98,13 @@ open class ScreenAccessibility : AccessibilityService() {
         if (event.eventType == AccessibilityEvent.TYPE_WINDOWS_CHANGED || event.eventType == AccessibilityEvent.TYPE_WINDOW_STATE_CHANGED) {
             windowGeneration.incrementAndGet()
         }
+        if (screenContentChanges.subscriptionCount.value > 0 &&
+            displayOf(event) == Display.DEFAULT_DISPLAY &&
+            event.packageName?.toString() != packageName &&
+            event.eventType in SCREEN_CONTENT_EVENTS
+        ) {
+            screenContentChanges.tryEmit(Unit)
+        }
         if (event.eventType == AccessibilityEvent.TYPE_WINDOW_STATE_CHANGED && splash != null && displayOf(event) == Display.DEFAULT_DISPLAY) splash?.onWindowState()
         val app = application as? com.wangzan101.mika.MikaApp
         // Do not copy local consent fields or privately filled code events into teaching/observers.
@@ -245,6 +252,9 @@ open class ScreenAccessibility : AccessibilityService() {
     /** 窗口变了的信号(见 [windowChanges]);通道跨服务实例保留。 */
     fun windowChanges(): Flow<Unit> = windowChanges
 
+    /** Emits when default display app content scrolls or transitions while Live Translate listens. */
+    fun screenContentChanges(): Flow<Unit> = screenContentChanges
+
     /**
      * 事件所在的屏。API 33 起事件自带屏号;更早的系统按事件的窗口号去各屏窗口里找,
      * 找不到(如没有窗口号的通知类事件)就丢弃。
@@ -281,6 +291,12 @@ open class ScreenAccessibility : AccessibilityService() {
         )
         /** 窗口变了(加上、拿掉、挪动,包括输入法弹出收起):只是个信号,订阅方自己去读窗口。 */
         private val windowChanges = MutableSharedFlow<Unit>(extraBufferCapacity = 1, onBufferOverflow = BufferOverflow.DROP_OLDEST)
+        private val screenContentChanges = MutableSharedFlow<Unit>(extraBufferCapacity = 1, onBufferOverflow = BufferOverflow.DROP_OLDEST)
+        private val SCREEN_CONTENT_EVENTS = setOf(
+            AccessibilityEvent.TYPE_VIEW_SCROLLED,
+            AccessibilityEvent.TYPE_WINDOW_STATE_CHANGED,
+            AccessibilityEvent.TYPE_WINDOW_CONTENT_CHANGED,
+        )
         private val windowGeneration = java.util.concurrent.atomic.AtomicLong()
 
         /** 窗口每加上、拿掉、换页一次就加一(任何屏上的都算);只用来判断「窗口自上次以来变没变」,值本身没有含义。 */

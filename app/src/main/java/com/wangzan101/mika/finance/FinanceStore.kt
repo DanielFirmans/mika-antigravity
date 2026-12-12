@@ -118,6 +118,12 @@ class FinanceStore(
         else cur.copy(categories = cur.categories + clean)
     }
 
+    fun addAssetCategory(name: String) = update { cur ->
+        val clean = name.trim()
+        if (clean.isEmpty() || clean in cur.assetCategories) cur
+        else cur.copy(assetCategories = cur.assetCategories + clean)
+    }
+
     fun upsertCard(card: WalletCard) = update { cur ->
         val exists = cur.cards.any { it.id == card.id }
         val next = if (exists) cur.cards.map { if (it.id == card.id) card else it } else cur.cards + card

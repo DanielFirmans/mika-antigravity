@@ -46,6 +46,7 @@ import com.wangzan101.mika.settings.ProviderStore
 import com.wangzan101.mika.settings.VoiceChoice
 import com.wangzan101.mika.voice.model.VoiceCatalogSnapshot
 import com.wangzan101.mika.settings.VoiceSettings
+import com.wangzan101.mika.ui.components.ButtonKind
 import com.wangzan101.mika.ui.components.FooterNote
 import com.wangzan101.mika.ui.components.GroupCard
 import com.wangzan101.mika.ui.components.ListRow
@@ -85,6 +86,7 @@ fun ModelSetupScreen(
     onOpenVoiceCatalog: (() -> Unit)? = null,
     onOpenCallMode: (() -> Unit)? = null,
     onOpenLocalAi: (() -> Unit)? = null,
+    onSkip: (() -> Unit)? = null,
 ) {
     val scope = rememberCoroutineScope()
     val context = LocalContext.current
@@ -185,6 +187,7 @@ fun ModelSetupScreen(
         openVoiceCatalog = onOpenVoiceCatalog, openCallMode = onOpenCallMode,
         openDecision = { openDecision = true }, openSignIn = { signInSheet = it },
         openLocalAi = onOpenLocalAi,
+        skip = onSkip,
         setReasoningEffort = vm::setReasoningEffort, setModelContext = vm::setModelContext,
     )
 
@@ -416,6 +419,7 @@ class ModelSetupActions(
     val openCallMode: (() -> Unit)? = null,
     val openDecision: (() -> Unit)? = null,
     val openLocalAi: (() -> Unit)? = null,
+    val skip: (() -> Unit)? = null,
     val next: () -> Unit = {},
     val openSignIn: (SignInKind) -> Unit = {},
     val openGroups: () -> Unit = {},
@@ -519,6 +523,14 @@ fun ModelSetupContent(
                 Column(Modifier.fillMaxWidth().padding(start = 16.dp, end = 16.dp, top = 8.dp, bottom = 12.dp)) {
                     ProgressDots(Onboarding.DOTS, Onboarding.dot(OnboardingStep.Model), Modifier.padding(bottom = 14.dp))
                     MikaButton(ModelSetupCopy.NEXT, actions.next, Modifier.fillMaxWidth().testTag("setup-next"), enabled = ui.canNext)
+                    actions.skip?.let { skip ->
+                        MikaButton(
+                            tr(R.string.onboarding_skip_login),
+                            skip,
+                            Modifier.fillMaxWidth().padding(top = 6.dp).testTag("setup-skip"),
+                            kind = ButtonKind.Text,
+                        )
+                    }
                 }
             }
         }

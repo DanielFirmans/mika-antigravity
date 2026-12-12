@@ -28,8 +28,26 @@ data class SmartRoutine(
 /**
  * 1-Click Smart Routines combining hardware toggles (DND, volume, torch) and Mika productivity actions.
  */
-class SmartRoutinesManager(private val app: MikaApp) {
-    private val file = File(File(app.filesDir, "toolkit"), "smart-routines.json")
+class SmartRoutinesManager(
+    toolkitDir: File,
+    private val executor: suspend (SmartRoutine) -> List<String> = { emptyList() },
+) {
+    constructor(app: MikaApp) : this(
+        toolkitDir = File(app.filesDir, "toolkit"),
+        executor = { routine ->
+            val logs = mutableListOf<String>()
+            routine.dndOn?.let { logs += app.deviceControl.setDnd(it).detail }
+            routine.mediaVolumePct?.let { logs += app.deviceControl.setVolumePercent("media", it).detail }
+            routine.ringVolumePct?.let { logs += app.deviceControl.setVolumePercent("ring", it).detail }
+            routine.torchOn?.let { logs += app.deviceControl.setTorch(it).detail }
+            if (routine.syncObsidian) {
+                app.obsidian.syncAll().onSuccess { count -> logs += "Obsidian synced ($count notes)" }
+            }
+            logs
+        },
+    )
+
+    private val file = File(toolkitDir, "smart-routines.json")
     private val json = Json { ignoreUnknownKeys = true; encodeDefaults = true }
     private val lock = Any()
     private val _routines = MutableStateFlow(load())
@@ -38,7 +56,7 @@ class SmartRoutinesManager(private val app: MikaApp) {
     private fun load(): List<SmartRoutine> {
         if (!file.isFile) {
             val defaults = defaultRoutines()
-            saveLocked(defaults)
+            writeFileLocked(defaults)
             return defaults
         }
         return runCatching {
@@ -116,20 +134,14 @@ class SmartRoutinesManager(private val app: MikaApp) {
         return rt
     }
 
-    suspend fun execute(routine: SmartRoutine): List<String> {
-        val logs = mutableListOf<String>()
-        routine.dndOn?.let { logs += app.deviceControl.setDnd(it).detail }
-        routine.mediaVolumePct?.let { logs += app.deviceControl.setVolumePercent("media", it).detail }
-        routine.ringVolumePct?.let { logs += app.deviceControl.setVolumePercent("ring", it).detail }
-        routine.torchOn?.let { logs += app.deviceControl.setTorch(it).detail }
-        if (routine.syncObsidian) {
-            app.obsidian.syncAll().onSuccess { count -> logs += "Obsidian synced ($count notes)" }
-        }
-        return logs
-    }
+    suspend fun execute(routine: SmartRoutine): List<String> = executor(routine)
 
     private fun saveLocked(list: List<SmartRoutine>) {
         _routines.value = list
+        writeFileLocked(list)
+    }
+
+    private fun writeFileLocked(list: List<SmartRoutine>) {
         runCatching {
             file.parentFile?.mkdirs()
             AtomicFiles.write(file, json.encodeToString(ListSerializer(SmartRoutine.serializer()), list), durable = false)

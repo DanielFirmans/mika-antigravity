@@ -110,7 +110,13 @@ internal fun CapsuleController.outside() {
     val v = view
     when {
         zoomed -> zoom(false)
-        expanded -> collapse()
+        expanded -> {
+            if (flags.capsuleKeepOpenOnOutside()) {
+                if (inputUi.open) closeInput()
+            } else {
+                collapse()
+            }
+        }
         v != null && CapsuleEdge.shouldTuckOnOutside(
             hideAtEdge = last?.hideAtEdge == true,
             edgeHidden = edgeHidden,

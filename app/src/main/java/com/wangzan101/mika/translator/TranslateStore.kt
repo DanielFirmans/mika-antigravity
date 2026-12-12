@@ -39,6 +39,29 @@ class TranslateStore(private val settingsDir: File) {
         it.copy(overlayStyle = style)
     }
 
+    fun setDisplayMode(mode: TranslateDisplayMode) = update {
+        it.copy(
+            displayMode = mode,
+            overlayStyle = if (mode == TranslateDisplayMode.FloatingPanel) {
+                TranslateOverlayStyle.FloatingPanel
+            } else {
+                TranslateOverlayStyle.CompactBadges
+            },
+        )
+    }
+
+    fun setFixedRegion(region: NormalizedRect?) = update {
+        it.copy(fixedRegion = region)
+    }
+
+    fun setOverlayOpacity(opacity: Float) = update {
+        it.copy(overlayOpacity = opacity.coerceIn(0.45f, 1.0f))
+    }
+
+    fun setLiveDebounceMs(debounceMs: Long) = update {
+        it.copy(liveDebounceMs = debounceMs.coerceIn(350L, 2500L))
+    }
+
     private fun update(transform: (TranslateConfig) -> TranslateConfig) {
         synchronized(lock) {
             val next = transform(_config.value)

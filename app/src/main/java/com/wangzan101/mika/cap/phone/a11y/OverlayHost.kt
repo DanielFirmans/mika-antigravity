@@ -377,6 +377,21 @@ class OverlayWindow internal constructor(
         update()
     }
 
+    /** Sets explicit pixel window bounds (or [WindowManager.LayoutParams.WRAP_CONTENT]) so 2D resize bypasses dialog width caps. */
+    fun setSize(width: Int, height: Int) {
+        if (!isOpen || (params.width == width && params.height == height)) return
+        params.width = width
+        params.height = height
+        update()
+    }
+
+    /** Sets a dedicated corner-drag listener ([drag]) triggered when touches begin inside window-local [handle]. */
+    fun resizable(drag: OverlayDrag?, handle: Rect? = null) {
+        if (!isOpen) return
+        frame.resizeDrag = drag
+        frame.resizeHandle = handle?.let(::Rect)
+    }
+
     /** 能接收键盘时(见 [setFocusable])用户按了返回键;输入法开着时返回键先收起输入法,不到这里。 */
     fun onBack(onBack: (() -> Unit)?) {
         if (isOpen) frame.onBack = onBack
@@ -556,6 +571,9 @@ internal class OverlayFrame(context: Context) : FrameLayout(context) {
     var onTouch: ((MotionEvent) -> Unit)? = null
     var drag: OverlayDrag? = null
     var handle: Rect? = null
+    var resizeDrag: OverlayDrag? = null
+    var resizeHandle: Rect? = null
+    private var activeDrag: OverlayDrag? = null
     private var hold: OverlayHold? = null
     private var holdMs = 400L
     private val slop = ViewConfiguration.get(context).scaledTouchSlop
@@ -602,6 +620,9 @@ internal class OverlayFrame(context: Context) : FrameLayout(context) {
         holding = false
         drag = null
         handle = null
+        resizeDrag = null
+        resizeHandle = null
+        activeDrag = null
         onResize = null
         onOutside = null
         onBack = null
@@ -639,12 +660,14 @@ internal class OverlayFrame(context: Context) : FrameLayout(context) {
     private fun track(e: MotionEvent): Boolean {
         if (ownCancel) return true
         val d = drag
+        val rd = resizeDrag
         val h = hold
-        if (d == null && h == null) {
+        if (d == null && rd == null && h == null) {
             timer.removeCallbacks(holdTimer)
             tracking = false
             dragging = false
             holding = false
+            activeDrag = null
             return false
         }
         when (e.actionMasked) {
@@ -653,12 +676,23 @@ internal class OverlayFrame(context: Context) : FrameLayout(context) {
                 downY = e.rawY
                 lastX = e.rawX
                 lastY = e.rawY
-                tracking = handle?.contains(e.x.toInt(), e.y.toInt()) ?: true
-                dragging = false
-                holding = false
-                gesture.down()
-                timer.removeCallbacks(holdTimer)
-                if (tracking && h != null) timer.postDelayed(holdTimer, holdMs)
+                val hitResize = rd != null && resizeHandle?.contains(e.x.toInt(), e.y.toInt()) == true
+                if (hitResize) {
+                    activeDrag = rd
+                    tracking = true
+                    dragging = false
+                    holding = false
+                    gesture.down()
+                    timer.removeCallbacks(holdTimer)
+                } else {
+                    activeDrag = d
+                    tracking = (d != null || h != null) && (handle?.contains(e.x.toInt(), e.y.toInt()) ?: true)
+                    dragging = false
+                    holding = false
+                    gesture.down()
+                    timer.removeCallbacks(holdTimer)
+                    if (tracking && h != null) timer.postDelayed(holdTimer, holdMs)
+                }
             }
             MotionEvent.ACTION_MOVE -> if (tracking) {
                 lastX = e.rawX
@@ -669,12 +703,13 @@ internal class OverlayFrame(context: Context) : FrameLayout(context) {
                     hold?.move(e.rawX, e.rawY)
                 } else if (gesture.move(hypot(dx, dy)) == HoldGesture.Kind.Drag) {
                     timer.removeCallbacks(holdTimer)
-                    if (d != null) {
+                    val curDrag = activeDrag
+                    if (curDrag != null) {
                         if (!dragging) {
                             dragging = true
-                            d.start()
+                            curDrag.start()
                         }
-                        d.move(dx, dy)
+                        curDrag.move(dx, dy)
                     }
                 }
             }
@@ -683,7 +718,8 @@ internal class OverlayFrame(context: Context) : FrameLayout(context) {
                 val up = e.actionMasked == MotionEvent.ACTION_UP
                 if (holding) {
                     if (up) hold?.end(e.rawX, e.rawY) else hold?.cancel()
-                } else if (dragging) d?.end(e.rawX - downX, e.rawY - downY)
+                } else if (dragging) activeDrag?.end(e.rawX - downX, e.rawY - downY)
+                activeDrag = null
                 tracking = false
                 dragging = false
                 holding = false

@@ -56,27 +56,4 @@ class DownloadAndDocToolTest {
         val missingUrl = d.execute(Part.ToolCall("c4", "manage_download", """{"op":"enqueue"}"""), ActionPass()).content
         assertEquals("false", missingUrl["ok"]?.jsonPrimitive?.content)
     }
-
-    @Test fun findDocumentsSearchesIndexedItems() = runTest {
-        val port = object : DocFinderPort {
-            override suspend fun search(query: DocSearchQuery) = DocSearchResult(
-                ok = true,
-                scannedCount = 42,
-                items = listOf(
-                    DocFileItem("kontrak.pdf", "/storage/emulated/0/Download/kontrak.pdf", "document", "pdf", 120_000L, 1700000000L, "Download"),
-                ).filter { query.query.isEmpty() || it.name.contains(query.query, ignoreCase = true) },
-            )
-        }
-
-        val d = toolDispatcher(FakeScreen(), docFinder = port)
-        assertTrue(d.offeredNow().any { it.name == "doc_search" })
-
-        val res = d.execute(Part.ToolCall("d1", "doc_search", """{"query":"kontrak","category":"document"}"""), ActionPass()).content
-        assertEquals("true", res["ok"]?.jsonPrimitive?.content)
-        assertEquals(1, res["items"]?.jsonArray?.size)
-        assertEquals("kontrak.pdf", res["items"]?.jsonArray?.first()?.jsonObject?.get("name")?.jsonPrimitive?.content)
-
-        val dOff = toolDispatcher(FakeScreen())
-        assertFalse(dOff.offeredNow().any { it.name == "doc_search" })
-    }
 }

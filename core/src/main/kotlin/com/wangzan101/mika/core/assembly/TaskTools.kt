@@ -207,7 +207,6 @@ fun toolDispatcher(
     /** 下载别人分享的技能;给了才提供 skill_import。 */
     skillFetch: com.wangzan101.mika.core.learn.skills.SkillFetch? = null,
     downloads: com.wangzan101.mika.core.general.DownloadPort? = null,
-    docFinder: com.wangzan101.mika.core.general.DocFinderPort? = null,
     finance: com.wangzan101.mika.core.general.FinancePort? = null,
     email: com.wangzan101.mika.core.general.EmailPort? = null,
     quickControl: com.wangzan101.mika.core.general.QuickControlPort? = null,
@@ -222,7 +221,7 @@ fun toolDispatcher(
     }?.let { com.wangzan101.mika.core.cap.sandbox.WorkspaceScreenshots(it, workspace) }
     val config = ToolConfig(visionEnabled, skills, recordFrames, vision, inlineScreen, adaptiveVision, memory, profile, utterances, memoryReadOnly, conversationId,
         imageOps, scheduleTrigger, scheduleAdmin, reminders, runSpec, childHost, userScreens, personalSkills, selfConfig, runRecords, webSearch, self, selfOperate,
-        screenshotStore?.let { store -> { path, png -> store.save(path, png) } }, taskMemory = taskMemory, notices = notices, skillFetch = skillFetch, webFetch = webFetch, downloads = downloads, docFinder = docFinder, finance = finance, email = email, quickControl = quickControl, habits = habits)
+        screenshotStore?.let { store -> { path, png -> store.save(path, png) } }, taskMemory = taskMemory, notices = notices, skillFetch = skillFetch, webFetch = webFetch, downloads = downloads, finance = finance, email = email, quickControl = quickControl, habits = habits)
     val providers: List<CapabilityProvider> = listOf(
         object : CapabilityProvider {
             override val id = PHONE

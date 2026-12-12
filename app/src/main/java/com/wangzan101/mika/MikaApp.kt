@@ -287,15 +287,12 @@ class MikaApp : Application(), WebOwner, SandboxOwner, TaskEnvironment.Owner, Ph
         com.wangzan101.mika.reminders.ReminderManager(this)
     }
 
-    /** Wave 2: Prism universal download manager, 2-mode live screen translation, and smart doc finder. */
+    /** Wave 2: Prism universal download manager and live screen translation. */
     val downloads: com.wangzan101.mika.downloads.UniversalDownloadManager by lazy {
         com.wangzan101.mika.downloads.UniversalDownloadManager(this)
     }
     val translator: com.wangzan101.mika.translator.ScreenTranslateManager by lazy {
         com.wangzan101.mika.translator.ScreenTranslateManager(this)
-    }
-    val docFinder: com.wangzan101.mika.docfinder.DocumentFinderManager by lazy {
-        com.wangzan101.mika.docfinder.DocumentFinderManager(this)
     }
 
     /** Wave 3: Smart Finance / Wallet / Portfolio PnL + Assistant Productivity Toolkit. */

@@ -2,7 +2,11 @@ package com.wangzan101.mika.about.ui
 
 import androidx.compose.foundation.layout.RowScope
 import androidx.compose.ui.res.stringResource
+import android.app.Application
+import android.content.ClipData
+import android.content.ClipboardManager
 import android.widget.Toast
+import com.wangzan101.mika.diag.CrashGuard
 import androidx.compose.foundation.Image
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
@@ -155,9 +159,29 @@ fun AboutScreen(
             }
             ListRow(MikaIcons.Lines, AboutCopy.CHANGELOG, onClick = { sheet = AboutSheet.Changelog }) { RowChevron() }
         }
+        val latestCrash = remember(context) {
+            (context.applicationContext as? Application)?.let { app ->
+                runCatching { CrashGuard.records(app).list().firstOrNull() }.getOrNull()
+            }
+        }
         GroupCard {
             ListRow(MikaIcons.Code, AboutCopy.REPO, first = true, onClick = { onOpenUrl(MikaLinks.REPO) }) { RowChevron() }
             ListRow(MikaIcons.Book, AboutCopy.GUIDE, onClick = { onOpenUrl(MikaLinks.README) }) { RowChevron() }
+            ListRow(
+                MikaIcons.Bug,
+                stringResource(R.string.about_copy_last_crash),
+                subtitle = latestCrash?.headline?.takeIf { it.isNotBlank() } ?: stringResource(R.string.about_no_crash_log),
+                onClick = {
+                    val content = latestCrash?.let { runCatching { it.file.readText() }.getOrNull() }?.takeIf { it.isNotBlank() }
+                    if (content == null) {
+                        Toast.makeText(context, R.string.about_no_crash_log, Toast.LENGTH_SHORT).show()
+                    } else {
+                        val cm = context.getSystemService(ClipboardManager::class.java)
+                        cm?.setPrimaryClip(ClipData.newPlainText("Mika Crash Log", content))
+                        Toast.makeText(context, R.string.about_crash_log_copied, Toast.LENGTH_SHORT).show()
+                    }
+                },
+            ) { RowChevron() }
         }
 
         Row(

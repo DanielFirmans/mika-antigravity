@@ -312,6 +312,31 @@ object MikaIcons {
     val Letter = stroke("letter", "M5.5 6 h13", "M12 6 v13", "M8.5 19 h7")
     /** 区域截图:撤销上一步。 */
     val Undo = stroke("undo", "M4.5 10 h10.5 a5 5 0 1 1 0 10 H8", "M8 6 L4 10 l4 4")
+    /** Briefcase: Finance Assets tab. */
+    val Briefcase = stroke(
+        "briefcase",
+        "M4 7.5 h16 a1.5 1.5 0 0 1 1.5 1.5 v9.5 a1.5 1.5 0 0 1 -1.5 1.5 H4 a1.5 1.5 0 0 1 -1.5 -1.5 V9 a1.5 1.5 0 0 1 1.5 -1.5 z",
+        "M8.5 7.5 V5.5 a1.5 1.5 0 0 1 1.5 -1.5 h4 a1.5 1.5 0 0 1 1.5 1.5 v2",
+        "M2.5 12.5 h19",
+    )
+    /** Shopping cart: Finance Spending tab. */
+    val ShoppingCart = stroke(
+        "shopping-cart",
+        "M3 4 h2.5 l2.2 9.5 h10.3 l2 -6.5 H7.2",
+        "M9.5 19 a1.3 1.3 0 1 0 0 .01 M17 19 a1.3 1.3 0 1 0 0 .01",
+    )
+    /** Credit card: Finance Wallet tab. */
+    val CreditCard = stroke(
+        "credit-card",
+        "M3.5 6 h17 a1.5 1.5 0 0 1 1.5 1.5 v9 a1.5 1.5 0 0 1 -1.5 1.5 h-17 A1.5 1.5 0 0 1 2 16.5 v-9 A1.5 1.5 0 0 1 3.5 6 z",
+        "M2 10.5 h20 M6 14.5 h3.5",
+    )
+    /** Vertical swap arrows: Balance transfer & Tx type switcher. */
+    val SwapVert = stroke(
+        "swap-vert",
+        "M8 4 v13 M5 14 l3 3 l3 -3",
+        "M16 20 V7 M13 10 l3 -3 l3 3",
+    )
     /** 实心:感叹号。 */
     val Exclaim = filled(
         "exclaim", "M12 4.5 a1.5 1.5 0 0 1 1.5 1.5 v7.5 a1.5 1.5 0 0 1 -3 0 V6 A1.5 1.5 0 0 1 12 4.5 z",

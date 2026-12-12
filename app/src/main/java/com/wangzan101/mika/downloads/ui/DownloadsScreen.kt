@@ -78,6 +78,7 @@ fun DownloadsScreen(onBack: () -> Unit) {
     val app = context.applicationContext as MikaApp
     val manager = remember { app.downloads }
     val state by manager.state.collectAsState()
+    val telemetryMap by manager.telemetry.collectAsState()
     val scope = rememberCoroutineScope()
     var urlInput by remember { mutableStateOf("") }
     var filenameInput by remember { mutableStateOf("") }
@@ -86,6 +87,7 @@ fun DownloadsScreen(onBack: () -> Unit) {
     var clipboardUrl by remember { mutableStateOf<String?>(null) }
     var filter by remember { mutableStateOf(DownloadFilter.All) }
     var openNotice by remember { mutableStateOf<String?>(null) }
+    var inspectedId by remember { mutableStateOf<String?>(null) }
 
     LaunchedEffect(Unit) {
         clipboardUrl = readClipboardUrl(context)
@@ -402,6 +404,7 @@ fun DownloadsScreen(onBack: () -> Unit) {
                 filtered.forEach { item ->
                     DownloadItemCard(
                         item = item,
+                        onInspect = { inspectedId = item.id },
                         onPause = { manager.pause(item.id) },
                         onResume = { manager.resume(item.id) },
                         onCancel = { manager.cancel(item.id) },
@@ -418,11 +421,32 @@ fun DownloadsScreen(onBack: () -> Unit) {
         }
         Spacer(Modifier.height(24.dp))
     }
+
+    inspectedId?.let { id ->
+        state.items.firstOrNull { it.id == id }?.let { inspectedItem ->
+            PrismDownloadInspectorSheet(
+                item = inspectedItem,
+                telemetry = telemetryMap[id],
+                config = state.config,
+                onDismiss = { inspectedId = null },
+                onPause = { manager.pause(id) },
+                onResume = { manager.resume(id) },
+                onCancel = { manager.cancel(id) },
+                onOpenFolder = {
+                    if (!manager.openFile(context, inspectedItem)) {
+                        openNotice = context.getString(R.string.downloads_open_unavailable, inspectedItem.savedPath ?: inspectedItem.folderLabel)
+                    }
+                },
+                onToggleLimit = { enabled, bps -> manager.setSpeedLimit(enabled, bps) },
+            )
+        }
+    }
 }
 
 @Composable
 private fun DownloadItemCard(
     item: DownloadItem,
+    onInspect: () -> Unit,
     onPause: () -> Unit,
     onResume: () -> Unit,
     onCancel: () -> Unit,
@@ -435,6 +459,7 @@ private fun DownloadItemCard(
         Column(
             modifier = Modifier
                 .fillMaxWidth()
+                .clickable(onClick = onInspect)
                 .padding(MikaSpace.S16),
             verticalArrangement = Arrangement.spacedBy(8.dp),
         ) {
@@ -530,6 +555,12 @@ private fun DownloadItemCard(
                     .horizontalScroll(rememberScrollState()),
                 horizontalArrangement = Arrangement.spacedBy(8.dp),
             ) {
+                MikaButton(
+                    text = stringResource(R.string.downloads_inspect),
+                    onClick = onInspect,
+                    kind = ButtonKind.Secondary,
+                    size = ButtonSize.Small,
+                )
                 if (item.isActive) {
                     MikaButton(
                         text = stringResource(R.string.downloads_pause),

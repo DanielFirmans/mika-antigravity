@@ -31,6 +31,7 @@ import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import com.wangzan101.mika.R
+import com.wangzan101.mika.ui.components.ButtonKind
 import com.wangzan101.mika.ui.components.GroupCard
 import com.wangzan101.mika.ui.components.Hairline
 import com.wangzan101.mika.ui.components.IconTile
@@ -44,7 +45,10 @@ import com.wangzan101.mika.ui.theme.MikaRadius
 
 /** 上手第一步:说清 Mika 是什么、能做哪几类事,开始前要做的两件事和大概时间。 */
 @Composable
-fun WelcomeScreen(onStart: () -> Unit) {
+fun WelcomeScreen(
+    onStart: () -> Unit,
+    onSkip: (() -> Unit)? = null,
+) {
     val c = MikaTheme.colors
     PageBackground {
         Column(Modifier.fillMaxSize().windowInsetsPadding(WindowInsets.statusBars).windowInsetsPadding(WindowInsets.navigationBars)) {
@@ -72,6 +76,14 @@ fun WelcomeScreen(onStart: () -> Unit) {
                     style = MikaType.Hint, color = c.ink3, textAlign = TextAlign.Center,
                 )
                 MikaButton(WelcomeCopy.START, onStart, Modifier.fillMaxWidth().testTag("welcome-start"))
+                if (onSkip != null) {
+                    MikaButton(
+                        tr(R.string.onboarding_skip_login),
+                        onSkip,
+                        Modifier.fillMaxWidth().padding(top = 6.dp).testTag("welcome-skip"),
+                        kind = ButtonKind.Text,
+                    )
+                }
             }
         }
     }

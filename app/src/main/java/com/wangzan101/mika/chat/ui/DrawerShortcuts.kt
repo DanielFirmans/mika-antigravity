@@ -72,7 +72,6 @@ internal fun DrawerShortcuts(
     onScreens: () -> Unit,
     onDownloads: () -> Unit,
     onScreenTranslate: () -> Unit,
-    onDocFinder: () -> Unit,
     onFinance: () -> Unit = {},
     onToolkit: () -> Unit = {},
     onDeepWork: () -> Unit = {},
@@ -106,7 +105,6 @@ internal fun DrawerShortcuts(
         DrawerShortcutId.Screens -> onScreens()
         DrawerShortcutId.Downloads -> onDownloads()
         DrawerShortcutId.ScreenTranslate -> onScreenTranslate()
-        DrawerShortcutId.DocFinder -> onDocFinder()
         DrawerShortcutId.Finance -> onFinance()
         DrawerShortcutId.Toolkit -> onToolkit()
         DrawerShortcutId.DeepWork -> onDeepWork()
@@ -188,7 +186,6 @@ private fun shortcutIcon(id: DrawerShortcutId): ImageVector = when (id) {
     DrawerShortcutId.Screens -> MikaIcons.Phone
     DrawerShortcutId.Downloads -> MikaIcons.Download
     DrawerShortcutId.ScreenTranslate -> MikaIcons.Globe
-    DrawerShortcutId.DocFinder -> MikaIcons.Search
     DrawerShortcutId.Finance -> MikaIcons.Chart
     DrawerShortcutId.Toolkit -> MikaIcons.Apps
     DrawerShortcutId.DeepWork -> MikaIcons.Clock
@@ -217,7 +214,6 @@ private fun shortcutLabel(id: DrawerShortcutId, assistantNickname: String): Stri
     DrawerShortcutId.Screens -> stringResource(R.string.screens_title)
     DrawerShortcutId.Downloads -> stringResource(R.string.downloads_short)
     DrawerShortcutId.ScreenTranslate -> stringResource(R.string.translate_short)
-    DrawerShortcutId.DocFinder -> stringResource(R.string.docfinder_short)
     DrawerShortcutId.Finance -> stringResource(R.string.finance_short)
     DrawerShortcutId.Toolkit -> stringResource(R.string.toolkit_short)
     DrawerShortcutId.DeepWork -> stringResource(R.string.dw_short)

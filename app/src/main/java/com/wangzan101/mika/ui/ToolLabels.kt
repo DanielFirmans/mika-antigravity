@@ -162,7 +162,6 @@ class ToolLabels(tools: () -> ToolIndex = ::knownTools, legacy: () -> LegacyName
             Verb.ScheduleTask to R.string.tool_schedule_task,
             Verb.ManageReminder to R.string.tool_manage_reminder,
             Verb.ManageDownload to R.string.tool_manage_download,
-            Verb.FindDocuments to R.string.tool_find_documents,
             Verb.FinanceManage to R.string.tool_finance_manage,
             Verb.EmailRead to R.string.tool_email_read,
             Verb.QuickControl to R.string.tool_quick_control,

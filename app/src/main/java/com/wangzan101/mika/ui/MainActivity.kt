@@ -186,7 +186,6 @@ class MainActivity : ComponentActivity() {
     private var requestedOpenReminders by mutableStateOf(false)
     private var requestedOpenDownloads by mutableStateOf(false)
     private var requestedOpenTranslate by mutableStateOf(false)
-    private var requestedOpenDocFinder by mutableStateOf(false)
     private var requestedOpenFinance by mutableStateOf(false)
     private var requestedOpenToolkit by mutableStateOf(false)
     private var requestedOpenSnapAct by mutableStateOf(false)
@@ -287,8 +286,6 @@ class MainActivity : ComponentActivity() {
                         onDownloadsOpened = { requestedOpenDownloads = false },
                         openTranslate = requestedOpenTranslate,
                         onTranslateOpened = { requestedOpenTranslate = false },
-                        openDocFinder = requestedOpenDocFinder,
-                        onDocFinderOpened = { requestedOpenDocFinder = false },
                         openFinance = requestedOpenFinance,
                         onFinanceOpened = { requestedOpenFinance = false },
                         openToolkit = requestedOpenToolkit,
@@ -592,10 +589,6 @@ class MainActivity : ComponentActivity() {
             requestedOpenTranslate = true
             intent.removeExtra(EXTRA_OPEN_TRANSLATE)
         }
-        if (intent.getBooleanExtra(EXTRA_OPEN_DOC_FINDER, false)) {
-            requestedOpenDocFinder = true
-            intent.removeExtra(EXTRA_OPEN_DOC_FINDER)
-        }
         if (intent.getBooleanExtra(EXTRA_OPEN_FINANCE, false)) {
             requestedOpenFinance = true
             intent.removeExtra(EXTRA_OPEN_FINANCE)
@@ -656,7 +649,6 @@ class MainActivity : ComponentActivity() {
         const val EXTRA_OPEN_REMINDERS = "open_reminders"
         const val EXTRA_OPEN_DOWNLOADS = "open_downloads"
         const val EXTRA_OPEN_TRANSLATE = "open_translate"
-        const val EXTRA_OPEN_DOC_FINDER = "open_doc_finder"
         const val EXTRA_OPEN_FINANCE = "open_finance"
         const val EXTRA_OPEN_TOOLKIT = "open_toolkit"
         const val EXTRA_OPEN_SNAP_ACT = "open_snap_act"
@@ -749,8 +741,6 @@ private fun MikaRoot(
     onDownloadsOpened: () -> Unit = {},
     openTranslate: Boolean = false,
     onTranslateOpened: () -> Unit = {},
-    openDocFinder: Boolean = false,
-    onDocFinderOpened: () -> Unit = {},
     openFinance: Boolean = false,
     onFinanceOpened: () -> Unit = {},
     openToolkit: Boolean = false,
@@ -1003,12 +993,6 @@ private fun MikaRoot(
             onTranslateOpened()
         }
     }
-    LaunchedEffect(openDocFinder) {
-        if (openDocFinder) {
-            nav.push(Route.DocFinder)
-            onDocFinderOpened()
-        }
-    }
     LaunchedEffect(openFinance) {
         if (openFinance) {
             nav.push(Route.Finance)
@@ -1120,7 +1104,15 @@ private fun MikaRoot(
             phoneSetup.markGuideSeen()
             if (onboarding == OnboardingStep.Phone) goOnboarding(null) else nav.back()
         }
-        Route.Welcome -> WelcomeScreen { goOnboarding(OnboardingStep.Model) }
+        val skipOnboarding: () -> Unit = {
+            onboardingState.markModelSetupDone()
+            phoneSetup.markGuideSeen()
+            goOnboarding(null)
+        }
+        Route.Welcome -> WelcomeScreen(
+            onStart = { goOnboarding(OnboardingStep.Model) },
+            onSkip = skipOnboarding,
+        )
         Route.ModelSetup -> {
             val inOnboarding = onboarding == OnboardingStep.Model
             ModelSetupScreen(
@@ -1133,6 +1125,7 @@ private fun MikaRoot(
                     } else nav.back()
                 },
                 onOpenLocalAi = { nav.push(Route.LocalAi) },
+                onSkip = if (inOnboarding) skipOnboarding else null,
             )
         }
         Route.Chat, Route.Personal -> {
@@ -1241,7 +1234,6 @@ private fun MikaRoot(
                 onOpenBriefing = { nav.push(Route.Briefing) },
                 onOpenDownloads = { nav.push(Route.Downloads) },
                 onOpenScreenTranslate = { nav.push(Route.ScreenTranslate) },
-                onOpenDocFinder = { nav.push(Route.DocFinder) },
                 onOpenFinance = { nav.push(Route.Finance) },
                 onOpenToolkit = { nav.push(Route.Toolkit) },
                 onOpenVault = { nav.push(Route.Vault) },
@@ -1272,17 +1264,13 @@ private fun MikaRoot(
         Route.Reminders -> com.wangzan101.mika.ui.components.PlainListTheme { com.wangzan101.mika.reminders.ui.RemindersScreen(onBack = back) }
         Route.Downloads -> com.wangzan101.mika.ui.components.PlainListTheme { com.wangzan101.mika.downloads.ui.DownloadsScreen(onBack = back) }
         Route.ScreenTranslate -> com.wangzan101.mika.ui.components.PlainListTheme { com.wangzan101.mika.translator.ui.ScreenTranslateScreen(onBack = back) }
-        Route.DocFinder -> com.wangzan101.mika.ui.components.PlainListTheme {
-            com.wangzan101.mika.docfinder.ui.DocFinderScreen(
+        Route.Finance -> com.wangzan101.mika.ui.components.PlainListTheme {
+            com.wangzan101.mika.finance.ui.FinanceScreen(
                 onBack = back,
-                onAskMikaAboutFile = { doc ->
-                    val prompt = context.getString(R.string.docfinder_ask_mika_prompt, doc.name, doc.path)
+                onOpenChatWithDraft = { prompt ->
                     if (app.chat.openSharedDraft(SharedDraft("", prompt), inCurrentConversation = false)) nav.reset()
                 },
             )
-        }
-        Route.Finance -> com.wangzan101.mika.ui.components.PlainListTheme {
-            com.wangzan101.mika.finance.ui.FinanceScreen(onBack = back)
         }
         Route.Toolkit -> com.wangzan101.mika.ui.components.PlainListTheme {
             com.wangzan101.mika.toolkit.ui.ToolkitHubScreen(
@@ -1578,7 +1566,6 @@ private fun MikaRoot(
                 onReminders = { openFromSidebar(Route.Reminders) },
                 onDownloads = { openFromSidebar(Route.Downloads) },
                 onScreenTranslate = { openFromSidebar(Route.ScreenTranslate) },
-                onDocFinder = { openFromSidebar(Route.DocFinder) },
                 onFinance = { openFromSidebar(Route.Finance) },
                 onToolkit = { openFromSidebar(Route.Toolkit) },
                 onDeepWork = { openFromSidebar(Route.DeepWork) },

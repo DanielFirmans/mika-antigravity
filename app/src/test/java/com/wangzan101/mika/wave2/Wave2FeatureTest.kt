@@ -1,7 +1,5 @@
 package com.wangzan101.mika.wave2
 
-import com.wangzan101.mika.docfinder.DocCategory
-import com.wangzan101.mika.docfinder.DocumentFinderManager
 import com.wangzan101.mika.downloads.DownloadCategory
 import com.wangzan101.mika.downloads.DownloadStatus
 import com.wangzan101.mika.downloads.DownloadStore
@@ -59,12 +57,5 @@ class Wave2FeatureTest {
         val reloaded = TranslateStore(dir)
         assertEquals(TranslateEngineMode.LocalAi, reloaded.current().engineMode)
         assertEquals("English", reloaded.current().targetLanguage)
-    }
-
-    @Test fun docFinderCategoryMappingMatchesExtensions() {
-        assertEquals(DocCategory.Apk, DocumentFinderManager.categoryForExtension("apk", ""))
-        assertEquals(DocCategory.Archive, DocumentFinderManager.categoryForExtension("zip", ""))
-        assertEquals(DocCategory.Document, DocumentFinderManager.categoryForExtension("pdf", "application/pdf"))
-        assertEquals(DocCategory.Video, DocumentFinderManager.categoryForExtension("mp4", "video/mp4"))
     }
 }

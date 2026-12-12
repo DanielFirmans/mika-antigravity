@@ -1,1 +1,0 @@
-Fast indexed search for PDFs, Office documents, APKs, archives, and media files stored on the device (Downloads, Documents, Telegram/WhatsApp, and Mika folders). Filter by query text or category without slow blind shell scans.

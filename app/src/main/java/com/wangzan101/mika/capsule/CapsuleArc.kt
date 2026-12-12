@@ -305,7 +305,6 @@ internal fun launchIcon(entry: LaunchEntry): ImageVector = when (entry) {
     LaunchEntry.Reminders -> MikaIcons.Bell
     LaunchEntry.Downloads -> MikaIcons.Download
     LaunchEntry.ScreenTranslate -> MikaIcons.Globe
-    LaunchEntry.DocFinder -> MikaIcons.Search
     LaunchEntry.Finance -> MikaIcons.Chart
     LaunchEntry.Toolkit -> MikaIcons.Apps
     LaunchEntry.SnapAct -> MikaIcons.Mark

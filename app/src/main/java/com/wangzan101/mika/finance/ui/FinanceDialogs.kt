@@ -53,6 +53,7 @@ import com.wangzan101.mika.finance.AssetKind
 import com.wangzan101.mika.finance.CardKind
 import com.wangzan101.mika.finance.CardSkinPreset
 import com.wangzan101.mika.finance.CurrencyCatalog
+import com.wangzan101.mika.finance.FinanceCalculator
 import com.wangzan101.mika.finance.FinanceManager
 import com.wangzan101.mika.finance.LotSide
 import com.wangzan101.mika.finance.RepeatFrequency
@@ -342,7 +343,7 @@ internal fun TransactionEditorDialog(
                     kind = ButtonKind.Tonal,
                     modifier = Modifier.weight(1f),
                 )
-                val amtVal = amountText.replace(",", "").trim().toDoubleOrNull() ?: 0.0
+                val amtVal = FinanceCalculator.parseSmartNumber(amountText, currencyCode) ?: 0.0
                 MikaButton(
                     text = stringResource(R.string.finance_save),
                     onClick = {
@@ -358,7 +359,7 @@ internal fun TransactionEditorDialog(
                                 repeat = repeat,
                                 pending = pending,
                                 tags = tagsText.split(',').map { it.trim() }.filter { it.isNotEmpty() },
-                                adminFee = adminFeeText.replace(",", "").toDoubleOrNull() ?: 0.0,
+                                adminFee = FinanceCalculator.parseSmartNumber(adminFeeText, currencyCode) ?: 0.0,
                                 reimbursed = reimbursed,
                                 excludeFromReports = excludeReports,
                                 source = if (receiptLoading) TxSource.ReceiptOcr else TxSource.Manual,
@@ -454,7 +455,7 @@ internal fun TransferDialog(
 
             Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                 MikaButton(text = stringResource(R.string.cancel), onClick = onDismiss, kind = ButtonKind.Tonal, modifier = Modifier.weight(1f))
-                val amt = amountText.replace(",", "").toDoubleOrNull() ?: 0.0
+                val amt = FinanceCalculator.parseSmartNumber(amountText, fromCard?.currencyCode ?: "IDR") ?: 0.0
                 MikaButton(
                     text = stringResource(R.string.finance_transfer_confirm),
                     onClick = {
@@ -467,7 +468,7 @@ internal fun TransferDialog(
                                 toCardId = toCard.id,
                                 merchantOrNote = "Transfer to ${toCard.name}",
                                 category = "Transfer",
-                                adminFee = adminFeeText.replace(",", "").toDoubleOrNull() ?: 0.0,
+                                adminFee = FinanceCalculator.parseSmartNumber(adminFeeText, fromCard.currencyCode) ?: 0.0,
                             )
                             onDismiss()
                         }
@@ -529,7 +530,7 @@ internal fun CardEditorDialog(
                     name = name.ifEmpty { "My Card" },
                     kind = kind,
                     currencyCode = currency,
-                    balance = balanceText.toDoubleOrNull() ?: 0.0,
+                    balance = FinanceCalculator.parseSmartNumber(balanceText, currency) ?: 0.0,
                     skinPreset = skinPreset,
                     customImagePath = customImagePath,
                 ),
@@ -600,11 +601,11 @@ internal fun CardEditorDialog(
                                     kind = kind,
                                     currencyCode = currency,
                                     additionalCurrencies = existing?.additionalCurrencies.orEmpty(),
-                                    balance = balanceText.replace(",", "").toDoubleOrNull() ?: 0.0,
+                                    balance = FinanceCalculator.parseSmartNumber(balanceText, currency) ?: 0.0,
                                     skinPreset = skinPreset,
                                     customImagePath = customImagePath,
-                                    interestRatePct = interestText.toDoubleOrNull(),
-                                    annualFee = feeText.replace(",", "").toDoubleOrNull(),
+                                    interestRatePct = FinanceCalculator.parseSmartNumber(interestText, "USD", allowSmallDecimals = true),
+                                    annualFee = FinanceCalculator.parseSmartNumber(feeText, currency),
                                 )
                             )
                             onDismiss()
@@ -660,8 +661,8 @@ internal fun AddAssetLotDialog(
             }
             Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                 MikaButton(text = stringResource(R.string.cancel), onClick = onDismiss, kind = ButtonKind.Tonal, modifier = Modifier.weight(1f))
-                val q = qtyText.replace(",", "").toDoubleOrNull() ?: 0.0
-                val p = priceText.replace(",", "").toDoubleOrNull() ?: 0.0
+                val q = FinanceCalculator.parseSmartNumber(qtyText, "USD", allowSmallDecimals = true) ?: 0.0
+                val p = FinanceCalculator.parseSmartNumber(priceText, currency, allowSmallDecimals = true) ?: 0.0
                 MikaButton(
                     text = stringResource(R.string.finance_save),
                     onClick = {
@@ -713,7 +714,7 @@ internal fun AddRecurringDialog(
             }
             Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                 MikaButton(text = stringResource(R.string.cancel), onClick = onDismiss, kind = ButtonKind.Tonal, modifier = Modifier.weight(1f))
-                val amt = amountText.replace(",", "").toDoubleOrNull() ?: 0.0
+                val amt = FinanceCalculator.parseSmartNumber(amountText, cards.firstOrNull { it.id == cardId }?.currencyCode ?: "IDR") ?: 0.0
                 MikaButton(
                     text = stringResource(R.string.finance_save),
                     onClick = {

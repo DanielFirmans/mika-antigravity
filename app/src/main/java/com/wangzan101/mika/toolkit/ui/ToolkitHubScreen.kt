@@ -76,7 +76,7 @@ fun ToolkitHubScreen(
     var dndOn by remember { mutableStateOf(device.isDndEnabled()) }
     var mediaVol by remember { mutableIntStateOf(device.getVolumePercent("media")) }
     var ringVol by remember { mutableIntStateOf(device.getVolumePercent("ring")) }
-    var brightnessPct by remember { mutableIntStateOf(device.getBrightnessPercent()) }
+    var brightnessPct by remember { mutableIntStateOf(device.getBrightnessPercent().coerceIn(1, 100)) }
     val routines by routinesMgr.routines.collectAsState()
 
     var showNewRoutine by remember { mutableStateOf(false) }

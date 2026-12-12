@@ -65,7 +65,6 @@ internal class ToolConfig(
     /** 不开浏览器把一页取成文字;为空时不提供 web_fetch,只能用浏览器读页面。 */
     val webFetch: com.wangzan101.mika.core.search.WebFetch? = null,
     val downloads: com.wangzan101.mika.core.general.DownloadPort? = null,
-    val docFinder: com.wangzan101.mika.core.general.DocFinderPort? = null,
     val finance: com.wangzan101.mika.core.general.FinancePort? = null,
     val email: com.wangzan101.mika.core.general.EmailPort? = null,
     val quickControl: com.wangzan101.mika.core.general.QuickControlPort? = null,

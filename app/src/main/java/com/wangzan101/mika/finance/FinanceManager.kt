@@ -40,6 +40,8 @@ data class FinanceOverviewSummary(
     val cardBillsBase: Double,
     val subscriptionsBase: Double,
     val balanceForecastBase: Double,
+    val previousMonthDeltaBase: Double = 0.0,
+    val previousMonthDeltaPct: Double = 0.0,
     val categoryTotals: List<Pair<String, Double>>,
 )
 
@@ -213,6 +215,35 @@ class FinanceManager(private val app: MikaApp) {
         return changed
     }
 
+    fun editTransaction(txId: String, updated: FinanceTransaction): Boolean {
+        var changed = false
+        store.update { cur ->
+            val oldTx = cur.transactions.firstOrNull { it.id == txId } ?: return@update cur
+            changed = true
+            var cards = if (!oldTx.pending) {
+                applyTransactionBalanceDelta(cur.cards, oldTx, reverse = true, liveRates = cur.fxRatesToIdr)
+            } else cur.cards
+            val normalized = updated.copy(
+                id = oldTx.id,
+                currencyCode = CurrencyCatalog.spec(updated.currencyCode).code,
+                merchantOrNote = updated.merchantOrNote.trim(),
+                category = updated.category.trim().ifEmpty { "Jajan" },
+                tags = updated.tags.map { it.trim() }.filter { it.isNotEmpty() }.distinct(),
+                adminFee = updated.adminFee.coerceAtLeast(0.0),
+            )
+            if (!normalized.pending) {
+                cards = applyTransactionBalanceDelta(cards, normalized, reverse = false, liveRates = cur.fxRatesToIdr)
+            }
+            val nextCats = if (normalized.category in cur.categories) cur.categories else cur.categories + normalized.category
+            cur.copy(
+                cards = cards,
+                transactions = cur.transactions.map { if (it.id == txId) normalized else it }.sortedByDescending { it.timestampMs },
+                categories = nextCats,
+            )
+        }
+        return changed
+    }
+
     fun deleteTransaction(txId: String): Boolean {
         var removed = false
         store.update { cur ->
@@ -380,6 +411,133 @@ class FinanceManager(private val app: MikaApp) {
         }
     }
 
+    fun addManualAsset(
+        name: String,
+        valueInCurrency: Double,
+        currencyCode: String = "IDR",
+        categoryGroup: String = "Portofolio",
+        kind: AssetKind = AssetKind.Other,
+        notes: String = "",
+    ): PortfolioAsset {
+        val cleanName = name.trim().ifEmpty { "Asset" }
+        val cleanSym = cleanName.uppercase(Locale.ROOT).filter { it.isLetterOrDigit() }.take(8).ifEmpty { "ASSET" }
+        val cleanCur = CurrencyCatalog.spec(currencyCode).code
+        val valueIdr = CurrencyCatalog.convert(valueInCurrency, cleanCur, "IDR", store.current().fxRatesToIdr)
+        val now = System.currentTimeMillis()
+        val asset = PortfolioAsset(
+            id = newId("asset"),
+            symbol = cleanSym,
+            name = cleanName,
+            kind = kind,
+            lots = listOf(
+                PortfolioLot(
+                    id = newId("lot"),
+                    side = LotSide.Buy,
+                    quantity = 1.0,
+                    pricePerUnit = valueInCurrency,
+                    currencyCode = cleanCur,
+                    timestampMs = now,
+                    note = notes.trim(),
+                ),
+            ),
+            manualPriceIdr = valueIdr,
+            priceUpdatedAtMs = now,
+            categoryGroup = categoryGroup.trim().ifEmpty { "Portofolio" },
+            notes = notes.trim(),
+        )
+        store.update { cur ->
+            val nextGroups = if (asset.categoryGroup in cur.assetCategories) cur.assetCategories else cur.assetCategories + asset.categoryGroup
+            cur.copy(assets = cur.assets + asset, assetCategories = nextGroups)
+        }
+        return asset
+    }
+
+    fun updateAssetDetails(
+        assetId: String,
+        name: String,
+        symbol: String,
+        kind: AssetKind,
+        categoryGroup: String,
+        notes: String,
+        manualValueInCurrency: Double? = null,
+        currencyCode: String = "IDR",
+        quantity: Double? = null,
+        avgBuyPrice: Double? = null,
+    ): Boolean {
+        var found = false
+        val cleanCur = CurrencyCatalog.spec(currencyCode).code
+        val now = System.currentTimeMillis()
+        store.update { cur ->
+            val nextAssets = cur.assets.map { a ->
+                if (a.id != assetId) return@map a
+                found = true
+                val nextLots = when {
+                    quantity != null && quantity > 0.0 && avgBuyPrice != null && avgBuyPrice >= 0.0 -> {
+                        listOf(
+                            PortfolioLot(
+                                id = a.lots.firstOrNull()?.id ?: newId("lot"),
+                                side = LotSide.Buy,
+                                quantity = quantity,
+                                pricePerUnit = avgBuyPrice,
+                                currencyCode = cleanCur,
+                                timestampMs = a.lots.firstOrNull()?.timestampMs ?: now,
+                                note = notes.trim(),
+                            ),
+                        )
+                    }
+                    manualValueInCurrency != null && a.lots.isEmpty() -> {
+                        listOf(
+                            PortfolioLot(
+                                id = newId("lot"),
+                                side = LotSide.Buy,
+                                quantity = 1.0,
+                                pricePerUnit = manualValueInCurrency,
+                                currencyCode = cleanCur,
+                                timestampMs = now,
+                            ),
+                        )
+                    }
+                    else -> a.lots
+                }
+                val qty = nextLots.sumOf { if (it.side == LotSide.Buy) it.quantity else -it.quantity }.coerceAtLeast(1.0)
+                val nextManualIdr = manualValueInCurrency?.let { v ->
+                    val totalIdr = CurrencyCatalog.convert(v, cleanCur, "IDR", cur.fxRatesToIdr)
+                    totalIdr / qty
+                }
+                a.copy(
+                    name = name.trim().ifEmpty { a.name },
+                    symbol = symbol.trim().uppercase(Locale.ROOT).ifEmpty { a.symbol },
+                    kind = kind,
+                    categoryGroup = categoryGroup.trim().ifEmpty { a.categoryGroup },
+                    notes = notes.trim(),
+                    lots = nextLots,
+                    manualPriceIdr = nextManualIdr,
+                    priceUpdatedAtMs = now,
+                )
+            }
+            if (!found) cur
+            else {
+                val grp = categoryGroup.trim()
+                val nextGroups = if (grp.isNotEmpty() && grp !in cur.assetCategories) cur.assetCategories + grp else cur.assetCategories
+                cur.copy(assets = nextAssets, assetCategories = nextGroups)
+            }
+        }
+        return found
+    }
+
+    fun addCashWallet(name: String, initialBalance: Double, currencyCode: String = "IDR"): WalletCard {
+        val card = WalletCard(
+            id = newId("cash"),
+            name = name.trim().ifEmpty { "Cash Wallet" },
+            kind = CardKind.Cash,
+            currencyCode = CurrencyCatalog.spec(currencyCode).code,
+            balance = initialBalance,
+            skinPreset = CardSkinPreset.GradientEmerald,
+        )
+        store.upsertCard(card)
+        return card
+    }
+
     fun deleteAsset(assetId: String) {
         store.update { cur -> cur.copy(assets = cur.assets.filterNot { it.id == assetId }) }
     }
@@ -517,6 +675,22 @@ class FinanceManager(private val app: MikaApp) {
         val budgetBase = CurrencyCatalog.convert(cur.monthlyBudget, "IDR", base, rates)
         val leftToSpend = (budgetBase - spentThisMonthBase)
 
+        val prevCal = Calendar.getInstance().apply {
+            set(Calendar.YEAR, year)
+            set(Calendar.MONTH, monthZeroBased)
+            add(Calendar.MONTH, -1)
+        }
+        val (prevStart, prevEnd) = monthBounds(prevCal.get(Calendar.YEAR), prevCal.get(Calendar.MONTH))
+        val prevNetFlow = cur.transactions
+            .filter { it.timestampMs in prevStart until prevEnd && !it.pending && it.type != TxType.Transfer }
+            .sumOf { tx ->
+                val v = CurrencyCatalog.convert(tx.amount, tx.currencyCode, base, rates)
+                if (tx.type == TxType.Payment) v else -v
+            }
+        val curNetFlow = moneyInBase - spentThisMonthBase
+        val prevDeltaBase = curNetFlow - prevNetFlow
+        val prevDeltaPct = if (abs(totalCashBase) > 1.0) (prevDeltaBase / abs(totalCashBase + portfolioValBase).coerceAtLeast(1.0)) * 100.0 else 0.0
+
         return FinanceOverviewSummary(
             baseCurrency = base,
             totalCashBalanceBase = totalCashBase,
@@ -537,6 +711,8 @@ class FinanceManager(private val app: MikaApp) {
             cardBillsBase = cardBillsBase,
             subscriptionsBase = subscriptionsBase,
             balanceForecastBase = totalCashBase + upcomingIncomeBase - upcomingBillsBase,
+            previousMonthDeltaBase = prevDeltaBase,
+            previousMonthDeltaPct = prevDeltaPct,
             categoryTotals = categoryTotals,
         )
     }
@@ -633,11 +809,7 @@ class FinanceManager(private val app: MikaApp) {
             val cols = line.split(',', ';').map { it.trim().trim('"') }
             if (cols.size < 2) continue
             val amtRaw = cols.firstNotNullOfOrNull { c ->
-                c.replace("Rp", "", ignoreCase = true)
-                    .replace("IDR", "", ignoreCase = true)
-                    .replace(",", "")
-                    .trim()
-                    .toDoubleOrNull()
+                FinanceCalculator.parseSmartNumber(c, allowSmallDecimals = false)
             } ?: continue
             val note = cols.firstOrNull { c -> c.any { it.isLetter() } && c.length >= 2 } ?: "CSV Import"
             val txType = if (amtRaw < 0.0) TxType.Charge else TxType.Payment

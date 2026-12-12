@@ -176,10 +176,15 @@ class CapsuleController(
     internal var cardXFraction = flags.capsuleCardXFraction()
     internal var customCardWidthDp by mutableIntStateOf(flags.capsuleCardWidthDp())
     internal var customCardHeightDp by mutableIntStateOf(flags.capsuleCardHeightDp())
-    private var resizeAccW = 0f
-    private var resizeAccH = 0f
-    /** 卡片标题栏在窗口里的位置:只有按着它能拖卡片。 */
+    internal var keepOpenOnOutside by mutableStateOf(flags.capsuleKeepOpenOnOutside())
+    /** 卡片标题栏和右下角缩放把手的窗口内坐标:分别用于拖卡片与自由拉大拉小。 */
     internal var cardHandle: Rect? = null
+    internal var cardResizeHandle: Rect? = null
+    internal var resizing = false
+    private var resizeStartWpx = 0
+    private var resizeStartHpx = 0
+    private var resizeStartX = 0
+    private var resizeStartY = 0
     /** 用户屏幕上输入法的上边;没弹出为 null。胶囊和卡片都让开它。 */
     internal var imeTop: Int? = null
     /**
@@ -283,6 +288,7 @@ class CapsuleController(
         }
         // 「长按胶囊直接说话」开关变了:长按马上按新的来(见 [applyDrag])
         scope.launch { flags.capsuleHoldToTalkChanges().collect { applyDrag() } }
+        scope.launch { flags.capsuleKeepOpenOnOutsideChanges().collect { keepOpenOnOutside = it } }
         // 设置里换了、排了固定四格:扇形开着时按新的四格重拼(正在收起时不动,让它缩完)
         scope.launch { flags.capsuleSlotsChanges().collect { refreshMiniApps(); if (arcOpen && !arcClosing) layoutArc() } }
         // 小应用存了新版本(可能改了名)、回退了:钉着的那格跟着换名字
@@ -449,29 +455,70 @@ class CapsuleController(
         }
     }
 
-    internal val cardResize = CapsuleCardResizeController(
-        onStart = { startW, startH ->
-            resizeAccW = if (customCardWidthDp > 0) customCardWidthDp.toFloat() else startW
-            resizeAccH = if (customCardHeightDp > 0) customCardHeightDp.toFloat() else startH
-        },
-        onDelta = { dxDp, dyDp ->
-            val a = cardArea()
+    internal val cardResizeDrag = object : OverlayDrag {
+        override fun start() {
+            val w = cardWindow ?: return
+            val a = cardArea() ?: return
+            resizing = true
+            val roomPx = room()
+            resizeStartWpx = (w.width - 2 * roomPx).coerceAtLeast(dp(MIN_RESIZE_W_DP.toInt()))
+            resizeStartHpx = (w.height - 2 * roomPx).coerceAtLeast(dp(MIN_RESIZE_H_DP.toInt()))
+            resizeStartX = if (w.width > 0) CardDocking.x(cardXFraction, a, w.width) else cardX
+            resizeStartY = cardY
+        }
+
+        override fun move(dx: Float, dy: Float) {
+            val w = cardWindow ?: return
+            val a = cardArea() ?: return
+            val c = card ?: return
+            if (!resizing) return
+            val roomPx = room()
             val scaleFactor = (last?.cardScale ?: CapsuleCardScale.DEFAULT).factor
             val effDensity = (context.resources.displayMetrics.density * scaleFactor).coerceAtLeast(1f)
-            val maxW = if (a != null) ((a.edgeRight - a.edgeLeft - 2 * room()) / effDensity).coerceAtLeast(MIN_RESIZE_W_DP) else 480f
-            val maxH = if (a != null) ((a.bottom - a.top - 2 * room()) / effDensity).coerceAtLeast(MIN_RESIZE_H_DP) else 720f
-            resizeAccW = (resizeAccW + dxDp).coerceIn(MIN_RESIZE_W_DP, maxW)
-            resizeAccH = (resizeAccH + dyDp).coerceIn(MIN_RESIZE_H_DP, maxH)
-            customCardWidthDp = kotlin.math.round(resizeAccW).toInt()
-            customCardHeightDp = kotlin.math.round(resizeAccH).toInt()
-            placeCard()
-        },
-        onEnd = {
+            val maxWpx = (a.edgeRight - a.edgeLeft - 2 * roomPx).coerceAtLeast(dp(MIN_RESIZE_W_DP.toInt()))
+            val maxHpx = (a.bottom - a.top - 2 * roomPx).coerceAtLeast(dp(MIN_RESIZE_H_DP.toInt()))
+            val newWpx = (resizeStartWpx + dx.toInt()).coerceIn(dp(MIN_RESIZE_W_DP.toInt()), maxWpx)
+            val newHpx = (resizeStartHpx + dy.toInt()).coerceIn(dp(MIN_RESIZE_H_DP.toInt()), maxHpx)
+            customCardWidthDp = kotlin.math.round(newWpx / effDensity).toInt()
+            customCardHeightDp = kotlin.math.round(newHpx / effDensity).toInt()
+            cardHeight = newHpx
+            val winW = newWpx + 2 * roomPx
+            val winH = if (c is CardView.Chat) (newHpx + 2 * roomPx).coerceAtMost(a.bottom - a.top) else android.view.WindowManager.LayoutParams.WRAP_CONTENT
+            cardX = resizeStartX.coerceIn(a.edgeLeft, maxOf(a.edgeLeft, a.edgeRight - winW))
+            cardY = resizeStartY.coerceIn(a.top, maxOf(a.top, a.bottom - (newHpx + 2 * roomPx)))
+            cardTop = cardY
+            w.setSize(winW, winH)
+            w.place(OverlayPlacement(Gravity.TOP or Gravity.LEFT, cardX, cardY))
+        }
+
+        override fun end(dx: Float, dy: Float) {
+            val was = resizing
+            resizing = false
+            if (!was) return
             if (customCardWidthDp > 0) flags.setCapsuleCardWidthDp(customCardWidthDp)
             if (customCardHeightDp > 0) flags.setCapsuleCardHeightDp(customCardHeightDp)
+            val w = cardWindow
+            val a = cardArea()
+            if (w != null && a != null) {
+                val roomPx = room()
+                val scaleFactor = (last?.cardScale ?: CapsuleCardScale.DEFAULT).factor
+                val effDensity = (context.resources.displayMetrics.density * scaleFactor).coerceAtLeast(1f)
+                val maxWpx = (a.edgeRight - a.edgeLeft - 2 * roomPx).coerceAtLeast(dp(MIN_RESIZE_W_DP.toInt()))
+                val cardWpx = if (customCardWidthDp > 0) {
+                    kotlin.math.round(customCardWidthDp * effDensity).toInt().coerceIn(dp(MIN_RESIZE_W_DP.toInt()), maxWpx)
+                } else {
+                    (w.width - 2 * roomPx).coerceAtLeast(dp(MIN_RESIZE_W_DP.toInt()))
+                }
+                val winW = cardWpx + 2 * roomPx
+                cardXFraction = CardDocking.releaseX(cardX, a, winW)
+                flags.setCapsuleCardXFraction(cardXFraction)
+                val base = area(ime = false) ?: a
+                cardFraction = CardDocking.release(cardY, base, cardFull(base))
+                flags.setCapsuleCardFraction(cardFraction)
+            }
             place()
-        },
-    )
+        }
+    }
 
     /** 拖胶囊(左右上下)或「你来处理」那一条(只上下);卡片见 [cardDrag]。 */
     internal val drag = object : OverlayDrag {
@@ -614,6 +661,11 @@ class CapsuleController(
                 .putExtra(com.wangzan101.mika.ui.MainActivity.EXTRA_OPEN_VOICE_CALL, true)
             runCatching { context.startActivity(intent) }
             collapse()
+        }
+        override fun toggleKeepOpen() {
+            val next = !flags.capsuleKeepOpenOnOutside()
+            flags.setCapsuleKeepOpenOnOutside(next)
+            keepOpenOnOutside = next
         }
         override fun hideCapsule() {
             // 和设置 › 悬浮胶囊里选「关闭」同一处:开关一变,render 按 CapsuleModel 收掉胶囊和卡片(hide),任务和通知不受影响

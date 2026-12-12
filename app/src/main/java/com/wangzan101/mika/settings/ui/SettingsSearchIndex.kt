@@ -62,7 +62,6 @@ internal object SettingsSearchIndex {
         SettingsSearchEntry("briefing", SettingsDestination.Briefing, R.string.briefing_title, listOf(CAPABILITIES)),
         SettingsSearchEntry("downloads", SettingsDestination.Downloads, R.string.downloads_title, listOf(CAPABILITIES)),
         SettingsSearchEntry("screen_translate", SettingsDestination.ScreenTranslate, R.string.translate_title, listOf(CAPABILITIES)),
-        SettingsSearchEntry("doc_finder", SettingsDestination.DocFinder, R.string.docfinder_title, listOf(CAPABILITIES)),
         SettingsSearchEntry("finance", SettingsDestination.Finance, R.string.finance_title, listOf(CAPABILITIES)),
         SettingsSearchEntry("finance_wishlist", SettingsDestination.Finance, R.string.finance_wishlist_title, listOf(CAPABILITIES, R.string.finance_title)),
         SettingsSearchEntry("toolkit", SettingsDestination.Toolkit, R.string.tk_hub_title, listOf(CAPABILITIES)),
@@ -114,6 +113,7 @@ internal object SettingsSearchIndex {
         pageItem(SettingsPage.Capsule, SettingsFocusKey.CAPSULE_HIDE_AT_EDGE, R.string.capsule_hide_at_edge, listOf(PREFERENCES, R.string.capsule_settings_title)),
         pageItem(SettingsPage.Capsule, SettingsFocusKey.CAPSULE_HIDE_FULLSCREEN, R.string.capsule_hide_fullscreen, listOf(PREFERENCES, R.string.capsule_settings_title)),
         pageItem(SettingsPage.Capsule, SettingsFocusKey.CAPSULE_QUICK_SETTINGS, R.string.capsule_tile_enabled, listOf(PREFERENCES, R.string.capsule_settings_title)),
+        pageItem(SettingsPage.Capsule, SettingsFocusKey.CAPSULE_KEEP_OPEN_ON_OUTSIDE, R.string.capsule_keep_open_title, listOf(PREFERENCES, R.string.capsule_settings_title)),
         SettingsSearchEntry("capsule_entries", Page(SettingsPage.CapsuleEntries), R.string.capsule_entries_title, listOf(PREFERENCES, R.string.capsule_settings_title)),
         pageItem(SettingsPage.CapsuleEntries, SettingsFocusKey.CAPSULE_HOLD_TO_TALK, R.string.capsule_entries_hold_to_talk, listOf(PREFERENCES, R.string.capsule_settings_title, R.string.capsule_entries_title)),
 

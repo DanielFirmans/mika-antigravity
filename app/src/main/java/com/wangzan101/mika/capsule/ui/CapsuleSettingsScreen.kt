@@ -89,6 +89,7 @@ fun CapsuleScreen(
     val hideAtEdge by remember(flags) { flags.capsuleHideAtEdgeChanges() }.collectAsState(flags.capsuleHideAtEdge())
     val hideFullscreen by remember(flags) { flags.capsuleHideFullscreenChanges() }.collectAsState(flags.capsuleHideFullscreen())
     val menuStyle by remember(flags) { flags.capsuleMenuStyleChanges() }.collectAsState(flags.capsuleMenuStyle())
+    val keepOpen by remember(flags) { flags.capsuleKeepOpenOnOutsideChanges() }.collectAsState(flags.capsuleKeepOpenOnOutside())
     val autoAttachScreen by remember(flags) { flags.assistantAutoAttachScreenChanges() }.collectAsState(flags.assistantAutoAttachScreen())
     var quickSettings by remember { mutableStateOf(CapsuleTileService.isAvailable(context)) }
     fun setQuickSettings(on: Boolean) {
@@ -179,6 +180,15 @@ fun CapsuleScreen(
                 onClick = { setQuickSettings(!quickSettings) },
                 modifier = Modifier.focusHighlightTarget(SettingsFocusKey.CAPSULE_QUICK_SETTINGS)) {
                 MikaSwitch(quickSettings, ::setQuickSettings, Modifier.testTag("capsule-quick-settings"))
+            }
+            ListRow(
+                MikaIcons.Pin,
+                stringResource(R.string.capsule_keep_open_title),
+                subtitle = stringResource(R.string.capsule_keep_open_sub),
+                onClick = { flags.setCapsuleKeepOpenOnOutside(!keepOpen) },
+                modifier = Modifier.focusHighlightTarget(SettingsFocusKey.CAPSULE_KEEP_OPEN_ON_OUTSIDE),
+            ) {
+                MikaSwitch(keepOpen, flags::setCapsuleKeepOpenOnOutside, Modifier.testTag("capsule-keep-open"))
             }
         }
         AssistantRoleRow()

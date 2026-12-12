@@ -28,7 +28,6 @@ internal sealed interface SettingsDestination {
     data object Briefing : SettingsDestination
     data object Downloads : SettingsDestination
     data object ScreenTranslate : SettingsDestination
-    data object DocFinder : SettingsDestination
     data object Finance : SettingsDestination
     data object Toolkit : SettingsDestination
     data object Vault : SettingsDestination

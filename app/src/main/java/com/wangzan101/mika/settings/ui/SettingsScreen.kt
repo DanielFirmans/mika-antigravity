@@ -162,7 +162,6 @@ fun SettingsScreen(
     onOpenBriefing: () -> Unit = {},
     onOpenDownloads: () -> Unit = {},
     onOpenScreenTranslate: () -> Unit = {},
-    onOpenDocFinder: () -> Unit = {},
     onOpenFinance: () -> Unit = {},
     onOpenToolkit: () -> Unit = {},
     onOpenVault: () -> Unit = {},
@@ -345,7 +344,6 @@ fun SettingsScreen(
             SettingsDestination.Briefing -> onOpenBriefing()
             SettingsDestination.Downloads -> onOpenDownloads()
             SettingsDestination.ScreenTranslate -> onOpenScreenTranslate()
-            SettingsDestination.DocFinder -> onOpenDocFinder()
             SettingsDestination.Finance -> onOpenFinance()
             SettingsDestination.Toolkit -> onOpenToolkit()
             SettingsDestination.Vault -> onOpenVault()
@@ -397,7 +395,6 @@ fun SettingsScreen(
             onOpenBriefing = onOpenBriefing,
             onOpenDownloads = onOpenDownloads,
             onOpenScreenTranslate = onOpenScreenTranslate,
-            onOpenDocFinder = onOpenDocFinder,
             onOpenFinance = onOpenFinance,
             onOpenToolkit = onOpenToolkit,
             onOpenVault = onOpenVault,
@@ -695,7 +692,6 @@ internal fun SettingsContent(
     onOpenBriefing: () -> Unit = {},
     onOpenDownloads: () -> Unit = {},
     onOpenScreenTranslate: () -> Unit = {},
-    onOpenDocFinder: () -> Unit = {},
     onOpenFinance: () -> Unit = {},
     onOpenToolkit: () -> Unit = {},
     onOpenVault: () -> Unit = {},
@@ -771,7 +767,6 @@ internal fun SettingsContent(
                     RowChevron()
                 }
             }
-            ListRow(MikaIcons.Search, stringResource(R.string.docfinder_title), stringResource(R.string.docfinder_settings_sub), onClick = onOpenDocFinder) { RowChevron() }
             ListRow(MikaIcons.Chart, stringResource(R.string.finance_title), stringResource(R.string.finance_settings_sub), onClick = onOpenFinance) { RowChevron() }
             ListRow(MikaIcons.Apps, stringResource(R.string.tk_hub_title), stringResource(R.string.toolkit_settings_sub), onClick = onOpenToolkit) { RowChevron() }
             ListRow(MikaIcons.Lock, stringResource(R.string.vault_title), stringResource(R.string.vault_settings_sub), onClick = onOpenVault) { RowChevron() }

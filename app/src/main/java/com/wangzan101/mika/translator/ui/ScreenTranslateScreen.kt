@@ -16,6 +16,8 @@ import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.text.BasicTextField
 import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.Icon
+import androidx.compose.material3.Slider
+import androidx.compose.material3.SliderDefaults
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.collectAsState
@@ -34,8 +36,10 @@ import androidx.compose.ui.unit.dp
 import com.wangzan101.mika.MikaApp
 import com.wangzan101.mika.R
 import com.wangzan101.mika.cap.phone.a11y.ScreenAccessibility
+import com.wangzan101.mika.translator.TranslateDisplayMode
 import com.wangzan101.mika.translator.TranslateEngineMode
 import com.wangzan101.mika.translator.TranslateStore
+import kotlin.math.roundToInt
 import com.wangzan101.mika.ui.components.ButtonKind
 import com.wangzan101.mika.ui.components.ButtonSize
 import com.wangzan101.mika.ui.components.GroupCard
@@ -105,6 +109,67 @@ fun ScreenTranslateScreen(onBack: () -> Unit) {
                     style = MikaType.Caption,
                     color = MikaTheme.colors.bad,
                     modifier = Modifier.padding(horizontal = MikaSpace.S16, vertical = 10.dp),
+                )
+            }
+        }
+
+        GroupLabel(stringResource(R.string.translate_display_mode_heading))
+        GroupCard {
+            Column(
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .padding(MikaSpace.S16),
+                verticalArrangement = Arrangement.spacedBy(10.dp),
+            ) {
+                FlowRow(
+                    modifier = Modifier.fillMaxWidth(),
+                    horizontalArrangement = Arrangement.spacedBy(8.dp),
+                    verticalArrangement = Arrangement.spacedBy(8.dp),
+                ) {
+                    TranslateDisplayMode.entries.forEach { mode ->
+                        val selected = cfg.displayMode == mode
+                        Text(
+                            text = stringResource(displayModeTitle(mode)),
+                            style = MikaType.Label,
+                            color = if (selected) MikaTheme.colors.onAccent else MikaTheme.colors.ink,
+                            modifier = Modifier
+                                .clip(MikaShapes.Pill)
+                                .background(if (selected) MikaTheme.colors.accent else MikaTheme.colors.fill)
+                                .clickable { manager.setDisplayMode(mode) }
+                                .padding(horizontal = 12.dp, vertical = 7.dp),
+                        )
+                    }
+                }
+                Text(
+                    text = stringResource(displayModeDescription(cfg.displayMode)),
+                    style = MikaType.Caption,
+                    color = MikaTheme.colors.ink2,
+                )
+                Row(
+                    modifier = Modifier.fillMaxWidth(),
+                    horizontalArrangement = Arrangement.SpaceBetween,
+                    verticalAlignment = Alignment.CenterVertically,
+                ) {
+                    Text(
+                        text = stringResource(R.string.translate_opacity_label),
+                        style = MikaType.Label,
+                        color = MikaTheme.colors.ink,
+                    )
+                    Text(
+                        text = "${(cfg.overlayOpacity * 100f).roundToInt()}%",
+                        style = MikaType.Caption,
+                        color = MikaTheme.colors.accent,
+                    )
+                }
+                Slider(
+                    value = cfg.overlayOpacity,
+                    onValueChange = { manager.store.setOverlayOpacity(it) },
+                    valueRange = 0.50f..1.0f,
+                    colors = SliderDefaults.colors(
+                        thumbColor = MikaTheme.colors.accent,
+                        activeTrackColor = MikaTheme.colors.accent,
+                        inactiveTrackColor = MikaTheme.colors.fill,
+                    ),
                 )
             }
         }
@@ -297,4 +362,22 @@ fun ScreenTranslateScreen(onBack: () -> Unit) {
         }
         Spacer(Modifier.height(24.dp))
     }
+}
+
+private fun displayModeTitle(mode: TranslateDisplayMode): Int = when (mode) {
+    TranslateDisplayMode.LiveAuto -> R.string.translate_mode_live_auto
+    TranslateDisplayMode.FullScreenInPlace -> R.string.translate_mode_inplace
+    TranslateDisplayMode.AreaSelect -> R.string.translate_mode_area
+    TranslateDisplayMode.FixedRegionLive -> R.string.translate_mode_fixed_live
+    TranslateDisplayMode.ComicManga -> R.string.translate_mode_comic
+    TranslateDisplayMode.FloatingPanel -> R.string.translate_mode_panel
+}
+
+private fun displayModeDescription(mode: TranslateDisplayMode): Int = when (mode) {
+    TranslateDisplayMode.LiveAuto -> R.string.translate_mode_live_auto_desc
+    TranslateDisplayMode.FullScreenInPlace -> R.string.translate_mode_inplace_desc
+    TranslateDisplayMode.AreaSelect -> R.string.translate_mode_area_desc
+    TranslateDisplayMode.FixedRegionLive -> R.string.translate_mode_fixed_live_desc
+    TranslateDisplayMode.ComicManga -> R.string.translate_mode_comic_desc
+    TranslateDisplayMode.FloatingPanel -> R.string.translate_mode_panel_desc
 }

@@ -29,6 +29,7 @@ import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import com.wangzan101.mika.R
 import com.wangzan101.mika.finance.CurrencyCatalog
+import com.wangzan101.mika.finance.FinanceCalculator
 import com.wangzan101.mika.finance.FinanceManager
 import com.wangzan101.mika.finance.FinanceOverviewSummary
 import com.wangzan101.mika.finance.FinancePersistedState
@@ -362,7 +363,7 @@ internal fun AddWishlistDialog(
     var category by remember { mutableStateOf(categories.firstOrNull { it == "Belanja" } ?: categories.firstOrNull() ?: "Belanja") }
     var coolingHours by remember { mutableIntStateOf(48) }
 
-    val amount = amountText.replace(",", "").toDoubleOrNull() ?: 0.0
+    val amount = FinanceCalculator.parseSmartNumber(amountText, currency) ?: 0.0
 
     FinanceModalDialog(onDismissRequest = onDismiss) {
         Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {

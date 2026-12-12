@@ -234,7 +234,6 @@ internal suspend fun TaskRun.assembleTools(a: RunAssembly, m: RunModels, ph: Run
         scheduleAdmin = if (allowed.scheduleAdmin && !isGhost) LocalScheduleAdmin(service) else null,
         reminders = if (allowed.schedule && !isGhost) com.wangzan101.mika.reminders.AppReminderPort((service.application as MikaApp).reminders) else null,
         downloads = if (!conditionCheck && !pureGhost) com.wangzan101.mika.downloads.AppDownloadPort((service.application as MikaApp).downloads) else null,
-        docFinder = if (!conditionCheck && !pureGhost) com.wangzan101.mika.docfinder.AppDocFinderPort((service.application as MikaApp).docFinder) else null,
         finance = if (!conditionCheck && !pureGhost) com.wangzan101.mika.finance.AppFinancePort((service.application as MikaApp).finance) else null,
         email = if (!conditionCheck && !pureGhost) com.wangzan101.mika.toolkit.AppEmailPort((service.application as MikaApp).email) else null,
         quickControl = if (!conditionCheck) com.wangzan101.mika.toolkit.AppQuickControlPort((service.application as MikaApp).deviceControl) else null,

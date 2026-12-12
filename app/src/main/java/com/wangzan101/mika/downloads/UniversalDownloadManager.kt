@@ -7,7 +7,9 @@ import com.wangzan101.mika.MikaApp
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.Job
+import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
+import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.launch
 import okhttp3.OkHttpClient
 import java.io.File
@@ -32,9 +34,15 @@ class UniversalDownloadManager(private val app: MikaApp) {
             .build()
     }
     private val engine by lazy { PrismDownloadEngine(client, app.cacheDir) }
+    private val _telemetry = MutableStateFlow<Map<String, DownloadLiveTelemetry>>(emptyMap())
+    val telemetry: StateFlow<Map<String, DownloadLiveTelemetry>> = _telemetry.asStateFlow()
     private val activeJobs = ConcurrentHashMap<String, Job>()
     private val pausedIds = ConcurrentHashMap.newKeySet<String>()
     private val cancelledIds = ConcurrentHashMap.newKeySet<String>()
+
+    fun setSpeedLimit(enabled: Boolean, bytesPerSec: Long? = null) {
+        store.setSpeedLimit(enabled, bytesPerSec)
+    }
 
     fun enqueue(
         rawUrl: String,
@@ -225,6 +233,7 @@ class UniversalDownloadManager(private val app: MikaApp) {
                         sourceKind = resolved.sourceKind,
                         totalBytes = resolved.totalBytes,
                         etag = resolved.etag,
+                        acceptsRanges = resolved.acceptsRanges,
                         status = DownloadStatus.Downloading,
                         error = null,
                     )
@@ -235,6 +244,21 @@ class UniversalDownloadManager(private val app: MikaApp) {
                     source = resolved,
                     parallelSegments = cfg.parallelSegments,
                     resuming = resuming,
+                    speedLimitProvider = {
+                        val c = store.current().config
+                        if (c.speedLimitEnabled) c.speedLimitBytesPerSec else 0L
+                    },
+                    onTelemetry = { t ->
+                        val prev = _telemetry.value[id]
+                        val merged = if (t.speedHistory.isEmpty() && prev != null) {
+                            t.copy(
+                                avgSpeedBytesPerSec = prev.avgSpeedBytesPerSec,
+                                peakSpeedBytesPerSec = prev.peakSpeedBytesPerSec,
+                                speedHistory = prev.speedHistory,
+                            )
+                        } else t
+                        _telemetry.value = _telemetry.value + (id to merged)
+                    },
                 ) { bytes, total, speed, activeSegs ->
                     store.updateItem(id, persist = false) { cur ->
                         cur.copy(

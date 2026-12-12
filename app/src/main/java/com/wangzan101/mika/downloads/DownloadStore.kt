@@ -57,6 +57,15 @@ class DownloadStore(
         cur.copy(config = cur.config.copy(extractSocialVideo = enabled))
     }
 
+    fun setSpeedLimit(enabled: Boolean, bytesPerSec: Long? = null) = update { cur ->
+        cur.copy(
+            config = cur.config.copy(
+                speedLimitEnabled = enabled,
+                speedLimitBytesPerSec = (bytesPerSec ?: cur.config.speedLimitBytesPerSec).coerceIn(64L * 1024L, 100L * 1024L * 1024L),
+            ),
+        )
+    }
+
     fun upsertItem(item: DownloadItem) = update { cur ->
         val stamped = item.copy(
             createdAtMs = if (item.createdAtMs > 0L) item.createdAtMs else clock(),

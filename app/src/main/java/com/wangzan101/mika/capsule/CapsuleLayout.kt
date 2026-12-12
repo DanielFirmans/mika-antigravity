@@ -36,7 +36,7 @@ internal fun CapsuleController.isBar() = view?.kind == CapsuleKind.HandedOver
  */
 internal fun CapsuleController.place() {
     val w = window ?: return
-    if (dragging || snap?.isRunning == true) return
+    if (dragging || resizing || snap?.isRunning == true) return
     val a = area() ?: return
     placeCard()
     val h = w.height.coerceAtLeast(dp(PILL_DP))
@@ -65,14 +65,16 @@ internal fun CapsuleController.place() {
  * 刚展开、窗口还空着时按卡片会有的高度先摆好(对话卡片固定高;任务卡片按内容高,先按最矮的算),内容出来时不用再挪。
  */
 internal fun CapsuleController.placeCard() {
+    if (resizing) return
     val w = cardWindow ?: return
     val c = card ?: return
     val a = cardArea() ?: return
+    val scaleFactor = (last?.cardScale ?: CapsuleCardScale.DEFAULT).factor
+    val effDensity = (context.resources.displayMetrics.density * scaleFactor).coerceAtLeast(1f)
     windowOn?.overlays()?.area()?.let { area ->
         val availH = maxOf(dp(220), a.bottom - a.top - 2 * room())
         cardHeight = if (customCardHeightDp > 0) {
-            val scaleFactor = (last?.cardScale ?: CapsuleCardScale.DEFAULT).factor
-            val customPx = kotlin.math.round(customCardHeightDp * context.resources.displayMetrics.density * scaleFactor).toInt()
+            val customPx = kotlin.math.round(customCardHeightDp * effDensity).toInt()
             customPx.coerceIn(dp(220), availH)
         } else {
             CardDocking.maxHeight(area.height, a, room())
@@ -82,11 +84,29 @@ internal fun CapsuleController.placeCard() {
     val expected = if (c is CardView.Chat) cardHeight + 2 * room() else dp(PILL_DP)
     cardY = CardDocking.y(cardFraction, base, a, cardFull(base), maxOf(w.height, expected))
     cardTop = cardY
-    if (w.width > 0) {
-        cardX = CardDocking.x(cardXFraction, a, w.width)
+    if (!zoomed && customCardWidthDp > 0) {
+        val maxWpx = (a.edgeRight - a.edgeLeft - 2 * room()).coerceAtLeast(dp(220))
+        val cardWpx = kotlin.math.round(customCardWidthDp * effDensity).toInt().coerceIn(dp(220), maxWpx)
+        val winW = cardWpx + 2 * room()
+        val winH = if (c is CardView.Chat && customCardHeightDp > 0) {
+            (cardHeight + 2 * room()).coerceAtMost(a.bottom - a.top)
+        } else {
+            android.view.WindowManager.LayoutParams.WRAP_CONTENT
+        }
+        w.setSize(winW, winH)
+        cardX = CardDocking.x(cardXFraction, a, winW)
         w.place(OverlayPlacement(Gravity.TOP or Gravity.LEFT, cardX, cardY))
     } else {
-        w.place(OverlayPlacement(Gravity.TOP or Gravity.CENTER_HORIZONTAL, 0, cardY))
+        w.setSize(
+            android.view.WindowManager.LayoutParams.WRAP_CONTENT,
+            android.view.WindowManager.LayoutParams.WRAP_CONTENT,
+        )
+        if (w.width > 0) {
+            cardX = CardDocking.x(cardXFraction, a, w.width)
+            w.place(OverlayPlacement(Gravity.TOP or Gravity.LEFT, cardX, cardY))
+        } else {
+            w.place(OverlayPlacement(Gravity.TOP or Gravity.CENTER_HORIZONTAL, 0, cardY))
+        }
     }
 }
 
@@ -115,12 +135,20 @@ internal fun CapsuleController.applyDrag() {
     }
     window?.holdable(hold, CapsuleTalk.HOLD_MS)
     cardWindow?.draggable(cardDrag, cardHandle.takeIf { !zoomed } ?: Rect())
+    cardWindow?.resizable(cardResizeDrag, cardResizeHandle.takeIf { !zoomed && !quitConfirm && savedFill == null && !savedList })
 }
 
 /** 卡片报来标题栏的位置。 */
 internal fun CapsuleController.onHandle(r: Rect) {
     if (r == cardHandle) return
     cardHandle = r
+    applyDrag()
+}
+
+/** 卡片报来右下角缩放把手的位置。 */
+internal fun CapsuleController.onResizeHandle(r: Rect?) {
+    if (r == cardResizeHandle) return
+    cardResizeHandle = r
     applyDrag()
 }
 

@@ -126,6 +126,8 @@ interface CardActions {
     fun voiceChat() {}
     /** 胶囊卡片里切换「引导 / 排队」。 */
     fun setFollowUpMode(mode: FollowUpMode) {}
+    /** Toggle keeping the expanded capsule card open on outside tap/scroll. */
+    fun toggleKeepOpen() {}
     /** 标题栏的电源按钮:在卡片里换成「完全退出」的确认,不马上退。 */
     fun askQuit() {}
     /** 退出确认里的「取消」:回到刚才那张卡片。 */
@@ -299,13 +301,8 @@ private const val SETTLE_FRAMES = 2
 /** 卡片此刻的缩放档位:由 [CapsuleController] 随设置流装进(缩放本身靠换 [LocalDensity],见 [Density.zoomed])。 */
 val LocalCapsuleCardScale = staticCompositionLocalOf { CapsuleCardScale.DEFAULT }
 
-internal class CapsuleCardResizeController(
-    val onStart: (startWidthDp: Float, startHeightDp: Float) -> Unit,
-    val onDelta: (dxDp: Float, dyDp: Float) -> Unit,
-    val onEnd: () -> Unit,
-)
-
-internal val LocalCapsuleCardResize = staticCompositionLocalOf<CapsuleCardResizeController?> { null }
+internal val LocalCapsuleKeepOpen = staticCompositionLocalOf { false }
+internal val LocalCapsuleResizeHandle = staticCompositionLocalOf<((Rect?) -> Unit)?> { null }
 internal val LocalCapsuleCardCustomSize = staticCompositionLocalOf { 0 to 0 }
 
 /** 卡片缩放:dp 与 sp 等比放大(哪个分量起作用以 CapsuleCardScaleDensityTest 的实测为准)。 */

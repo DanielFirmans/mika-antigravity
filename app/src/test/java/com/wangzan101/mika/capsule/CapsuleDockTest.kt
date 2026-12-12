@@ -190,5 +190,11 @@ class CapsuleDockTest {
         assertEquals(0f, CardDocking.releaseX(-10, area, width), 0.001f)
         assertEquals(1f, CardDocking.releaseX(210, area, width), 0.001f)
         assertEquals(0.5f, CardDocking.releaseX(100, area, width), 0.001f)
+
+        // Expanded near-full width still clamps inside edgeLeft..edgeRight cleanly.
+        val nearFullWidth = area.edgeRight - area.edgeLeft
+        assertEquals(area.edgeLeft, CardDocking.x(0f, area, nearFullWidth))
+        assertEquals(area.edgeLeft, CardDocking.x(1f, area, nearFullWidth))
+        assertEquals(CardDocking.DEFAULT_X_FRACTION, CardDocking.releaseX(area.edgeLeft, area, nearFullWidth), 0.001f)
     }
 }
