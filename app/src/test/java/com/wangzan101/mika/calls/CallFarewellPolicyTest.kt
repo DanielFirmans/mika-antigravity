@@ -123,7 +123,7 @@ class CallFarewellPolicyTest {
     @Test fun everyLocalesTimeLimitClosingLineIsRecognized() {
         val folders = File("src/main/res").listFiles { f -> f.isDirectory && File(f, "strings_calls.xml").isFile }!!
             .map { it.name }.sorted()
-        assertEquals(13, folders.size)
+        assertEquals(3, folders.size)
         folders.forEach { folder ->
             val line = ResFileTexts(folder, Locale.ROOT).strings.getValue("calls_closing_line")
             assertTrue("$folder: $line", CallFarewellPolicy.isAssistantClosing(line))

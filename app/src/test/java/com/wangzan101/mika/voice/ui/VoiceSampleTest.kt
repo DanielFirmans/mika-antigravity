@@ -7,13 +7,13 @@ import java.util.Locale
 
 class VoiceSampleTest {
     @Test fun voiceInAUiLanguageSpeaksThatLanguage() {
-        for (tag in listOf("en-US", "zh-CN", "zh-TW", "ja-JP", "ar-EG", "fa-IR", "in-ID", "id-ID", "pt-BR", "vi-VN")) {
+        for (tag in listOf("en-US", "zh-CN", "zh-TW", "in-ID", "id-ID")) {
             assertTrue(tag, hasUiTranslation(Locale.forLanguageTag(tag)))
         }
     }
 
     @Test fun otherLanguagesFallBackToTheUiLanguage() {
-        for (tag in listOf("fr-FR", "de-DE", "hi-IN", "und")) {
+        for (tag in listOf("ja-JP", "ar-EG", "vi-VN", "fr-FR", "de-DE", "hi-IN", "und")) {
             assertFalse(tag, hasUiTranslation(Locale.forLanguageTag(tag)))
         }
     }
