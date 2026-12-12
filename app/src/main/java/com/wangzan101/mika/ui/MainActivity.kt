@@ -1099,15 +1099,15 @@ private fun MikaRoot(
     // 全局换页套滑动推入过渡;页内一律用 route 不用 nav.current:过渡动画期间旧页还在渲染,读实时状态会瞬间变脸
     NavSlide(nav.stack, depth = { it.size }, states = screenStates, pageKey = { it.last().name }) { stack ->
     val route = stack.last()
+    val skipOnboarding: () -> Unit = {
+        onboardingState.markModelSetupDone()
+        phoneSetup.markGuideSeen()
+        goOnboarding(null)
+    }
     when (route) {
         Route.PhoneSetup -> PhoneSetupScreen(status, setupRepair, onFix, onboarding = onboarding == OnboardingStep.Phone) {
             phoneSetup.markGuideSeen()
             if (onboarding == OnboardingStep.Phone) goOnboarding(null) else nav.back()
-        }
-        val skipOnboarding: () -> Unit = {
-            onboardingState.markModelSetupDone()
-            phoneSetup.markGuideSeen()
-            goOnboarding(null)
         }
         Route.Welcome -> WelcomeScreen(
             onStart = { goOnboarding(OnboardingStep.Model) },
