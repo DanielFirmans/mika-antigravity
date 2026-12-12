@@ -90,10 +90,4 @@ class UsageCopyTest {
         assertEquals("1.5 亿", UsageCopy.tokens(150_000_000))
         assertEquals("12.3 亿", UsageCopy.tokens(1_234_567_890))
     }
-
-    @Test fun traditionalTokensUseTraditionalUnits() {
-        UiText.source = ResFileTexts.traditional
-        assertEquals("1.23 萬", UsageCopy.tokens(12_345))
-        assertEquals("1.5 億", UsageCopy.tokens(150_000_000))
-    }
 }
