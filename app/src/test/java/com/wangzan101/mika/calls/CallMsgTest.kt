@@ -14,9 +14,7 @@ import java.util.Locale
 
 class CallMsgTest {
     private val folders = listOf(
-        "values" to "en", "values-zh" to "zh", "values-b+zh+Hant" to "zh-Hant", "values-ja" to "ja", "values-ko" to "ko",
-        "values-es" to "es", "values-pt" to "pt", "values-ru" to "ru", "values-ar" to "ar", "values-fa" to "fa",
-        "values-tr" to "tr", "values-in" to "in", "values-vi" to "vi",
+        "values" to "en", "values-zh" to "zh", "values-in" to "in",
     )
     private val names = R.string::class.java.fields.associate { it.getInt(null) to it.name }
 
@@ -49,10 +47,10 @@ class CallMsgTest {
         val decoded = Json.decodeFromString<CallRecord>(Json.encodeToString(record))
         assertEquals(text, decoded.resultText)
         val english = withTexts("values", "en") { decoded.resultDisplay() }
-        val japanese = withTexts("values-ja", "ja") { decoded.resultDisplay() }
+        val indonesian = withTexts("values-in", "in") { decoded.resultDisplay() }
         assertTrue(english, english.contains("Hung up by you"))
         assertFalse(english.contains("用户挂断"))
-        assertTrue(japanese != english && japanese.isNotBlank())
+        assertTrue(indonesian != english && indonesian.isNotBlank())
     }
 
     @Test fun oldRecordsStillDisplay() {

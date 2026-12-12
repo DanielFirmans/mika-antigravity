@@ -122,6 +122,7 @@ fun FinanceScreen(
     var showAddRecurring by remember { mutableStateOf(false) }
     var showCsvImportCardId by remember { mutableStateOf<String?>(null) }
     var showBudgetSheet by remember { mutableStateOf(false) }
+    var showStatsSheet by remember { mutableStateOf(false) }
     var showSettingsSheet by remember { mutableStateOf(false) }
 
     var showAssetSheet by remember { mutableStateOf(false) }
@@ -318,6 +319,7 @@ fun FinanceScreen(
                         year = selectedYear,
                         monthZeroBased = selectedMonth,
                         onAddTx = ::openNewTxSheet,
+                        onOpenStats = { showStatsSheet = true },
                         onInspectTx = { tx -> detailTx = tx },
                         onEditTx = { tx ->
                             editingTx = tx
@@ -446,7 +448,7 @@ fun FinanceScreen(
     }
 
     if (creatingCard || editingCard != null) {
-        CardEditorDialog(
+        CardEditorSheet(
             manager = manager,
             existing = editingCard,
             onDismiss = { creatingCard = false; editingCard = null },
@@ -480,6 +482,17 @@ fun FinanceScreen(
                 showBudgetSheet = false
             },
             onDismiss = { showBudgetSheet = false },
+        )
+    }
+
+    if (showStatsSheet) {
+        FinanceStatisticsSheet(
+            manager = manager,
+            state = state,
+            initialYear = selectedYear,
+            initialMonthZeroBased = selectedMonth,
+            onEditBudget = { showBudgetSheet = true },
+            onDismiss = { showStatsSheet = false },
         )
     }
 
@@ -1019,108 +1032,6 @@ private fun CardDetailView(
 }
 
 @Composable
-private fun SpendingTabContent(
-    state: FinancePersistedState,
-    overview: FinanceOverviewSummary,
-    year: Int,
-    monthZeroBased: Int,
-    onAddTx: () -> Unit,
-    onInspectTx: (FinanceTransaction) -> Unit,
-    onEditTx: (FinanceTransaction) -> Unit,
-    onDeleteTx: (FinanceTransaction) -> Unit,
-) {
-    val c = MikaTheme.colors
-    val hide = state.hideBalances
-    fun fmt(v: Double) = if (hide) "••••" else CurrencyCatalog.format(v, overview.baseCurrency)
-
-    val monthTx = remember(state.transactions, year, monthZeroBased) {
-        val (startMs, endMs) = FinanceManager.monthBounds(year, monthZeroBased)
-        state.transactions.filter { it.timestampMs in startMs until endMs }.sortedByDescending { it.timestampMs }
-    }
-
-    Column(verticalArrangement = Arrangement.spacedBy(12.dp)) {
-        Box(
-            modifier = Modifier
-                .fillMaxWidth()
-                .clip(RoundedCornerShape(22.dp))
-                .background(c.surface)
-                .border(0.75.dp, c.hair, RoundedCornerShape(22.dp))
-                .padding(16.dp),
-        ) {
-            Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
-                Row(
-                    modifier = Modifier.fillMaxWidth(),
-                    horizontalArrangement = Arrangement.SpaceBetween,
-                    verticalAlignment = Alignment.CenterVertically,
-                ) {
-                    Column {
-                        Text(stringResource(R.string.finance_used_this_month), style = MikaType.Caption, color = c.ink2)
-                        Text(fmt(overview.spentThisMonthBase), style = MikaType.Display, color = c.ink)
-                    }
-                    MikaButton(
-                        text = "+ " + stringResource(R.string.finance_add_tx_title),
-                        onClick = onAddTx,
-                        kind = ButtonKind.Tonal,
-                        size = ButtonSize.Small,
-                    )
-                }
-                if (overview.categoryTotals.isNotEmpty()) {
-                    SheetHairline()
-                    Text(stringResource(R.string.finance_spending_by_cat), style = MikaType.Label, color = c.ink2)
-                    val topSum = overview.categoryTotals.maxOfOrNull { it.second }?.coerceAtLeast(1.0) ?: 1.0
-                    overview.categoryTotals.take(6).forEach { (cat, amt) ->
-                        Column(verticalArrangement = Arrangement.spacedBy(4.dp)) {
-                            Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween) {
-                                Text(cat, style = MikaType.Label, color = c.ink)
-                                Text(fmt(amt), style = MikaType.Caption, color = c.ink2)
-                            }
-                            LinearProgressIndicator(
-                                progress = { (amt / topSum).toFloat().coerceIn(0.04f, 1f) },
-                                modifier = Modifier.fillMaxWidth().height(5.dp).clip(MikaShapes.Micro),
-                                color = c.accent,
-                                trackColor = c.fill,
-                            )
-                        }
-                    }
-                }
-            }
-        }
-
-        Row(
-            modifier = Modifier.fillMaxWidth(),
-            horizontalArrangement = Arrangement.SpaceBetween,
-            verticalAlignment = Alignment.CenterVertically,
-        ) {
-            Text(stringResource(R.string.finance_transactions_heading), style = MikaType.Title, color = c.ink)
-            Text(stringResource(R.string.finance_holdings_swipe_hint), style = MikaType.Micro, color = c.ink3)
-        }
-
-        if (monthTx.isEmpty()) {
-            GroupCard {
-                Box(modifier = Modifier.fillMaxWidth().padding(22.dp), contentAlignment = Alignment.Center) {
-                    Text(stringResource(R.string.finance_no_tx_yet), style = MikaType.Caption, color = c.ink3)
-                }
-            }
-        } else {
-            val cardsById = remember(state.cards) { state.cards.associateBy { it.id } }
-            Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
-                monthTx.forEach { tx ->
-                    SwipeableTransactionRow(
-                        tx = tx,
-                        cardName = cardsById[tx.cardId]?.name ?: "",
-                        isPositive = tx.type == TxType.Payment,
-                        hideBalances = hide,
-                        onTap = { onInspectTx(tx) },
-                        onEdit = { onEditTx(tx) },
-                        onDelete = { onDeleteTx(tx) },
-                    )
-                }
-            }
-        }
-    }
-}
-
-@Composable
 private fun BillsTabContent(
     manager: FinanceManager,
     state: FinancePersistedState,
@@ -1321,26 +1232,7 @@ internal fun SwipeableTransactionRow(
             verticalAlignment = Alignment.CenterVertically,
             horizontalArrangement = Arrangement.spacedBy(12.dp),
         ) {
-            val toneBg = if (tx.pending) c.warnSoft else if (isPositive) c.okSoft else c.fill
-            val toneTint = if (tx.pending) c.warn else if (isPositive) c.ok else c.ink2
-            Box(
-                modifier = Modifier
-                    .size(36.dp)
-                    .clip(RoundedCornerShape(10.dp))
-                    .background(toneBg),
-                contentAlignment = Alignment.Center,
-            ) {
-                Icon(
-                    imageVector = when (tx.type) {
-                        TxType.Transfer -> MikaIcons.SwapVert
-                        TxType.Payment -> MikaIcons.Down
-                        TxType.Charge -> MikaIcons.ShoppingCart
-                    },
-                    contentDescription = null,
-                    tint = toneTint,
-                    modifier = Modifier.size(18.dp),
-                )
-            }
+            CategoryIconBadge(category = tx.category, txType = tx.type, pending = tx.pending, size = 36.dp)
             Column(modifier = Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(2.dp)) {
                 Text(
                     text = tx.merchantOrNote.ifEmpty { tx.category },

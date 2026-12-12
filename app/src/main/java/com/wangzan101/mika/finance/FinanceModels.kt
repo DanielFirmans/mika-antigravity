@@ -307,7 +307,7 @@ data class FinancePersistedState(
     val impulseSavedTotalIdr: Double = 0.0,
 ) {
     companion object {
-        val DEFAULT_ASSET_CATEGORIES = listOf("Portofolio", "Cash", "Crypto", "Emas", "Saham", "Reksadana")
+        val DEFAULT_ASSET_CATEGORIES: List<String> = emptyList()
         val DEFAULT_CATEGORIES = listOf(
             "Jajan",
             "Makan",

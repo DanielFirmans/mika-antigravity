@@ -167,7 +167,9 @@ internal fun FinanceAssetsTab(
 
             Row(horizontalArrangement = Arrangement.spacedBy(16.dp), verticalAlignment = Alignment.CenterVertically) {
                 LegendDotLabel(Color(0xFFD96B27), "Cash ${cashPct.toInt()}%")
-                LegendDotLabel(Color(0xFF2D74DA), "Portofolio ${String.format(Locale.US, "%.1f", portPct)}%")
+                if (portTotal > 0.0) {
+                    LegendDotLabel(Color(0xFF2D74DA), "${stringResource(R.string.finance_assets_portfolio_group)} ${String.format(Locale.US, "%.1f", portPct)}%")
+                }
             }
         }
 
@@ -224,47 +226,59 @@ internal fun FinanceAssetsTab(
                 }
             }
 
-            Column(
-                modifier = Modifier
-                    .fillMaxWidth()
-                    .clip(RoundedCornerShape(22.dp))
-                    .background(Brush.linearGradient(listOf(Color(0xFF3378DC), Color(0xFF19458C))))
-                    .padding(18.dp),
-                verticalArrangement = Arrangement.spacedBy(16.dp),
-            ) {
-                Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween, verticalAlignment = Alignment.CenterVertically) {
-                    Row(horizontalArrangement = Arrangement.spacedBy(10.dp), verticalAlignment = Alignment.CenterVertically) {
-                        Box(
-                            modifier = Modifier
-                                .size(38.dp)
-                                .clip(MikaShapes.Tile)
-                                .background(Color.White.copy(alpha = 0.18f)),
-                            contentAlignment = Alignment.Center,
-                        ) {
-                            Icon(MikaIcons.Chart, contentDescription = null, tint = Color.White, modifier = Modifier.size(19.dp))
-                        }
-                        Column {
-                            Text("Portofolio", style = MikaType.BodyStrong, color = Color.White)
-                            Text("${state.assets.size} assets", style = MikaType.Micro, color = Color.White.copy(alpha = 0.8f))
-                        }
-                    }
-                    Column(horizontalAlignment = Alignment.End, verticalArrangement = Arrangement.spacedBy(4.dp)) {
-                        Text(fmtNum(portTotal), style = MikaType.BodyStrong, color = Color.White)
-                        Text(
-                            text = "${String.format(Locale.US, "%.1f", portPct)}%",
-                            style = MikaType.Micro,
-                            color = Color.White,
-                            modifier = Modifier
-                                .clip(MikaShapes.Pill)
-                                .background(Color.Black.copy(alpha = 0.35f))
-                                .padding(horizontal = 8.dp, vertical = 2.dp),
-                        )
-                    }
+            val groupedAssets = remember(state.assets) {
+                state.assets.groupBy { it.categoryGroup.ifBlank { "Portofolio" } }
+            }
+            groupedAssets.entries.forEachIndexed { idx, (groupName, groupAssets) ->
+                val groupTotal = groupAssets.sumOf {
+                    CurrencyCatalog.convert(it.currentValueIdr(rates), "IDR", base, rates)
                 }
+                val groupPct = ((groupTotal / combinedTotal) * 100.0).toFloat().coerceIn(0f, 100f)
+                val gradient = when (idx % 3) {
+                    0 -> listOf(Color(0xFF3378DC), Color(0xFF19458C))
+                    1 -> listOf(Color(0xFF2B7A69), Color(0xFF15473C))
+                    else -> listOf(Color(0xFF6B4FD3), Color(0xFF3A2484))
+                }
+                Column(
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .clip(RoundedCornerShape(22.dp))
+                        .background(Brush.linearGradient(gradient))
+                        .padding(18.dp),
+                    verticalArrangement = Arrangement.spacedBy(16.dp),
+                ) {
+                    Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween, verticalAlignment = Alignment.CenterVertically) {
+                        Row(horizontalArrangement = Arrangement.spacedBy(10.dp), verticalAlignment = Alignment.CenterVertically) {
+                            Box(
+                                modifier = Modifier
+                                    .size(38.dp)
+                                    .clip(MikaShapes.Tile)
+                                    .background(Color.White.copy(alpha = 0.18f)),
+                                contentAlignment = Alignment.Center,
+                            ) {
+                                Icon(MikaIcons.Chart, contentDescription = null, tint = Color.White, modifier = Modifier.size(19.dp))
+                            }
+                            Column {
+                                Text(groupName, style = MikaType.BodyStrong, color = Color.White)
+                                Text("${groupAssets.size} assets", style = MikaType.Micro, color = Color.White.copy(alpha = 0.8f))
+                            }
+                        }
+                        Column(horizontalAlignment = Alignment.End, verticalArrangement = Arrangement.spacedBy(4.dp)) {
+                            Text(fmtNum(groupTotal), style = MikaType.BodyStrong, color = Color.White)
+                            Text(
+                                text = "${String.format(Locale.US, "%.1f", groupPct)}%",
+                                style = MikaType.Micro,
+                                color = Color.White,
+                                modifier = Modifier
+                                    .clip(MikaShapes.Pill)
+                                    .background(Color.Black.copy(alpha = 0.35f))
+                                    .padding(horizontal = 8.dp, vertical = 2.dp),
+                            )
+                        }
+                    }
 
-                if (state.assets.isNotEmpty()) {
                     Column(verticalArrangement = Arrangement.spacedBy(4.dp)) {
-                        state.assets.take(3).forEach { a ->
+                        groupAssets.take(3).forEach { a ->
                             val aVal = CurrencyCatalog.convert(a.currentValueIdr(rates), "IDR", base, rates)
                             Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween) {
                                 Text(a.name, style = MikaType.Caption, color = Color.White.copy(alpha = 0.88f))
@@ -272,30 +286,30 @@ internal fun FinanceAssetsTab(
                             }
                         }
                     }
-                }
 
-                Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(10.dp), verticalAlignment = Alignment.CenterVertically) {
-                    Box(
-                        modifier = Modifier
-                            .weight(1f)
-                            .height(44.dp)
-                            .clip(MikaShapes.Pill)
-                            .background(Color.White)
-                            .clickable { onSetShowPortfolioOnly(true) },
-                        contentAlignment = Alignment.Center,
-                    ) {
-                        Text(stringResource(R.string.finance_view_asset), style = MikaType.BodyStrong, color = Color(0xFF101318))
-                    }
-                    Box(
-                        modifier = Modifier
-                            .size(44.dp)
-                            .clip(CircleShape)
-                            .background(Color.Black.copy(alpha = 0.25f))
-                            .border(0.8.dp, Color.White.copy(alpha = 0.25f), CircleShape)
-                            .clickable(onClick = onAddAsset),
-                        contentAlignment = Alignment.Center,
-                    ) {
-                        Icon(MikaIcons.Plus, contentDescription = null, tint = Color.White, modifier = Modifier.size(20.dp))
+                    Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(10.dp), verticalAlignment = Alignment.CenterVertically) {
+                        Box(
+                            modifier = Modifier
+                                .weight(1f)
+                                .height(44.dp)
+                                .clip(MikaShapes.Pill)
+                                .background(Color.White)
+                                .clickable { onSetShowPortfolioOnly(true) },
+                            contentAlignment = Alignment.Center,
+                        ) {
+                            Text(stringResource(R.string.finance_view_asset), style = MikaType.BodyStrong, color = Color(0xFF101318))
+                        }
+                        Box(
+                            modifier = Modifier
+                                .size(44.dp)
+                                .clip(CircleShape)
+                                .background(Color.Black.copy(alpha = 0.25f))
+                                .border(0.8.dp, Color.White.copy(alpha = 0.25f), CircleShape)
+                                .clickable(onClick = onAddAsset),
+                            contentAlignment = Alignment.Center,
+                        ) {
+                            Icon(MikaIcons.Plus, contentDescription = null, tint = Color.White, modifier = Modifier.size(20.dp))
+                        }
                     }
                 }
             }

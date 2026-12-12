@@ -18,16 +18,8 @@ class ModelsCopyListFailureTest {
     private val cjk = Regex("[\\u4e00-\\u9fff]")
 
     private val others = listOf(
-        "values-ko" to Locale.KOREAN,
-        "values-es" to Locale.forLanguageTag("es"),
-        "values-pt" to Locale.forLanguageTag("pt"),
-        "values-ru" to Locale.forLanguageTag("ru"),
-        "values-tr" to Locale.forLanguageTag("tr"),
-        "values-ar" to Locale.forLanguageTag("ar"),
-        "values-fa" to Locale.forLanguageTag("fa"),
         // 印尼语的资源文件夹沿用安卓的旧语言代码 in
         "values-in" to Locale.forLanguageTag("id"),
-        "values-vi" to Locale.forLanguageTag("vi"),
     )
 
     @Test fun everyFailureIsWordedInTheInterfaceLanguage() {
@@ -60,16 +52,13 @@ class ModelsCopyListFailureTest {
 
     /** 日语本来就用汉字,只查它不再是 core 的原文。 */
     @Test fun otherLanguagesDoNotShowTheChineseOriginal() {
-        val folders = others + ("values-ja" to Locale.JAPANESE) + ("values-b+zh+Hant" to Locale.TRADITIONAL_CHINESE)
-        for ((folder, locale) in folders) {
+        for ((folder, locale) in others) {
             val texts = ResFileTexts(folder, locale)
             for (reason in ListFailure.entries) {
                 withTexts(texts) {
                     val text = ModelsCopy.listFailure(ModelListResult.Failed(reason))
                     assertEquals("$folder/${reason.name}", false, text == reason.text)
-                    if (folder != "values-ja" && folder != "values-b+zh+Hant") {
-                        assertFalse("$folder/${reason.name}: $text", cjk.containsMatchIn(text))
-                    }
+                    assertFalse("$folder/${reason.name}: $text", cjk.containsMatchIn(text))
                 }
             }
         }

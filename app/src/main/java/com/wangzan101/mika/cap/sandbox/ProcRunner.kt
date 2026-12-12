@@ -20,6 +20,8 @@ internal class ProcOutcome(val exitCode: Int, val output: ByteArray, val dropped
 object ProcRunner {
     const val OUTPUT_LIMIT = 1 shl 20
     const val PATH = "/usr/local/sbin:/usr/local/bin:/usr/sbin:/usr/bin:/sbin:/bin"
+    const val LOCAL_AI_HOST_DIR_ENV = "MIKA_LOCAL_AI_HOST_DIR"
+    const val LOCAL_AI_CONTAINER_MOUNT = "/mnt"
     /** 走代理时本机、局域网地址照旧直连(和 Mika 自己的连接同一套,见 [LocalHosts])。 */
     const val NO_PROXY = LocalHosts.NO_PROXY
     /** 显式追加的环境变量名格式(和 preset 的 env 目标一致)。 */
@@ -47,6 +49,7 @@ object ProcRunner {
         devices: List<String> = ProotDevices.bindArgs(),
         pty: Boolean = false, ptyCols: Int = 80, ptyRows: Int = 24, ptySizePath: File? = null,
         maxFileMb: Long = SANDBOX_WORKSPACE_MAX_BYTES shr 20,
+        extraBinds: List<String> = emptyList(),
     ): List<String> = buildList {
         add(dirs.lib("libmikarun.so").path)
         if (timeoutSec > 0) addAll(listOf("--timeout", timeoutSec.toString()))
@@ -70,6 +73,7 @@ object ProcRunner {
                 "-w", if (cwd.isEmpty()) SandboxPaths.WORKSPACE else "${SandboxPaths.WORKSPACE}/$cwd",
             ),
         )
+        if (extraBinds.isNotEmpty()) addAll(extraBinds)
         addAll(command)
     }
 

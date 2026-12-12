@@ -337,6 +337,42 @@ object MikaIcons {
         "M8 4 v13 M5 14 l3 3 l3 -3",
         "M16 20 V7 M13 10 l3 -3 l3 3",
     )
+    /** Utensils: Food / Jajan Finance category. */
+    val Utensils = stroke(
+        "utensils",
+        "M6.5 3.5 v6.5 a2.5 2.5 0 0 0 5 0 V3.5",
+        "M9 3.5 v17",
+        "M16.5 3.5 v17",
+        "M16.5 3.5 c2.2 2 2.2 5.8 0 7.8",
+    )
+    /** Bolt: Utility / Electricity / Bills category. */
+    val Bolt = stroke(
+        "bolt",
+        "M13.5 3 L6 13.5 h5.5 L10.5 21 L18 10.5 h-5.5 Z",
+    )
+    /** Pie chart: Statistics & Budget breakdown button. */
+    val PieChart = stroke(
+        "pie-chart",
+        "M12 4 v8 h8 a8 8 0 1 1 -8 -8 z",
+        "M14.5 2.5 a8.5 8.5 0 0 1 7 7 h-7 z",
+    )
+    /** Filter bars: Transaction list filter button. */
+    val Filter = stroke(
+        "filter",
+        "M4 7 h16 M7 12 h10 M10 17 h4",
+    )
+    /** Receipt: Pending transactions / Bills. */
+    val Receipt = stroke(
+        "receipt",
+        "M6 3.5 h12 v17 l-2 -1.5 l-2 1.5 l-2 -1.5 l-2 1.5 l-2 -1.5 l-2 1.5 z",
+        "M9 8.5 h6 M9 12 h6 M9 15.5 h4",
+    )
+    /** Tag: General / Other category tag. */
+    val Tag = stroke(
+        "tag",
+        "M4.5 11.5 V5.5 a1 1 0 0 1 1 -1 h6 l7 7 a1.5 1.5 0 0 1 0 2.1 l-4.9 4.9 a1.5 1.5 0 0 1 -2.1 0 z",
+        "M8.5 8.5 a0.9 0.9 0 1 0 0 .01",
+    )
     /** 实心:感叹号。 */
     val Exclaim = filled(
         "exclaim", "M12 4.5 a1.5 1.5 0 0 1 1.5 1.5 v7.5 a1.5 1.5 0 0 1 -3 0 V6 A1.5 1.5 0 0 1 12 4.5 z",

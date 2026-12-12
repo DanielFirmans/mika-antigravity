@@ -41,7 +41,7 @@ class OnDeviceAutoTest {
     }
 
     @Test fun recommendationFollowsAppLanguageWhenNoSpeechTag() {
-        assertEquals("whisper", OnDeviceAuto.pick(null, AppLanguage.Turkish, catalog, installed("sense", "whisper"))?.id)
+        assertEquals("whisper", OnDeviceAuto.pick(null, AppLanguage.Indonesian, catalog, installed("sense", "whisper"))?.id)
     }
 
     @Test fun autoFallsBackToAnyPack() {

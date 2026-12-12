@@ -10,9 +10,11 @@ import androidx.compose.foundation.layout.ExperimentalLayoutApi
 import androidx.compose.foundation.layout.FlowRow
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.WindowInsets
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.heightIn
+import androidx.compose.foundation.layout.ime
 import androidx.compose.foundation.layout.navigationBarsPadding
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
@@ -41,8 +43,10 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.focus.onFocusChanged
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.SolidColor
+import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.platform.LocalFocusManager
 import androidx.compose.ui.platform.LocalSoftwareKeyboardController
 import androidx.compose.ui.res.stringResource
@@ -359,6 +363,8 @@ internal fun TransactionEditorSheet(
 
     val evaluatedAmount = FinanceCalculator.evaluateExpression(amountExpr) ?: 0.0
     val evaluatedFee = FinanceCalculator.evaluateExpression(adminFeeExpr) ?: 0.0
+    val liveAmount = FinanceCalculator.formatLiveResult(amountExpr)
+    val imeVisible = WindowInsets.ime.getBottom(LocalDensity.current) > 0
     val selectedCard = state.cards.firstOrNull { it.id == selectedCardId }
     val dateLabel = formatRelativeDay(timestampMs)
 
@@ -481,18 +487,26 @@ internal fun TransactionEditorSheet(
                 horizontalAlignment = Alignment.CenterHorizontally,
                 verticalArrangement = Arrangement.spacedBy(10.dp),
             ) {
-                Text(
-                    text = FinanceCalculator.formatDisplay(amountExpr),
-                    style = MikaType.Display.copy(fontSize = 38.sp, fontWeight = FontWeight.Bold),
-                    color = if (amountExpr.isEmpty()) c.ink3 else c.ink,
-                    textAlign = TextAlign.Center,
+                Column(
+                    horizontalAlignment = Alignment.CenterHorizontally,
                     modifier = Modifier
                         .fillMaxWidth()
                         .clickable {
-                            focusManager.clearFocus()
+                            focusManager.clearFocus(force = true)
                             keyboard?.hide()
                             editingTarget = 0
-                        }
+                        },
+                ) {
+                    Text(
+                        text = liveAmount.primary,
+                        style = MikaType.Display.copy(fontSize = 38.sp, fontWeight = FontWeight.Bold),
+                        color = if (amountExpr.isEmpty()) c.ink3 else c.ink,
+                        textAlign = TextAlign.Center,
+                    )
+                    liveAmount.formulaHint?.let { hint ->
+                        Text(hint, style = MikaType.Micro, color = c.ink3, textAlign = TextAlign.Center)
+                    }
+                }
                         .padding(vertical = 4.dp),
                 )
 
@@ -524,7 +538,9 @@ internal fun TransactionEditorSheet(
                             keyboard?.hide()
                             editingTarget = 0
                         }),
-                        modifier = Modifier.fillMaxWidth(),
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .onFocusChanged { if (it.isFocused) editingTarget = -1 },
                     )
                 }
 
@@ -637,19 +653,26 @@ internal fun TransactionEditorSheet(
                 ) {
                     state.categories.forEach { cat ->
                         val on = category == cat
-                        Text(
-                            text = cat,
-                            style = MikaType.Caption.copy(fontWeight = if (on) FontWeight.SemiBold else FontWeight.Normal),
-                            color = if (on) c.ok else c.ink2,
+                        val vis = categoryVisual(cat)
+                        Row(
                             modifier = Modifier
                                 .clip(MikaShapes.Pill)
                                 .background(if (on) c.okSoft else c.fill)
                                 .border(1.dp, if (on) c.ok else c.hair, MikaShapes.Pill)
                                 .clickable { category = cat }
                                 .padding(horizontal = 12.dp, vertical = 6.dp),
-                        )
+                            verticalAlignment = Alignment.CenterVertically,
+                            horizontalArrangement = Arrangement.spacedBy(5.dp),
+                        ) {
+                            CategoryMiniIcon(cat, tintOverride = if (on) c.ok else vis.tint)
+                            Text(
+                                text = cat,
+                                style = MikaType.Caption.copy(fontWeight = if (on) FontWeight.SemiBold else FontWeight.Normal),
+                                color = if (on) c.ok else c.ink2,
+                            )
+                        }
                     }
-                    DashedPillButton("+ ${stringResource(R.string.finance_add_category)}") {
+                    DashedPillButton(stringResource(R.string.finance_add_category)) {
                         addingCategory = !addingCategory
                     }
                 }
@@ -660,6 +683,7 @@ internal fun TransactionEditorSheet(
                             value = newCategoryText,
                             onValueChange = { newCategoryText = it },
                             hint = stringResource(R.string.finance_new_category_hint),
+                            onFocused = { editingTarget = -1 },
                             modifier = Modifier.weight(1f),
                         )
                         Text(
@@ -755,25 +779,35 @@ internal fun TransactionEditorSheet(
                 }
 
                 if (showTagsInput) {
-                    FinanceInputField(value = tagsText, onValueChange = { tagsText = it }, hint = "tag1, tag2...")
+                    FinanceInputField(
+                        value = tagsText,
+                        onValueChange = { tagsText = it },
+                        hint = "tag1, tag2...",
+                        onFocused = { editingTarget = -1 },
+                    )
                 }
                 if (showFeeInput && editingTarget == 1) {
+                    val liveFee = FinanceCalculator.formatLiveResult(adminFeeExpr)
                     Row(
                         modifier = Modifier
                             .fillMaxWidth()
                             .clip(MikaShapes.Chip)
                             .background(c.accentSoft)
-                            .clickable { editingTarget = 0 }
+                            .clickable {
+                                focusManager.clearFocus(force = true)
+                                keyboard?.hide()
+                                editingTarget = 0
+                            }
                             .padding(horizontal = 12.dp, vertical = 8.dp),
                         horizontalArrangement = Arrangement.SpaceBetween,
                     ) {
-                        Text("Admin fee (typing)", style = MikaType.Caption, color = c.accent)
-                        Text(FinanceCalculator.formatDisplay(adminFeeExpr), style = MikaType.BodyStrong, color = c.ink)
+                        Text("Admin fee", style = MikaType.Caption, color = c.accent)
+                        Text(liveFee.primary, style = MikaType.BodyStrong, color = c.ink)
                     }
                 }
             }
 
-            if (editingTarget >= 0) {
+            if (editingTarget >= 0 && !imeVisible) {
                 FinanceCalcNumpad(
                     expression = if (editingTarget == 1) adminFeeExpr else amountExpr,
                     onExpressionChange = { next ->
@@ -812,7 +846,11 @@ internal fun TransferBalanceSheet(
     onDismiss: () -> Unit,
 ) {
     val c = MikaTheme.colors
+    val focusManager = LocalFocusManager.current
+    val keyboard = LocalSoftwareKeyboardController.current
+    val imeVisible = WindowInsets.ime.getBottom(LocalDensity.current) > 0
     val sheetState = rememberModalBottomSheetState(skipPartiallyExpanded = true)
+    var showNumpad by remember { mutableStateOf(true) }
     var fromId by remember { mutableStateOf(initialFromId ?: state.cards.firstOrNull()?.id.orEmpty()) }
     var toId by remember {
         mutableStateOf(state.cards.firstOrNull { it.id != fromId }?.id ?: state.cards.firstOrNull()?.id.orEmpty())
@@ -880,7 +918,12 @@ internal fun TransferBalanceSheet(
                             .clip(RoundedCornerShape(18.dp))
                             .background(c.fill)
                             .border(0.8.dp, c.hair, RoundedCornerShape(18.dp))
-                            .clickable { editingFee = false }
+                            .clickable {
+                                focusManager.clearFocus(force = true)
+                                keyboard?.hide()
+                                editingFee = false
+                                showNumpad = true
+                            }
                             .padding(14.dp),
                         verticalArrangement = Arrangement.spacedBy(6.dp),
                     ) {
@@ -913,7 +956,11 @@ internal fun TransferBalanceSheet(
                                 }
                             }
                         }
-                        Text(FinanceCalculator.formatDisplay(amountExpr), style = MikaType.Display.copy(fontSize = 30.sp, fontWeight = FontWeight.Bold), color = c.ink)
+                        val liveTransfer = FinanceCalculator.formatLiveResult(amountExpr)
+                        Text(liveTransfer.primary, style = MikaType.Display.copy(fontSize = 30.sp, fontWeight = FontWeight.Bold), color = c.ink)
+                        liveTransfer.formulaHint?.let { hint ->
+                            Text(hint, style = MikaType.Micro, color = c.ink3)
+                        }
                         fromCard?.let {
                             Text("Balance ${CurrencyCatalog.format(it.balance, it.currencyCode, includeSymbol = false)}", style = MikaType.Micro, color = c.ink3)
                         }
@@ -999,11 +1046,14 @@ internal fun TransferBalanceSheet(
                     Text("${formatRelativeDay(timestampMs)} ⌄", style = MikaType.Caption, color = c.ink)
                 }
                 DashedPillButton(
-                    label = if (showFee && feeExpr.isNotEmpty()) "Fee ${FinanceCalculator.formatDisplay(feeExpr)}" else "+ Admin fee",
+                    label = if (showFee && feeExpr.isNotEmpty()) "Fee ${FinanceCalculator.formatLiveResult(feeExpr).primary}" else "+ Admin fee",
                     active = editingFee || feeExpr.isNotEmpty(),
                 ) {
+                    focusManager.clearFocus(force = true)
+                    keyboard?.hide()
                     showFee = true
                     editingFee = !editingFee
+                    showNumpad = true
                 }
             }
 
@@ -1015,13 +1065,15 @@ internal fun TransferBalanceSheet(
                 modifier = Modifier.fillMaxWidth(),
             )
 
-            FinanceCalcNumpad(
-                expression = if (editingFee) feeExpr else amountExpr,
-                onExpressionChange = { v -> if (editingFee) feeExpr = v else amountExpr = v },
-                onConfirm = {
-                    if (editingFee) editingFee = false else submitTransfer()
-                },
-            )
+            if (showNumpad && !imeVisible) {
+                FinanceCalcNumpad(
+                    expression = if (editingFee) feeExpr else amountExpr,
+                    onExpressionChange = { v -> if (editingFee) feeExpr = v else amountExpr = v },
+                    onConfirm = {
+                        if (editingFee) editingFee = false else submitTransfer()
+                    },
+                )
+            }
         }
     }
 }

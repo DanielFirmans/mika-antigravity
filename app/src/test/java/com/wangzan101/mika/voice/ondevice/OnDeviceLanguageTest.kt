@@ -43,8 +43,8 @@ class OnDeviceLanguageTest {
 
     @Test
     fun explicitAppLanguageWins() {
-        assertEquals("whisper-base-int8", OnDeviceLanguage.recommended(catalog, AppLanguage.Turkish, Locale("vi", "VN"))?.id)
-        assertEquals("dolphin-base-ctc-int8", OnDeviceLanguage.recommended(catalog, AppLanguage.Persian)?.id)
+        assertEquals("whisper-base-int8", OnDeviceLanguage.recommended(catalog, AppLanguage.Indonesian, Locale("zh", "CN"))?.id)
+        assertEquals("sensevoice-small-int8", OnDeviceLanguage.recommended(catalog, AppLanguage.SimplifiedChinese, Locale("in", "ID"))?.id)
     }
 
     @Test
@@ -56,7 +56,7 @@ class OnDeviceLanguageTest {
 
     @Test
     fun chineseScriptFromRegion() {
-        assertEquals(AppLanguage.TraditionalChinese, OnDeviceLanguage.appLanguageFor(Locale("zh", "HK")))
+        assertEquals(AppLanguage.SimplifiedChinese, OnDeviceLanguage.appLanguageFor(Locale("zh", "HK")))
         assertEquals(AppLanguage.SimplifiedChinese, OnDeviceLanguage.appLanguageFor(Locale("zh", "CN")))
         assertEquals(AppLanguage.SimplifiedChinese, OnDeviceLanguage.appLanguageFor(Locale.forLanguageTag("zh-Hans-TW")))
     }

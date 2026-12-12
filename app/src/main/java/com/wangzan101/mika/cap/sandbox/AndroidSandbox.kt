@@ -253,8 +253,21 @@ class AndroidSandbox internal constructor(
                         if (network) writeResolvConf()
                     }
                 }
-                val cmd = ProcRunner.argv(dirs, ws, rel, 3600, network, standIns(), argv, maxFileMb = maxFileMb())
-                val env = ProcRunner.env(dirs, null, null, workspace, if (network) proxy() else "", extra = envOf(workspace) + environment)
+                val hostModelsDir = environment[ProcRunner.LOCAL_AI_HOST_DIR_ENV]
+                    ?.let(::File)
+                    ?.takeIf { it.isDirectory && it.canRead() }
+                val extraBinds = if (hostModelsDir != null) {
+                    listOf("-b", "${hostModelsDir.path}:${ProcRunner.LOCAL_AI_CONTAINER_MOUNT}")
+                } else {
+                    emptyList()
+                }
+                val cleanEnvironment = if (environment.containsKey(ProcRunner.LOCAL_AI_HOST_DIR_ENV)) {
+                    environment - ProcRunner.LOCAL_AI_HOST_DIR_ENV
+                } else {
+                    environment
+                }
+                val cmd = ProcRunner.argv(dirs, ws, rel, 3600, network, standIns(), argv, maxFileMb = maxFileMb(), extraBinds = extraBinds)
+                val env = ProcRunner.env(dirs, null, null, workspace, if (network) proxy() else "", extra = envOf(workspace) + cleanEnvironment)
                 val p = withContext(launcherThread + NonCancellable) {
                     sandboxProcess(cmd, env, mergeStderr = false).start()
                 }

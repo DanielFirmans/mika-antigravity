@@ -18,18 +18,8 @@ class ModelSetupTranslationTest {
 
     private val others = listOf(
         "values-zh" to Locale.SIMPLIFIED_CHINESE,
-        "values-b+zh+Hant" to Locale.TRADITIONAL_CHINESE,
-        "values-ja" to Locale.JAPANESE,
-        "values-ko" to Locale.KOREAN,
-        "values-es" to Locale.forLanguageTag("es"),
-        "values-pt" to Locale.forLanguageTag("pt"),
-        "values-ru" to Locale.forLanguageTag("ru"),
-        "values-tr" to Locale.forLanguageTag("tr"),
-        "values-ar" to Locale.forLanguageTag("ar"),
-        "values-fa" to Locale.forLanguageTag("fa"),
         // 印尼语的资源文件夹沿用安卓的旧语言代码 in
         "values-in" to Locale.forLanguageTag("id"),
-        "values-vi" to Locale.forLanguageTag("vi"),
     )
 
     /** 条目名 to 可以与英文拼写相同的语言文件夹;空集合表示每种语言都相同。 */

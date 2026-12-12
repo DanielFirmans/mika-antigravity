@@ -164,6 +164,24 @@ object FinanceCalculator {
         return out.toString().ifEmpty { "0" }
     }
 
+    data class LiveCalcDisplay(
+        val primary: String,
+        val formulaHint: String?,
+    )
+
+    fun formatLiveResult(expr: String): LiveCalcDisplay {
+        val raw = expr.trim()
+        if (raw.isEmpty()) return LiveCalcDisplay("0", null)
+        if (!hasOperator(raw)) return LiveCalcDisplay(formatDisplay(raw), null)
+        val evaluated = evaluateExpression(raw)
+            ?: return LiveCalcDisplay(formatDisplay(raw), null)
+        val sign = if (evaluated < 0.0) "-" else ""
+        return LiveCalcDisplay(
+            primary = "$sign${formatDisplay(doubleToInputString(abs(evaluated)))}",
+            formulaHint = formatDisplay(raw),
+        )
+    }
+
     fun doubleToInputString(value: Double): String {
         val a = abs(value)
         if (a == 0.0) return "0"

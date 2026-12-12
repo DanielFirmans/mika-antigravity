@@ -26,11 +26,9 @@ class CallSetupChecklistTest {
                 callBackgroundStandbyNote(state, lockNote),
             )
         }
-        withTexts("values-ja", "ja") {
-            assertEquals(
-                "バックグラウンド待機の通知を許可してください\n$lockNote",
-                callBackgroundStandbyNote(state, lockNote),
-            )
+        withTexts("values-in", "in") {
+            val localized = callBackgroundStandbyNote(state, lockNote)
+            assertTrue(localized.isNotBlank() && localized != "Allow background standby notifications\n$lockNote")
         }
         withTexts("values-zh", "zh") {
             assertEquals(

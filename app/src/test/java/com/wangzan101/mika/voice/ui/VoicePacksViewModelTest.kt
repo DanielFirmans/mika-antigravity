@@ -85,8 +85,8 @@ class VoicePacksViewModelTest {
         VoicePacksViewModel(ops, recommended, backgroundScope, copy = { copied += it }, io = UnconfinedTestDispatcher(testScheduler))
 
     @Test fun recommendedPackFirst() = runTest(UnconfinedTestDispatcher()) {
-        val packs = listOf(entry("sense", listOf("zh-Hans")), entry("whisper", listOf("tr")), entry("dolphin", listOf("vi")))
-        val recommended = OnDeviceLanguage.recommended(VoicePackCatalog("https://example.invalid/", packs), AppLanguage.Turkish)
+        val packs = listOf(entry("sense", listOf("zh-Hans")), entry("whisper", listOf("id")), entry("dolphin", listOf("vi")))
+        val recommended = OnDeviceLanguage.recommended(VoicePackCatalog("https://example.invalid/", packs), AppLanguage.Indonesian)
         val vm = vm(FakeOps(packs), recommended)
         val cards = vm.cards.value
         assertEquals(listOf("whisper", "sense", "dolphin"), cards.map { it.entry.id })

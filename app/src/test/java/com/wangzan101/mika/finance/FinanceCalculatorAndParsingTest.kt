@@ -1,5 +1,6 @@
 package com.wangzan101.mika.finance
 
+import com.wangzan101.mika.finance.ui.applyCalcKey
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertNull
 import org.junit.Test
@@ -24,5 +25,13 @@ class FinanceCalculatorAndParsingTest {
         assertEquals(20.0, FinanceCalculator.evaluateExpression("10+2×5")!!, 0.001)
         assertNull(FinanceCalculator.evaluateExpression("100÷0"))
         assertEquals("50,000 + 15,000", FinanceCalculator.formatDisplay("50000+15000"))
+
+        val live = FinanceCalculator.formatLiveResult("100+1")
+        assertEquals("101", live.primary)
+        assertEquals("100 + 1", live.formulaHint)
+        assertEquals("101+", applyCalcKey("100+1", "+"))
+        assertEquals("100", FinanceCalculator.formatLiveResult("100+").primary)
+        assertEquals("101", FinanceCalculator.formatLiveResult("101").primary)
+        assertNull(FinanceCalculator.formatLiveResult("101").formulaHint)
     }
 }

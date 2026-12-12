@@ -11,8 +11,10 @@ import androidx.compose.foundation.layout.ExperimentalLayoutApi
 import androidx.compose.foundation.layout.FlowRow
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.WindowInsets
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.ime
 import androidx.compose.foundation.layout.navigationBarsPadding
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
@@ -33,6 +35,7 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.platform.LocalFocusManager
 import androidx.compose.ui.platform.LocalSoftwareKeyboardController
 import androidx.compose.ui.res.stringResource
@@ -56,11 +59,47 @@ import com.wangzan101.mika.ui.theme.MikaShapes
 import com.wangzan101.mika.ui.theme.MikaTheme
 import com.wangzan101.mika.ui.theme.MikaType
 
+private data class AssetSuggestion(
+    val symbol: String,
+    val name: String,
+    val kind: AssetKind,
+)
+
+private val ASSET_CATALOG_SUGGESTIONS = listOf(
+    AssetSuggestion("BTC", "Bitcoin", AssetKind.Crypto),
+    AssetSuggestion("ETH", "Ethereum", AssetKind.Crypto),
+    AssetSuggestion("SOL", "Solana", AssetKind.Crypto),
+    AssetSuggestion("BNB", "BNB", AssetKind.Crypto),
+    AssetSuggestion("XRP", "Ripple", AssetKind.Crypto),
+    AssetSuggestion("USDT", "Tether USD", AssetKind.Crypto),
+    AssetSuggestion("USDC", "USD Coin", AssetKind.Crypto),
+    AssetSuggestion("DOGE", "Dogecoin", AssetKind.Crypto),
+    AssetSuggestion("TON", "Toncoin", AssetKind.Crypto),
+    AssetSuggestion("ADA", "Cardano", AssetKind.Crypto),
+    AssetSuggestion("AVAX", "Avalanche", AssetKind.Crypto),
+    AssetSuggestion("SUI", "Sui", AssetKind.Crypto),
+    AssetSuggestion("XAUT", "Tether Gold", AssetKind.Gold),
+    AssetSuggestion("PAXG", "PAX Gold", AssetKind.Gold),
+    AssetSuggestion("EMAS", "Emas Antam", AssetKind.Gold),
+    AssetSuggestion("BBCA.JK", "Bank Central Asia", AssetKind.Stock),
+    AssetSuggestion("BBRI.JK", "Bank Rakyat Indonesia", AssetKind.Stock),
+    AssetSuggestion("BMRI.JK", "Bank Mandiri", AssetKind.Stock),
+    AssetSuggestion("TLKM.JK", "Telkom Indonesia", AssetKind.Stock),
+    AssetSuggestion("ASII.JK", "Astra International", AssetKind.Stock),
+    AssetSuggestion("AAPL", "Apple Inc.", AssetKind.Stock),
+    AssetSuggestion("NVDA", "NVIDIA", AssetKind.Stock),
+    AssetSuggestion("MSFT", "Microsoft", AssetKind.Stock),
+    AssetSuggestion("TSLA", "Tesla", AssetKind.Stock),
+    AssetSuggestion("AMZN", "Amazon", AssetKind.Stock),
+    AssetSuggestion("GOOGL", "Alphabet", AssetKind.Stock),
+)
+
 /**
- * Screenshot-faithful Asset / Update Value / Edit Sheet:
- * Top `Manual value | Market price` toggle (both UNLOCKED), Currency Picker pill,
- * Asset name & category chips (`Portofolio`, `Cash`, `Crypto`, ... + `+ Add new category`),
- * `+ Notes`, & Calculator Numpad.
+ * Simplified Asset / Portfolio Editor Sheet:
+ * - Top `Manual value | Market price` toggle (both unlocked)
+ * - Market Price mode: 3 fields only (`Search/Type Asset` type-ahead dropdown shown ONLY when typing,
+ *   `Quantity`, `Price per unit`) + Currency picker pill + custom Asset Categories (starts empty).
+ * - Strict Keyboard vs Numpad mutual exclusion.
  */
 @OptIn(ExperimentalMaterial3Api::class, ExperimentalLayoutApi::class)
 @Composable
@@ -74,13 +113,24 @@ internal fun AssetEditorSheet(
     val c = MikaTheme.colors
     val focusManager = LocalFocusManager.current
     val keyboard = LocalSoftwareKeyboardController.current
+    val imeVisible = WindowInsets.ime.getBottom(LocalDensity.current) > 0
     val sheetState = rememberModalBottomSheetState(skipPartiallyExpanded = true)
 
-    var marketMode by remember { mutableStateOf(!initialManualMode && existing?.lots?.isNotEmpty() == true) }
+    var marketMode by remember { mutableStateOf(!initialManualMode) }
     var nameText by remember { mutableStateOf(existing?.name.orEmpty()) }
-    var symbolText by remember { mutableStateOf(existing?.symbol ?: "BTC") }
+    var symbolText by remember { mutableStateOf(existing?.symbol.orEmpty()) }
+    var assetQuery by remember {
+        mutableStateOf(
+            when {
+                existing == null -> ""
+                existing.name.isNotBlank() && !existing.name.equals(existing.symbol, true) -> "${existing.symbol} · ${existing.name}"
+                else -> existing.symbol
+            },
+        )
+    }
+    var assetDropdownOpen by remember { mutableStateOf(false) }
     var kind by remember { mutableStateOf(existing?.kind ?: AssetKind.Crypto) }
-    var categoryGroup by remember { mutableStateOf(existing?.categoryGroup ?: "Portofolio") }
+    var categoryGroup by remember { mutableStateOf(existing?.categoryGroup.orEmpty()) }
     var currencyCode by remember {
         mutableStateOf(existing?.lots?.firstOrNull()?.currencyCode ?: state.baseCurrency)
     }
@@ -106,14 +156,34 @@ internal fun AssetEditorSheet(
         mutableStateOf(if (initAvg > 0.0) FinanceCalculator.doubleToInputString(initAvg) else "")
     }
 
-    var activeNumField by remember { mutableIntStateOf(if (marketMode) 1 else 0) }
+    var activeNumField by remember { mutableIntStateOf(if (marketMode) -1 else 0) }
     var showCurrencyPicker by remember { mutableStateOf(false) }
+
+    val filteredSuggestions = remember(assetQuery) {
+        val q = assetQuery.trim()
+        if (q.isEmpty()) emptyList()
+        else ASSET_CATALOG_SUGGESTIONS.filter {
+            it.symbol.contains(q, ignoreCase = true) ||
+                it.name.contains(q, ignoreCase = true) ||
+                it.kind.name.contains(q, ignoreCase = true)
+        }.take(6)
+    }
+
+    fun resolvedSymbolAndName(): Pair<String, String> {
+        val cleanSym = symbolText.trim().ifEmpty {
+            assetQuery.substringBefore('·').trim().uppercase().replace(" ", "")
+        }
+        val cleanName = nameText.trim().ifEmpty {
+            assetQuery.substringAfter('·', assetQuery).trim().ifEmpty { cleanSym }
+        }
+        return cleanSym to cleanName
+    }
 
     fun saveAsset() {
         if (!marketMode) {
             val v = FinanceCalculator.evaluateExpression(manualValueExpr) ?: 0.0
             if (v < 0.0) return
-            val finalName = nameText.trim().ifEmpty { symbolText.trim() }.ifEmpty { "Portofolio" }
+            val finalName = nameText.trim().ifEmpty { assetQuery.trim() }.ifEmpty { "Asset" }
             if (existing != null) {
                 manager.updateAssetDetails(
                     assetId = existing.id,
@@ -138,16 +208,17 @@ internal fun AssetEditorSheet(
             }
             onDismiss()
         } else {
-            val q = FinanceCalculator.parseSmartNumber(qtyExpr, currencyCode, allowSmallDecimals = true)
-                ?: FinanceCalculator.evaluateExpression(qtyExpr) ?: 0.0
+            val q = FinanceCalculator.evaluateExpression(qtyExpr)
+                ?: FinanceCalculator.parseSmartNumber(qtyExpr, currencyCode, allowSmallDecimals = true) ?: 0.0
             val p = FinanceCalculator.evaluateExpression(buyPriceExpr)
                 ?: FinanceCalculator.parseSmartNumber(buyPriceExpr, currencyCode, allowSmallDecimals = false) ?: 0.0
-            if (q <= 0.0 || symbolText.isBlank()) return
+            val (finalSym, finalName) = resolvedSymbolAndName()
+            if (q <= 0.0 || finalSym.isBlank()) return
             if (existing != null) {
                 manager.updateAssetDetails(
                     assetId = existing.id,
-                    name = nameText.trim().ifEmpty { symbolText.trim() },
-                    symbol = symbolText,
+                    name = finalName,
+                    symbol = finalSym,
                     kind = kind,
                     categoryGroup = categoryGroup,
                     notes = notesText,
@@ -158,14 +229,15 @@ internal fun AssetEditorSheet(
                 )
             } else {
                 manager.addAssetLot(
-                    symbol = symbolText,
-                    name = nameText.trim().takeIf { it.isNotEmpty() },
+                    symbol = finalSym,
+                    name = finalName,
                     kind = kind,
                     side = LotSide.Buy,
                     quantity = q,
                     pricePerUnit = p,
                     currencyCode = currencyCode,
                     note = notesText,
+                    categoryGroup = categoryGroup,
                 )
             }
             onDismiss()
@@ -196,16 +268,17 @@ internal fun AssetEditorSheet(
                         .clip(MikaShapes.Pill)
                         .background(c.fill)
                         .padding(3.dp),
+                    horizontalArrangement = Arrangement.spacedBy(4.dp),
                 ) {
                     ModeSwitchPill(
                         label = stringResource(R.string.finance_asset_manual_value),
                         selected = !marketMode,
-                        onClick = { marketMode = false; activeNumField = 0 },
+                        onClick = { marketMode = false; activeNumField = 0; focusManager.clearFocus(force = true); keyboard?.hide() },
                     )
                     ModeSwitchPill(
                         label = stringResource(R.string.finance_asset_market_price),
                         selected = marketMode,
-                        onClick = { marketMode = true; activeNumField = 1 },
+                        onClick = { marketMode = true; activeNumField = -1 },
                     )
                 }
                 CircleSheetIconButton(
@@ -224,41 +297,80 @@ internal fun AssetEditorSheet(
                 verticalArrangement = Arrangement.spacedBy(10.dp),
             ) {
                 if (!marketMode) {
-                    Text(
-                        text = FinanceCalculator.formatDisplay(manualValueExpr),
-                        style = MikaType.Display.copy(fontSize = 36.sp, fontWeight = FontWeight.Bold),
-                        color = if (manualValueExpr.isEmpty()) c.ink3 else c.ink,
-                        textAlign = TextAlign.Center,
+                    val liveManual = FinanceCalculator.formatLiveResult(manualValueExpr)
+                    Column(
+                        horizontalAlignment = Alignment.CenterHorizontally,
                         modifier = Modifier
                             .fillMaxWidth()
                             .clickable {
-                                focusManager.clearFocus()
+                                focusManager.clearFocus(force = true)
                                 keyboard?.hide()
                                 activeNumField = 0
                             }
                             .padding(vertical = 4.dp),
-                    )
-                } else {
-                    Row(
-                        modifier = Modifier.fillMaxWidth().horizontalScroll(rememberScrollState()),
-                        horizontalArrangement = Arrangement.spacedBy(6.dp),
                     ) {
-                        listOf("BTC", "ETH", "SOL", "BNB", "XAUT", "BBCA.JK").forEach { sym ->
-                            OptionalChip(sym, symbolText.equals(sym, ignoreCase = true)) {
-                                symbolText = sym
-                                kind = if (sym == "XAUT") AssetKind.Gold else if (sym.endsWith(".JK")) AssetKind.Stock else AssetKind.Crypto
+                        Text(
+                            text = liveManual.primary,
+                            style = MikaType.Display.copy(fontSize = 36.sp, fontWeight = FontWeight.Bold),
+                            color = if (manualValueExpr.isEmpty()) c.ink3 else c.ink,
+                            textAlign = TextAlign.Center,
+                        )
+                        liveManual.formulaHint?.let { hint ->
+                            Text(hint, style = MikaType.Micro, color = c.ink3)
+                        }
+                    }
+                } else {
+                    FinanceInputField(
+                        value = assetQuery,
+                        onValueChange = { typed ->
+                            assetQuery = typed
+                            symbolText = typed.substringBefore('·').trim().uppercase()
+                            nameText = typed.substringAfter('·', "").trim()
+                            assetDropdownOpen = typed.isNotBlank()
+                            activeNumField = -1
+                        },
+                        hint = stringResource(R.string.finance_asset_search_hint),
+                        onFocused = {
+                            activeNumField = -1
+                            if (assetQuery.isNotBlank()) assetDropdownOpen = true
+                        },
+                    )
+                    if (assetDropdownOpen && filteredSuggestions.isNotEmpty()) {
+                        Column(
+                            modifier = Modifier
+                                .fillMaxWidth()
+                                .clip(RoundedCornerShape(14.dp))
+                                .background(c.fill)
+                                .border(0.8.dp, c.hair, RoundedCornerShape(14.dp)),
+                        ) {
+                            filteredSuggestions.forEachIndexed { idx, sug ->
+                                if (idx > 0) SheetHairline()
+                                Row(
+                                    modifier = Modifier
+                                        .fillMaxWidth()
+                                        .clickable {
+                                            symbolText = sug.symbol
+                                            nameText = sug.name
+                                            kind = sug.kind
+                                            assetQuery = "${sug.symbol} · ${sug.name}"
+                                            assetDropdownOpen = false
+                                            focusManager.clearFocus(force = true)
+                                            keyboard?.hide()
+                                            activeNumField = 1
+                                        }
+                                        .padding(horizontal = 14.dp, vertical = 10.dp),
+                                    horizontalArrangement = Arrangement.SpaceBetween,
+                                    verticalAlignment = Alignment.CenterVertically,
+                                ) {
+                                    Text("${sug.symbol} — ${sug.name}", style = MikaType.BodyStrong, color = c.ink)
+                                    Text(sug.kind.name, style = MikaType.Micro, color = c.ink3)
+                                }
                             }
                         }
                     }
+
                     Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                        Box(Modifier.weight(1f).clickable { activeNumField = -1 }) {
-                            FinanceInputField(value = symbolText, onValueChange = { symbolText = it; activeNumField = -1 }, hint = "BTC")
-                        }
-                        Box(Modifier.weight(1f).clickable { activeNumField = -1 }) {
-                            FinanceInputField(value = nameText, onValueChange = { nameText = it; activeNumField = -1 }, hint = stringResource(R.string.finance_asset_name_hint))
-                        }
-                    }
-                    Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                        val liveQty = FinanceCalculator.formatLiveResult(qtyExpr)
                         Column(
                             modifier = Modifier
                                 .weight(1f)
@@ -266,14 +378,20 @@ internal fun AssetEditorSheet(
                                 .background(if (activeNumField == 1) c.accentSoft else c.fill)
                                 .border(1.dp, if (activeNumField == 1) c.accent else c.hair, MikaShapes.Chip)
                                 .clickable {
-                                    focusManager.clearFocus(); keyboard?.hide()
+                                    focusManager.clearFocus(force = true)
+                                    keyboard?.hide()
+                                    assetDropdownOpen = false
                                     activeNumField = 1
                                 }
                                 .padding(10.dp),
                         ) {
                             Text(stringResource(R.string.finance_asset_qty_hint), style = MikaType.Micro, color = c.ink3)
-                            Text(qtyExpr.ifEmpty { "0.0002" }, style = MikaType.BodyStrong, color = c.ink)
+                            Text(if (qtyExpr.isEmpty()) "0" else liveQty.primary, style = MikaType.BodyStrong, color = c.ink)
+                            liveQty.formulaHint?.let { hint ->
+                                Text(hint, style = MikaType.Micro, color = c.ink3)
+                            }
                         }
+                        val liveBuy = FinanceCalculator.formatLiveResult(buyPriceExpr)
                         Column(
                             modifier = Modifier
                                 .weight(1f)
@@ -281,13 +399,18 @@ internal fun AssetEditorSheet(
                                 .background(if (activeNumField == 2) c.accentSoft else c.fill)
                                 .border(1.dp, if (activeNumField == 2) c.accent else c.hair, MikaShapes.Chip)
                                 .clickable {
-                                    focusManager.clearFocus(); keyboard?.hide()
+                                    focusManager.clearFocus(force = true)
+                                    keyboard?.hide()
+                                    assetDropdownOpen = false
                                     activeNumField = 2
                                 }
                                 .padding(10.dp),
                         ) {
                             Text(stringResource(R.string.finance_asset_price_hint), style = MikaType.Micro, color = c.ink3)
-                            Text(FinanceCalculator.formatDisplay(buyPriceExpr), style = MikaType.BodyStrong, color = c.ink)
+                            Text(liveBuy.primary, style = MikaType.BodyStrong, color = c.ink)
+                            liveBuy.formulaHint?.let { hint ->
+                                Text(hint, style = MikaType.Micro, color = c.ink3)
+                            }
                         }
                     }
                 }
@@ -305,13 +428,13 @@ internal fun AssetEditorSheet(
                 )
 
                 if (!marketMode) {
-                    Box(Modifier.fillMaxWidth(0.7f).clickable { activeNumField = -1 }) {
-                        FinanceInputField(
-                            value = nameText,
-                            onValueChange = { nameText = it; activeNumField = -1 },
-                            hint = stringResource(R.string.finance_asset_name_hint),
-                        )
-                    }
+                    FinanceInputField(
+                        value = nameText,
+                        onValueChange = { nameText = it; activeNumField = -1 },
+                        hint = stringResource(R.string.finance_asset_name_hint),
+                        onFocused = { activeNumField = -1 },
+                        modifier = Modifier.fillMaxWidth(0.75f),
+                    )
                 }
 
                 FlowRow(
@@ -329,11 +452,11 @@ internal fun AssetEditorSheet(
                                 .clip(MikaShapes.Pill)
                                 .background(if (on) Color(0xFF19304D) else c.fill)
                                 .border(1.dp, if (on) Color(0xFF3378DC) else c.hair, MikaShapes.Pill)
-                                .clickable { categoryGroup = cat }
+                                .clickable { categoryGroup = if (on) "" else cat }
                                 .padding(horizontal = 12.dp, vertical = 6.dp),
                         )
                     }
-                    DashedPillButton("+ ${stringResource(R.string.finance_add_category)}") {
+                    DashedPillButton(stringResource(R.string.finance_add_category)) {
                         addingCategory = !addingCategory
                     }
                 }
@@ -342,8 +465,9 @@ internal fun AssetEditorSheet(
                     Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp), verticalAlignment = Alignment.CenterVertically) {
                         FinanceInputField(
                             value = newCategoryText,
-                            onValueChange = { newCategoryText = it; activeNumField = -1 },
+                            onValueChange = { newCategoryText = it },
                             hint = stringResource(R.string.finance_new_category_hint),
+                            onFocused = { activeNumField = -1 },
                             modifier = Modifier.weight(1f),
                         )
                         Text(
@@ -371,13 +495,14 @@ internal fun AssetEditorSheet(
                 if (showNotes) {
                     FinanceInputField(
                         value = notesText,
-                        onValueChange = { notesText = it; activeNumField = -1 },
+                        onValueChange = { notesText = it },
                         hint = "Optional note",
+                        onFocused = { activeNumField = -1 },
                     )
                 }
             }
 
-            if (activeNumField >= 0) {
+            if (activeNumField >= 0 && !imeVisible) {
                 val curExpr = when (activeNumField) {
                     1 -> qtyExpr
                     2 -> buyPriceExpr
@@ -470,12 +595,20 @@ internal fun BudgetNumpadSheet(
                     },
                 )
             }
-            Text(
-                text = "Rp ${FinanceCalculator.formatDisplay(expr)}",
-                style = MikaType.Display.copy(fontSize = 34.sp, fontWeight = FontWeight.Bold),
-                color = c.ink,
+            val liveBudget = FinanceCalculator.formatLiveResult(expr)
+            Column(
+                horizontalAlignment = Alignment.CenterHorizontally,
                 modifier = Modifier.padding(vertical = 8.dp),
-            )
+            ) {
+                Text(
+                    text = "Rp ${liveBudget.primary}",
+                    style = MikaType.Display.copy(fontSize = 34.sp, fontWeight = FontWeight.Bold),
+                    color = c.ink,
+                )
+                liveBudget.formulaHint?.let { hint ->
+                    Text(hint, style = MikaType.Micro, color = c.ink3)
+                }
+            }
             FinanceCalcNumpad(
                 expression = expr,
                 onExpressionChange = { expr = it },
@@ -498,11 +631,15 @@ internal fun AddCashSheet(
     onDismiss: () -> Unit,
 ) {
     val c = MikaTheme.colors
+    val focusManager = LocalFocusManager.current
+    val keyboard = LocalSoftwareKeyboardController.current
+    val imeVisible = WindowInsets.ime.getBottom(LocalDensity.current) > 0
     val sheetState = rememberModalBottomSheetState(skipPartiallyExpanded = true)
     var name by remember { mutableStateOf("Cash Wallet") }
     var expr by remember { mutableStateOf("") }
     var currency by remember { mutableStateOf(state.baseCurrency) }
     var showCurrencyPicker by remember { mutableStateOf(false) }
+    var showNumpad by remember { mutableStateOf(true) }
 
     ModalBottomSheet(
         onDismissRequest = onDismiss,
@@ -531,11 +668,26 @@ internal fun AddCashSheet(
                     },
                 )
             }
-            Text(
-                text = FinanceCalculator.formatDisplay(expr),
-                style = MikaType.Display.copy(fontSize = 34.sp, fontWeight = FontWeight.Bold),
-                color = c.ink,
-            )
+            val liveCash = FinanceCalculator.formatLiveResult(expr)
+            Column(
+                horizontalAlignment = Alignment.CenterHorizontally,
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .clickable {
+                        focusManager.clearFocus(force = true)
+                        keyboard?.hide()
+                        showNumpad = true
+                    },
+            ) {
+                Text(
+                    text = liveCash.primary,
+                    style = MikaType.Display.copy(fontSize = 34.sp, fontWeight = FontWeight.Bold),
+                    color = c.ink,
+                )
+                liveCash.formulaHint?.let { hint ->
+                    Text(hint, style = MikaType.Micro, color = c.ink3)
+                }
+            }
             Text(
                 text = "$currency ⌄",
                 style = MikaType.Caption,
@@ -546,15 +698,22 @@ internal fun AddCashSheet(
                     .clickable { showCurrencyPicker = true }
                     .padding(horizontal = 14.dp, vertical = 6.dp),
             )
-            FinanceInputField(value = name, onValueChange = { name = it }, hint = "Cash / Pocket Name")
-            FinanceCalcNumpad(
-                expression = expr,
-                onExpressionChange = { expr = it },
-                onConfirm = { v ->
-                    manager.addCashWallet(name, v ?: 0.0, currency)
-                    onDismiss()
-                },
+            FinanceInputField(
+                value = name,
+                onValueChange = { name = it },
+                hint = "Cash / Pocket Name",
+                onFocused = { showNumpad = false },
             )
+            if (showNumpad && !imeVisible) {
+                FinanceCalcNumpad(
+                    expression = expr,
+                    onExpressionChange = { expr = it },
+                    onConfirm = { v ->
+                        manager.addCashWallet(name, v ?: 0.0, currency)
+                        onDismiss()
+                    },
+                )
+            }
         }
     }
 

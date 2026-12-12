@@ -21,11 +21,17 @@ import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.foundation.verticalScroll
+import androidx.compose.material3.AlertDialog
+import androidx.compose.material3.DropdownMenu
+import androidx.compose.material3.DropdownMenuItem
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.Icon
 import androidx.compose.material3.ModalBottomSheet
+import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.Text
+import androidx.compose.material3.TextButton
 import androidx.compose.material3.rememberModalBottomSheetState
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
@@ -46,6 +52,7 @@ import androidx.compose.ui.graphics.drawscope.Stroke
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.input.KeyboardType
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
@@ -60,7 +67,6 @@ import com.wangzan101.mika.downloads.SegmentTelemetry
 import com.wangzan101.mika.ui.components.ButtonKind
 import com.wangzan101.mika.ui.components.ButtonSize
 import com.wangzan101.mika.ui.components.MikaButton
-import com.wangzan101.mika.ui.components.MikaSwitch
 import com.wangzan101.mika.ui.theme.MikaIcons
 import com.wangzan101.mika.ui.theme.MikaShapes
 import com.wangzan101.mika.ui.theme.MikaTheme
@@ -79,12 +85,12 @@ private val PRISM_PALETTE = listOf(
 )
 
 private val SPEED_LIMIT_PRESETS = listOf(
-    256L * 1024L,
-    512L * 1024L,
+    500L * 1024L,
     1024L * 1024L,
     2L * 1024L * 1024L,
     5L * 1024L * 1024L,
     10L * 1024L * 1024L,
+    25L * 1024L * 1024L,
 )
 
 @OptIn(ExperimentalMaterial3Api::class)
@@ -104,6 +110,9 @@ internal fun PrismDownloadInspectorSheet(
     val context = LocalContext.current
     val sheetState = rememberModalBottomSheetState(skipPartiallyExpanded = true)
     var showAllConnections by remember { mutableStateOf(false) }
+    var showLimitMenu by remember { mutableStateOf(false) }
+    var showCustomLimitDialog by remember { mutableStateOf(false) }
+    var customLimitInput by remember { mutableStateOf("") }
 
     val fallbackSegments = remember(item.id, item.segments, item.totalBytes, item.downloadedBytes, item.status) {
         synthesizeSegments(item)
@@ -518,7 +527,7 @@ internal fun PrismDownloadInspectorSheet(
                 }
             }
 
-            // Bottom Action Bar: Limit toggle + preset | Cancel | Folder | Pause/Resume
+            // Bottom Action Bar: Speed Limit dropdown | Cancel | Folder | Pause/Resume
             Row(
                 modifier = Modifier
                     .fillMaxWidth()
@@ -526,27 +535,91 @@ internal fun PrismDownloadInspectorSheet(
                 verticalAlignment = Alignment.CenterVertically,
                 horizontalArrangement = Arrangement.spacedBy(8.dp),
             ) {
-                Row(
-                    modifier = Modifier
-                        .clip(MikaShapes.Pill)
-                        .background(c.fill)
-                        .padding(start = 10.dp, end = 6.dp, top = 4.dp, bottom = 4.dp),
-                    verticalAlignment = Alignment.CenterVertically,
-                    horizontalArrangement = Arrangement.spacedBy(6.dp),
-                ) {
-                    Text(
-                        text = "${stringResource(R.string.downloads_inspector_limit)} ${DownloadTelemetryCalc.formatBytes(config.speedLimitBytesPerSec)}/s",
-                        style = MikaType.Micro.copy(fontWeight = FontWeight.SemiBold),
-                        color = if (config.speedLimitEnabled) c.accent else c.ink2,
-                        modifier = Modifier.clickable {
-                            val idx = SPEED_LIMIT_PRESETS.indexOfFirst { it >= config.speedLimitBytesPerSec }
-                            val nextPreset = SPEED_LIMIT_PRESETS[(idx + 1) % SPEED_LIMIT_PRESETS.size]
-                            onToggleLimit(true, nextPreset)
+                Box {
+                    val limitValueLabel = if (!config.speedLimitEnabled) {
+                        stringResource(R.string.downloads_limit_unlimited)
+                    } else {
+                        "${DownloadTelemetryCalc.formatBytes(config.speedLimitBytesPerSec)}/s"
+                    }
+                    Row(
+                        modifier = Modifier
+                            .clip(MikaShapes.Pill)
+                            .background(if (config.speedLimitEnabled) c.accentSoft else c.fill)
+                            .border(0.8.dp, if (config.speedLimitEnabled) c.accent else c.hair, MikaShapes.Pill)
+                            .clickable { showLimitMenu = true }
+                            .padding(horizontal = 12.dp, vertical = 8.dp),
+                        verticalAlignment = Alignment.CenterVertically,
+                        horizontalArrangement = Arrangement.spacedBy(4.dp),
+                    ) {
+                        Text(
+                            text = "${stringResource(R.string.downloads_inspector_limit)} $limitValueLabel ⌄",
+                            style = MikaType.Micro.copy(fontWeight = FontWeight.SemiBold),
+                            color = if (config.speedLimitEnabled) c.accent else c.ink2,
+                            maxLines = 1,
+                        )
+                    }
+                    DropdownMenu(
+                        expanded = showLimitMenu,
+                        onDismissRequest = { showLimitMenu = false },
+                    ) {
+                        DropdownMenuItem(
+                            text = { Text(stringResource(R.string.downloads_limit_unlimited)) },
+                            onClick = {
+                                onToggleLimit(false, config.speedLimitBytesPerSec)
+                                showLimitMenu = false
+                            },
+                        )
+                        SPEED_LIMIT_PRESETS.forEach { presetBytes ->
+                            DropdownMenuItem(
+                                text = { Text("${DownloadTelemetryCalc.formatBytes(presetBytes)}/s") },
+                                onClick = {
+                                    onToggleLimit(true, presetBytes)
+                                    showLimitMenu = false
+                                },
+                            )
+                        }
+                        DropdownMenuItem(
+                            text = { Text(stringResource(R.string.downloads_limit_custom)) },
+                            onClick = {
+                                customLimitInput = (config.speedLimitBytesPerSec / (1024L * 1024L)).coerceAtLeast(1L).toString()
+                                showLimitMenu = false
+                                showCustomLimitDialog = true
+                            },
+                        )
+                    }
+                }
+                if (showCustomLimitDialog) {
+                    AlertDialog(
+                        onDismissRequest = { showCustomLimitDialog = false },
+                        title = { Text(stringResource(R.string.downloads_limit_custom)) },
+                        text = {
+                            OutlinedTextField(
+                                value = customLimitInput,
+                                onValueChange = { customLimitInput = it },
+                                singleLine = true,
+                                label = { Text("MB/s") },
+                                keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Decimal),
+                            )
                         },
-                    )
-                    MikaSwitch(
-                        checked = config.speedLimitEnabled,
-                        onCheckedChange = { on -> onToggleLimit(on, config.speedLimitBytesPerSec) },
+                        confirmButton = {
+                            TextButton(
+                                onClick = {
+                                    val mb = customLimitInput.replace(',', '.').toDoubleOrNull()
+                                    if (mb != null && mb > 0.0) {
+                                        val bytes = (mb * 1024.0 * 1024.0).toLong().coerceAtLeast(16L * 1024L)
+                                        onToggleLimit(true, bytes)
+                                        showCustomLimitDialog = false
+                                    }
+                                },
+                            ) {
+                                Text(stringResource(R.string.finance_save))
+                            }
+                        },
+                        dismissButton = {
+                            TextButton(onClick = { showCustomLimitDialog = false }) {
+                                Text(stringResource(R.string.cancel))
+                            }
+                        },
                     )
                 }
 

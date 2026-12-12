@@ -1024,6 +1024,13 @@ class MikaApp : Application(), WebOwner, SandboxOwner, TaskEnvironment.Owner, Ph
         scope.launch(Dispatchers.IO) { runCatching { apkUpdater.dropInstalled() } }
         // 运行环境没准备好(首次启动、Mika 升级后)就在后台准备,不联网、对用户不可见
         if (!quit) t.step("runtime preparer") { RuntimePreparer.ensure(this) }
+        scope.launch(Dispatchers.IO) {
+            runCatching {
+                if (localAi.store.current().models.isNotEmpty()) {
+                    localAi.syncProviderStore()
+                }
+            }
+        }
         // 导入的技能的文件跟打包的脚本一起同步进沙箱
         SkillsSync.imported = { memory.skills().importedFiles() }
         // 沙箱就绪(启动时已就绪,或刚装好)就把技能目录核对一次:App 更新带来的脚本马上能用

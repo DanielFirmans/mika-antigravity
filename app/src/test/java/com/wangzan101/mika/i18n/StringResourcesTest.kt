@@ -18,22 +18,12 @@ class StringResourcesTest {
     }
 
     private val others = listOf(
-        Other("values-ja", Locale.JAPANESE, setOf("other")),
-        Other("values-ko", Locale.KOREAN, setOf("other")),
-        Other("values-ar", Locale.forLanguageTag("ar"), setOf("zero", "one", "two", "few", "many", "other")),
-        Other("values-fa", Locale.forLanguageTag("fa"), setOf("one", "other")),
-        Other("values-es", Locale.forLanguageTag("es"), setOf("one", "many", "other")),
-        Other("values-pt", Locale.forLanguageTag("pt"), setOf("one", "many", "other")),
-        Other("values-ru", Locale.forLanguageTag("ru"), setOf("one", "few", "many", "other")),
         // 印尼语的资源文件夹沿用安卓的旧语言代码 in
         Other("values-in", Locale.forLanguageTag("id"), setOf("other")),
-        Other("values-tr", Locale.forLanguageTag("tr"), setOf("one", "other")),
-        Other("values-vi", Locale.forLanguageTag("vi"), setOf("other")),
     )
 
     private val en = ResFileTexts.english
     private val zh = ResFileTexts.chinese
-    private val hant = ResFileTexts.traditional
 
     /** 标了 translatable="false" 的条目只在默认文件里。 */
     private val fixed: Set<String> = ResFileTexts.resFiles("values").flatMap { f ->
@@ -55,17 +45,6 @@ class StringResourcesTest {
         for (name in zh.plurals.keys) {
             val expected = args(zh.plurals.getValue(name).getValue("other"))
             en.plurals.getValue(name).values.forEach { assertEquals(name, expected, args(it)) }
-        }
-    }
-
-    @Test
-    fun traditionalMatchesSimplified() {
-        assertEquals(zh.strings.keys, hant.strings.keys)
-        assertEquals(zh.plurals.keys, hant.plurals.keys)
-        for (name in zh.strings.keys) assertEquals(name, args(zh.strings.getValue(name)), args(hant.strings.getValue(name)))
-        for (name in zh.plurals.keys) {
-            assertEquals(name, zh.plurals.getValue(name).keys, hant.plurals.getValue(name).keys)
-            zh.plurals.getValue(name).forEach { (q, v) -> assertEquals("$name/$q", args(v), args(hant.plurals.getValue(name).getValue(q))) }
         }
     }
 
@@ -99,7 +78,7 @@ class StringResourcesTest {
     @Test
     fun otherLanguagesHaveNoChineseLeftOver() {
         val cjk = Regex("[\\u4e00-\\u9fff]")
-        for (o in others.filter { it.folder != "values-ja" }) {
+        for (o in others) {
             val left = o.texts.strings.filter { (_, v) -> cjk.containsMatchIn(v) }.keys +
                 o.texts.plurals.filter { (_, forms) -> forms.values.any(cjk::containsMatchIn) }.keys
             assertEquals(o.folder, emptySet<String>(), left)
@@ -129,30 +108,17 @@ class StringResourcesTest {
 
     @Test
     fun languageFromTag() {
-        // 单测里没有安卓的 ICU:补文字体系这一步换成假的,只认一个私用标签是繁体
-        val likely = { tag: String -> if (tag == "zh-x-hant") "Hant" else "Hans" }
+        val likely = { _: String -> "Hans" }
         fun of(tag: String?) = AppLanguage.fromTag(tag, likely)
         assertEquals(AppLanguage.System, of(null))
         assertEquals(AppLanguage.System, of(""))
-        // 以前选「中文」存下的是 zh-Hans
         assertEquals(AppLanguage.SimplifiedChinese, of("zh-Hans"))
-        assertEquals(AppLanguage.TraditionalChinese, of("zh-Hant"))
+        assertEquals(AppLanguage.SimplifiedChinese, of("zh-Hant"))
         assertEquals(AppLanguage.SimplifiedChinese, of("zh"))
-        // 没写文字体系时按补出来的算
-        assertEquals(AppLanguage.TraditionalChinese, of("zh-x-hant"))
-        // 写了文字体系就按写的,不再补
-        assertEquals(AppLanguage.SimplifiedChinese, AppLanguage.fromTag("zh-Hans") { "Hant" })
         assertEquals(AppLanguage.English, of("en"))
         assertEquals(AppLanguage.English, of("fr-FR"))
-        assertEquals(AppLanguage.Arabic, of("ar"))
-        assertEquals(AppLanguage.Arabic, of("ar-MA"))
-        assertEquals(AppLanguage.Persian, of("fa-IR"))
-        assertEquals(AppLanguage.Vietnamese, of("vi-VN"))
-        // 其他语言只看语言代码,地区不管
-        assertEquals(AppLanguage.Japanese, of("ja-JP"))
-        assertEquals(AppLanguage.Portuguese, of("pt-PT"))
-        assertEquals(AppLanguage.Portuguese, of("pt-BR"))
-        assertEquals(AppLanguage.Spanish, of("es-419"))
+        assertEquals(AppLanguage.English, of("ar"))
+        assertEquals(AppLanguage.English, of("ja-JP"))
         // 印尼语:现行代码和安卓 Locale 还在用的旧代码都认
         assertEquals(AppLanguage.Indonesian, of("id-ID"))
         assertEquals(AppLanguage.Indonesian, of("in-ID"))

@@ -362,8 +362,10 @@ class FinanceManager(private val app: MikaApp) {
         currencyCode: String = "IDR",
         fee: Double = 0.0,
         note: String = "",
+        categoryGroup: String = "",
     ): PortfolioAsset {
         val cleanSym = symbol.trim().uppercase(Locale.ROOT)
+        val cleanGroup = categoryGroup.trim()
         val lot = PortfolioLot(
             id = newId("lot"),
             side = side,
@@ -378,7 +380,10 @@ class FinanceManager(private val app: MikaApp) {
         store.update { cur ->
             val existing = cur.assets.firstOrNull { it.symbol.equals(cleanSym, ignoreCase = true) }
             val updatedAsset = if (existing != null) {
-                existing.copy(lots = existing.lots + lot)
+                existing.copy(
+                    lots = existing.lots + lot,
+                    categoryGroup = cleanGroup.ifEmpty { existing.categoryGroup },
+                )
             } else {
                 PortfolioAsset(
                     id = newId("asset"),
@@ -387,6 +392,7 @@ class FinanceManager(private val app: MikaApp) {
                     kind = kind,
                     coingeckoId = MarketPriceFetcher.COINGECKO_IDS[cleanSym],
                     lots = listOf(lot),
+                    categoryGroup = cleanGroup.ifEmpty { "Portofolio" },
                 )
             }
             result = updatedAsset
@@ -395,7 +401,12 @@ class FinanceManager(private val app: MikaApp) {
             } else {
                 cur.assets + updatedAsset
             }
-            cur.copy(assets = nextList)
+            val nextGroups = if (cleanGroup.isNotEmpty() && cleanGroup !in cur.assetCategories) {
+                cur.assetCategories + cleanGroup
+            } else {
+                cur.assetCategories
+            }
+            cur.copy(assets = nextList, assetCategories = nextGroups)
         }
         return result!!
     }
@@ -446,7 +457,12 @@ class FinanceManager(private val app: MikaApp) {
             notes = notes.trim(),
         )
         store.update { cur ->
-            val nextGroups = if (asset.categoryGroup in cur.assetCategories) cur.assetCategories else cur.assetCategories + asset.categoryGroup
+            val cleanCustomGroup = categoryGroup.trim()
+            val nextGroups = if (cleanCustomGroup.isNotEmpty() && cleanCustomGroup !in cur.assetCategories) {
+                cur.assetCategories + cleanCustomGroup
+            } else {
+                cur.assetCategories
+            }
             cur.copy(assets = cur.assets + asset, assetCategories = nextGroups)
         }
         return asset

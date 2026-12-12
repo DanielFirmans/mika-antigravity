@@ -267,7 +267,7 @@ class SystemTtsModelTest {
     @Test
     fun `a picked voice is applied and replaces the language choice`() = runTest {
         val engine = FakeEngine().apply { languageResult = TextToSpeech.LANG_NOT_SUPPORTED }
-        val tts = model(engine, language = { AppLanguage.Japanese })
+        val tts = model(engine, language = { AppLanguage.Indonesian })
 
         val response = tts.synthesize(TtsRequest("test", voice = " en-us-x-voice-local "))
 

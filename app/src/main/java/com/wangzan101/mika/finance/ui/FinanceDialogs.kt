@@ -16,20 +16,31 @@ import androidx.compose.foundation.layout.ExperimentalLayoutApi
 import androidx.compose.foundation.layout.FlowRow
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.WindowInsets
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.heightIn
+import androidx.compose.foundation.layout.ime
+import androidx.compose.foundation.layout.navigationBarsPadding
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.text.BasicTextField
 import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.foundation.verticalScroll
+import androidx.compose.material3.DropdownMenu
+import androidx.compose.material3.DropdownMenuItem
+import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.Icon
+import androidx.compose.material3.ModalBottomSheet
 import androidx.compose.material3.Text
+import androidx.compose.material3.rememberModalBottomSheetState
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
@@ -37,15 +48,22 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.focus.onFocusChanged
+import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.SolidColor
 import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.platform.LocalDensity
+import androidx.compose.ui.platform.LocalFocusManager
+import androidx.compose.ui.platform.LocalSoftwareKeyboardController
 import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.input.KeyboardType
+import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
+import androidx.compose.ui.unit.sp
 import androidx.compose.ui.window.Dialog
 import androidx.compose.ui.window.DialogProperties
 import com.wangzan101.mika.R
@@ -481,24 +499,54 @@ internal fun TransferDialog(
     }
 }
 
+@OptIn(ExperimentalMaterial3Api::class, ExperimentalLayoutApi::class)
 @Composable
-internal fun CardEditorDialog(
+internal fun CardEditorSheet(
     manager: FinanceManager,
     existing: WalletCard?,
     onDismiss: () -> Unit,
 ) {
     val context = LocalContext.current
     val c = MikaTheme.colors
+    val focusManager = LocalFocusManager.current
+    val keyboard = LocalSoftwareKeyboardController.current
+    val imeVisible = WindowInsets.ime.getBottom(LocalDensity.current) > 0
+    val sheetState = rememberModalBottomSheetState(skipPartiallyExpanded = true)
+    val persistedState by manager.store.state.collectAsState()
     val targetId = remember { existing?.id ?: "card_${UUID.randomUUID().toString().replace("-", "").take(8)}" }
 
-    var name by remember { mutableStateOf(existing?.name.orEmpty()) }
-    var kind by remember { mutableStateOf(existing?.kind ?: CardKind.Debit) }
-    var currency by remember { mutableStateOf(existing?.currencyCode ?: "IDR") }
-    var balanceText by remember { mutableStateOf(existing?.balance?.toLong()?.toString() ?: "0") }
-    var skinPreset by remember { mutableStateOf(existing?.skinPreset ?: CardSkinPreset.UobBlue) }
+    var bankText by remember { mutableStateOf(existing?.name.orEmpty()) }
+    var productText by remember { mutableStateOf("") }
+    var kind by remember { mutableStateOf(existing?.kind ?: CardKind.Credit) }
+    var currency by remember { mutableStateOf(existing?.currencyCode ?: persistedState.baseCurrency) }
+    var balanceExpr by remember {
+        mutableStateOf(
+            when {
+                existing != null && existing.kind == CardKind.Credit ->
+                    (existing.creditLimit ?: existing.balance).takeIf { it != 0.0 }?.let { FinanceCalculator.doubleToInputString(it) } ?: "0"
+                existing != null -> FinanceCalculator.doubleToInputString(existing.balance)
+                else -> "0"
+            },
+        )
+    }
+    var creditCurrBalExpr by remember {
+        mutableStateOf(existing?.balance?.takeIf { existing.kind == CardKind.Credit && it != 0.0 }?.let { FinanceCalculator.doubleToInputString(it) } ?: "0")
+    }
+    var skinPreset by remember { mutableStateOf(existing?.skinPreset ?: CardSkinPreset.GradientObsidian) }
     var customImagePath by remember { mutableStateOf(existing?.customImagePath) }
-    var interestText by remember { mutableStateOf(existing?.interestRatePct?.toString().orEmpty()) }
-    var feeText by remember { mutableStateOf(existing?.annualFee?.toLong()?.toString().orEmpty()) }
+    var billingDay by remember { mutableIntStateOf(existing?.billingDay ?: 1) }
+    var interestExpr by remember { mutableStateOf(existing?.interestRatePct?.let { FinanceCalculator.doubleToInputString(it) }.orEmpty()) }
+    var feeExpr by remember { mutableStateOf(existing?.annualFee?.let { FinanceCalculator.doubleToInputString(it) }.orEmpty()) }
+    var notesText by remember { mutableStateOf(existing?.notes.orEmpty()) }
+
+    var showSkinDropdown by remember { mutableStateOf(false) }
+    var showDesignStrip by remember { mutableStateOf(false) }
+    var showCurrencyPicker by remember { mutableStateOf(false) }
+    var showDueMenu by remember { mutableStateOf(false) }
+    var showInterestRow by remember { mutableStateOf((existing?.interestRatePct ?: 0.0) > 0.0) }
+    var showFeeRow by remember { mutableStateOf((existing?.annualFee ?: 0.0) > 0.0) }
+    var showNotesRow by remember { mutableStateOf(existing?.notes?.isNotEmpty() == true) }
+    var activeNumField by remember { mutableIntStateOf(-1) } // 0 = balance/limit, 1 = credit curr bal, 2 = interest %, 3 = annual fee
 
     val galleryPicker = rememberLauncherForActivityResult(ActivityResultContracts.GetContent()) { uri: Uri? ->
         if (uri != null) {
@@ -510,111 +558,448 @@ internal fun CardEditorDialog(
         }
     }
 
-    FinanceModalDialog(onDismissRequest = onDismiss) {
+    val combinedName = listOf(bankText.trim(), productText.trim()).filter { it.isNotEmpty() }.joinToString(" ")
+    val liveMainNum = FinanceCalculator.evaluateExpression(balanceExpr) ?: FinanceCalculator.parseSmartNumber(balanceExpr, currency) ?: 0.0
+    val liveCreditBal = FinanceCalculator.evaluateExpression(creditCurrBalExpr) ?: FinanceCalculator.parseSmartNumber(creditCurrBalExpr, currency) ?: 0.0
+
+    fun saveCard() {
+        val cleanName = combinedName.ifEmpty { "My Card" }
+        val finalLimit = if (kind == CardKind.Credit) liveMainNum.takeIf { it > 0.0 } else existing?.creditLimit
+        val finalBalance = if (kind == CardKind.Credit && existing == null && creditCurrBalExpr == "0") {
+            0.0
+        } else if (kind == CardKind.Credit) {
+            liveCreditBal
+        } else {
+            liveMainNum
+        }
+        manager.store.upsertCard(
+            WalletCard(
+                id = targetId,
+                name = cleanName,
+                kind = kind,
+                currencyCode = currency,
+                additionalCurrencies = existing?.additionalCurrencies.orEmpty(),
+                balance = finalBalance,
+                creditLimit = finalLimit,
+                skinPreset = skinPreset,
+                customImagePath = customImagePath,
+                billingDay = if (kind == CardKind.Credit) billingDay else existing?.billingDay,
+                interestRatePct = FinanceCalculator.evaluateExpression(interestExpr) ?: FinanceCalculator.parseSmartNumber(interestExpr, "USD", allowSmallDecimals = true),
+                annualFee = FinanceCalculator.evaluateExpression(feeExpr) ?: FinanceCalculator.parseSmartNumber(feeExpr, currency),
+                notes = notesText.trim(),
+            ),
+        )
+        onDismiss()
+    }
+
+    ModalBottomSheet(
+        onDismissRequest = onDismiss,
+        sheetState = sheetState,
+        containerColor = c.surface,
+        shape = MikaShapes.SheetTop,
+    ) {
         Column(
             modifier = Modifier
                 .fillMaxWidth()
-                .heightIn(max = 580.dp)
-                .verticalScroll(rememberScrollState()),
+                .navigationBarsPadding()
+                .padding(horizontal = 16.dp),
             verticalArrangement = Arrangement.spacedBy(10.dp),
         ) {
-            Text(
-                text = stringResource(if (existing == null) R.string.finance_add_card else R.string.finance_edit_card),
-                style = MikaType.Title,
-                color = c.ink,
-            )
-
-            WalletCardGraphic(
-                card = WalletCard(
-                    id = targetId,
-                    name = name.ifEmpty { "My Card" },
-                    kind = kind,
-                    currencyCode = currency,
-                    balance = FinanceCalculator.parseSmartNumber(balanceText, currency) ?: 0.0,
-                    skinPreset = skinPreset,
-                    customImagePath = customImagePath,
-                ),
-                hideBalances = false,
-            )
-
             Row(
-                modifier = Modifier
-                    .fillMaxWidth()
-                    .horizontalScroll(rememberScrollState()),
-                horizontalArrangement = Arrangement.spacedBy(8.dp),
+                modifier = Modifier.fillMaxWidth(),
+                horizontalArrangement = Arrangement.SpaceBetween,
                 verticalAlignment = Alignment.CenterVertically,
             ) {
-                MikaButton(
-                    text = stringResource(R.string.finance_import_card_image),
-                    onClick = { galleryPicker.launch("image/*") },
-                    kind = ButtonKind.Tonal,
-                    size = ButtonSize.Small,
+                CircleSheetIconButton(MikaIcons.Close, onClick = onDismiss)
+                Text(
+                    text = stringResource(if (existing == null) R.string.finance_add_card else R.string.finance_edit_card),
+                    style = MikaType.Title,
+                    color = c.ink,
                 )
-                CardSkinPreset.entries.filter { it != CardSkinPreset.CustomImage }.forEach { preset ->
-                    val on = skinPreset == preset
-                    val res = drawableForPreset(preset)
-                    Box(
-                        modifier = Modifier
-                            .size(width = 56.dp, height = 36.dp)
-                            .clip(RoundedCornerShape(8.dp))
-                            .border(if (on) 2.dp else 1.dp, if (on) c.accent else c.hair, RoundedCornerShape(8.dp))
-                            .clickable { skinPreset = preset },
-                    ) {
-                        if (res != null) {
-                            Image(painterResource(res), null, contentScale = ContentScale.Crop, modifier = Modifier.fillMaxWidth())
-                        } else {
-                            Box(modifier = Modifier.fillMaxWidth().height(36.dp).background(brushForPreset(preset)))
+                CircleSheetIconButton(
+                    icon = MikaIcons.Check,
+                    highlighted = combinedName.isNotEmpty(),
+                    onClick = { if (combinedName.isNotEmpty()) saveCard() },
+                )
+            }
+
+            Column(
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .weight(1f, fill = false)
+                    .verticalScroll(rememberScrollState()),
+                horizontalAlignment = Alignment.CenterHorizontally,
+                verticalArrangement = Arrangement.spacedBy(12.dp),
+            ) {
+                Row(
+                    modifier = Modifier
+                        .clip(MikaShapes.Pill)
+                        .background(c.accentSoft)
+                        .padding(horizontal = 12.dp, vertical = 5.dp),
+                    horizontalArrangement = Arrangement.spacedBy(6.dp),
+                    verticalAlignment = Alignment.CenterVertically,
+                ) {
+                    Icon(MikaIcons.Spark, contentDescription = null, tint = c.accent, modifier = Modifier.size(13.dp))
+                    Text(stringResource(R.string.finance_card_enough_hint), style = MikaType.Micro, color = c.accent)
+                }
+
+                Box(modifier = Modifier.fillMaxWidth(0.76f)) {
+                    WalletCardGraphic(
+                        card = WalletCard(
+                            id = targetId,
+                            name = combinedName.ifEmpty { "My Card" },
+                            kind = kind,
+                            currencyCode = currency,
+                            balance = if (kind == CardKind.Credit) liveCreditBal else liveMainNum,
+                            creditLimit = liveMainNum.takeIf { kind == CardKind.Credit },
+                            skinPreset = skinPreset,
+                            customImagePath = customImagePath,
+                        ),
+                        hideBalances = false,
+                    )
+                }
+
+                Row(
+                    modifier = Modifier.fillMaxWidth(),
+                    horizontalArrangement = Arrangement.SpaceBetween,
+                    verticalAlignment = Alignment.CenterVertically,
+                ) {
+                    Box {
+                        Row(
+                            modifier = Modifier
+                                .clip(MikaShapes.Pill)
+                                .background(c.fill)
+                                .border(0.8.dp, c.hair, MikaShapes.Pill)
+                                .clickable { showSkinDropdown = true }
+                                .padding(horizontal = 12.dp, vertical = 7.dp),
+                            verticalAlignment = Alignment.CenterVertically,
+                            horizontalArrangement = Arrangement.spacedBy(6.dp),
+                        ) {
+                            Box(
+                                modifier = Modifier
+                                    .size(12.dp)
+                                    .clip(CircleShape)
+                                    .background(brushForPreset(skinPreset)),
+                            )
+                            Text("${skinPreset.name} ⌄", style = MikaType.Caption, color = c.ink)
+                        }
+                        DropdownMenu(expanded = showSkinDropdown, onDismissRequest = { showSkinDropdown = false }) {
+                            CardSkinPreset.entries.filter { it != CardSkinPreset.CustomImage }.forEach { preset ->
+                                DropdownMenuItem(
+                                    text = { Text(preset.name) },
+                                    onClick = { skinPreset = preset; showSkinDropdown = false },
+                                )
+                            }
+                        }
+                    }
+
+                    Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                        Row(
+                            modifier = Modifier
+                                .clip(MikaShapes.Pill)
+                                .background(if (showDesignStrip) c.accentSoft else c.fill)
+                                .border(0.8.dp, if (showDesignStrip) c.accent else c.hair, MikaShapes.Pill)
+                                .clickable { showDesignStrip = !showDesignStrip }
+                                .padding(horizontal = 12.dp, vertical = 7.dp),
+                            verticalAlignment = Alignment.CenterVertically,
+                            horizontalArrangement = Arrangement.spacedBy(6.dp),
+                        ) {
+                            Icon(MikaIcons.CreditCard, contentDescription = null, tint = c.ink2, modifier = Modifier.size(14.dp))
+                            Text(stringResource(R.string.finance_card_designs), style = MikaType.Caption, color = c.ink)
+                        }
+                        Row(
+                            modifier = Modifier
+                                .clip(MikaShapes.Pill)
+                                .background(c.fill)
+                                .border(0.8.dp, c.hair, MikaShapes.Pill)
+                                .clickable { galleryPicker.launch("image/*") }
+                                .padding(horizontal = 12.dp, vertical = 7.dp),
+                            verticalAlignment = Alignment.CenterVertically,
+                            horizontalArrangement = Arrangement.spacedBy(6.dp),
+                        ) {
+                            Icon(MikaIcons.Photo, contentDescription = null, tint = c.ink2, modifier = Modifier.size(14.dp))
+                            Text(stringResource(R.string.finance_card_photo), style = MikaType.Caption, color = c.ink)
                         }
                     }
                 }
-            }
 
-            FinanceInputField(value = name, onValueChange = { name = it }, hint = stringResource(R.string.finance_card_name_hint))
-            FinanceInputField(value = balanceText, onValueChange = { balanceText = it }, hint = stringResource(R.string.finance_card_balance_hint), numeric = true)
-
-            Row(modifier = Modifier.horizontalScroll(rememberScrollState()), horizontalArrangement = Arrangement.spacedBy(6.dp)) {
-                CardKind.entries.forEach { k ->
-                    OptionalChip(k.name, kind == k) { kind = k }
+                if (showDesignStrip) {
+                    Row(
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .horizontalScroll(rememberScrollState()),
+                        horizontalArrangement = Arrangement.spacedBy(8.dp),
+                    ) {
+                        CardSkinPreset.entries.filter { it != CardSkinPreset.CustomImage }.forEach { preset ->
+                            val on = skinPreset == preset
+                            val res = drawableForPreset(preset)
+                            Box(
+                                modifier = Modifier
+                                    .size(width = 62.dp, height = 40.dp)
+                                    .clip(RoundedCornerShape(8.dp))
+                                    .border(if (on) 2.dp else 1.dp, if (on) c.accent else c.hair, RoundedCornerShape(8.dp))
+                                    .clickable { skinPreset = preset },
+                            ) {
+                                if (res != null) {
+                                    Image(painterResource(res), null, contentScale = ContentScale.Crop, modifier = Modifier.fillMaxWidth())
+                                } else {
+                                    Box(modifier = Modifier.fillMaxWidth().height(40.dp).background(brushForPreset(preset)))
+                                }
+                            }
+                        }
+                    }
                 }
-            }
-            Row(modifier = Modifier.horizontalScroll(rememberScrollState()), horizontalArrangement = Arrangement.spacedBy(6.dp)) {
-                CurrencyCatalog.ALL.take(12).forEach { sp ->
-                    OptionalChip(sp.code, currency == sp.code) { currency = sp.code }
-                }
-            }
-            Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                FinanceInputField(value = interestText, onValueChange = { interestText = it }, hint = "Interest %", numeric = true, modifier = Modifier.weight(1f))
-                FinanceInputField(value = feeText, onValueChange = { feeText = it }, hint = "Annual fee", numeric = true, modifier = Modifier.weight(1f))
-            }
 
-            Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                MikaButton(text = stringResource(R.string.cancel), onClick = onDismiss, kind = ButtonKind.Tonal, modifier = Modifier.weight(1f))
-                MikaButton(
-                    text = stringResource(R.string.finance_save),
-                    onClick = {
-                        val cleanName = name.trim()
-                        if (cleanName.isNotEmpty()) {
-                            manager.store.upsertCard(
-                                WalletCard(
-                                    id = targetId,
-                                    name = cleanName,
-                                    kind = kind,
-                                    currencyCode = currency,
-                                    additionalCurrencies = existing?.additionalCurrencies.orEmpty(),
-                                    balance = FinanceCalculator.parseSmartNumber(balanceText, currency) ?: 0.0,
-                                    skinPreset = skinPreset,
-                                    customImagePath = customImagePath,
-                                    interestRatePct = FinanceCalculator.parseSmartNumber(interestText, "USD", allowSmallDecimals = true),
-                                    annualFee = FinanceCalculator.parseSmartNumber(feeText, currency),
-                                )
+                // Bank + Product Name Card
+                Column(
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .clip(RoundedCornerShape(18.dp))
+                        .background(c.fill)
+                        .border(0.8.dp, c.hair, RoundedCornerShape(18.dp)),
+                ) {
+                    CardTextRow(
+                        label = stringResource(R.string.finance_card_bank_label),
+                        value = bankText,
+                        hint = "BCA / UOB / Cash",
+                        onValueChange = { bankText = it },
+                        onFocused = { activeNumField = -1 },
+                    )
+                    SheetHairline()
+                    CardTextRow(
+                        label = stringResource(R.string.finance_card_product_label),
+                        value = productText,
+                        hint = "Everyday card",
+                        onValueChange = { productText = it },
+                        onFocused = { activeNumField = -1 },
+                    )
+                }
+
+                // Segmented CardKind bar
+                Row(
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .clip(MikaShapes.Pill)
+                        .background(c.fill)
+                        .border(0.8.dp, c.hair, MikaShapes.Pill)
+                        .horizontalScroll(rememberScrollState())
+                        .padding(4.dp),
+                    horizontalArrangement = Arrangement.spacedBy(4.dp),
+                ) {
+                    CardKind.entries.forEach { k ->
+                        val on = kind == k
+                        Text(
+                            text = k.name,
+                            style = MikaType.Caption.copy(fontWeight = if (on) FontWeight.SemiBold else FontWeight.Normal),
+                            color = if (on) Color(0xFF101318) else c.ink2,
+                            modifier = Modifier
+                                .clip(MikaShapes.Pill)
+                                .background(if (on) Color.White else Color.Transparent)
+                                .clickable { kind = k }
+                                .padding(horizontal = 14.dp, vertical = 8.dp),
+                        )
+                    }
+                }
+
+                // Currency + Credit limit / Balance Card
+                val curSpec = CurrencyCatalog.spec(currency)
+                Column(
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .clip(RoundedCornerShape(18.dp))
+                        .background(c.fill)
+                        .border(0.8.dp, c.hair, RoundedCornerShape(18.dp)),
+                ) {
+                    Row(
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .clickable { showCurrencyPicker = true }
+                            .padding(horizontal = 14.dp, vertical = 14.dp),
+                        horizontalArrangement = Arrangement.SpaceBetween,
+                        verticalAlignment = Alignment.CenterVertically,
+                    ) {
+                        Text(stringResource(R.string.finance_card_currency_label), style = MikaType.Body, color = c.ink)
+                        Row(horizontalArrangement = Arrangement.spacedBy(6.dp), verticalAlignment = Alignment.CenterVertically) {
+                            Text(
+                                text = curSpec.symbol.trim(),
+                                style = MikaType.Micro,
+                                color = c.ink2,
+                                modifier = Modifier
+                                    .clip(RoundedCornerShape(6.dp))
+                                    .background(c.surface)
+                                    .padding(horizontal = 6.dp, vertical = 2.dp),
                             )
-                            onDismiss()
+                            Text("${curSpec.name} ${curSpec.code} ⌄", style = MikaType.Caption, color = c.ink)
+                        }
+                    }
+                    SheetHairline()
+                    val liveAmt = FinanceCalculator.formatLiveResult(balanceExpr)
+                    Row(
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .background(if (activeNumField == 0) c.accentSoft else Color.Transparent)
+                            .clickable {
+                                focusManager.clearFocus(force = true)
+                                keyboard?.hide()
+                                activeNumField = 0
+                            }
+                            .padding(horizontal = 14.dp, vertical = 14.dp),
+                        horizontalArrangement = Arrangement.SpaceBetween,
+                        verticalAlignment = Alignment.CenterVertically,
+                    ) {
+                        Text(
+                            text = if (kind == CardKind.Credit) stringResource(R.string.finance_card_credit_limit) else stringResource(R.string.finance_card_balance_label),
+                            style = MikaType.Body,
+                            color = c.ink,
+                        )
+                        Column(horizontalAlignment = Alignment.End) {
+                            Text(liveAmt.primary, style = MikaType.BodyStrong, color = c.ink)
+                            liveAmt.formulaHint?.let { Text(it, style = MikaType.Micro, color = c.ink3) }
+                        }
+                    }
+                    if (kind == CardKind.Credit) {
+                        SheetHairline()
+                        val liveCreditCurrent = FinanceCalculator.formatLiveResult(creditCurrBalExpr)
+                        Row(
+                            modifier = Modifier
+                                .fillMaxWidth()
+                                .background(if (activeNumField == 1) c.accentSoft else Color.Transparent)
+                                .clickable {
+                                    focusManager.clearFocus(force = true)
+                                    keyboard?.hide()
+                                    activeNumField = 1
+                                }
+                                .padding(horizontal = 14.dp, vertical = 14.dp),
+                            horizontalArrangement = Arrangement.SpaceBetween,
+                            verticalAlignment = Alignment.CenterVertically,
+                        ) {
+                            Text(stringResource(R.string.finance_card_balance_label), style = MikaType.Body, color = c.ink)
+                            Text(liveCreditCurrent.primary, style = MikaType.BodyStrong, color = c.ink)
+                        }
+                    }
+                }
+
+                // Optional metadata pills (Due day, Interest %, Annual fee, Notes)
+                FlowRow(
+                    horizontalArrangement = Arrangement.spacedBy(8.dp, Alignment.CenterHorizontally),
+                    verticalArrangement = Arrangement.spacedBy(8.dp),
+                    modifier = Modifier.fillMaxWidth(),
+                ) {
+                    if (kind == CardKind.Credit) {
+                        Box {
+                            DashedPillButton("Due day · $billingDay ⌄", active = true) { showDueMenu = true }
+                            DropdownMenu(expanded = showDueMenu, onDismissRequest = { showDueMenu = false }) {
+                                listOf(1, 5, 10, 15, 20, 25, 28).forEach { d ->
+                                    DropdownMenuItem(text = { Text("Day $d") }, onClick = { billingDay = d; showDueMenu = false })
+                                }
+                            }
+                        }
+                    }
+                    DashedPillButton(
+                        label = if (interestExpr.isNotBlank()) "Interest $interestExpr%" else "+ Interest %",
+                        active = showInterestRow || activeNumField == 2,
+                    ) {
+                        focusManager.clearFocus(force = true)
+                        keyboard?.hide()
+                        showInterestRow = true
+                        activeNumField = 2
+                    }
+                    DashedPillButton(
+                        label = if (feeExpr.isNotBlank()) "Fee ${FinanceCalculator.formatLiveResult(feeExpr).primary}" else "+ Annual fee",
+                        active = showFeeRow || activeNumField == 3,
+                    ) {
+                        focusManager.clearFocus(force = true)
+                        keyboard?.hide()
+                        showFeeRow = true
+                        activeNumField = 3
+                    }
+                    DashedPillButton("+ Notes", active = showNotesRow || notesText.isNotBlank()) { showNotesRow = !showNotesRow }
+                }
+
+                if (showNotesRow) {
+                    FinanceInputField(
+                        value = notesText,
+                        onValueChange = { notesText = it },
+                        hint = "Optional card note",
+                        onFocused = { activeNumField = -1 },
+                    )
+                }
+            }
+
+            if (activeNumField >= 0 && !imeVisible) {
+                val curExpr = when (activeNumField) {
+                    1 -> creditCurrBalExpr
+                    2 -> interestExpr
+                    3 -> feeExpr
+                    else -> balanceExpr
+                }
+                FinanceCalcNumpad(
+                    expression = curExpr,
+                    onExpressionChange = { next ->
+                        when (activeNumField) {
+                            1 -> creditCurrBalExpr = next
+                            2 -> interestExpr = next
+                            3 -> feeExpr = next
+                            else -> balanceExpr = next
                         }
                     },
-                    enabled = name.trim().isNotEmpty(),
-                    modifier = Modifier.weight(1f),
+                    onConfirm = {
+                        if (activeNumField in 2..3) {
+                            activeNumField = -1
+                        } else if (combinedName.isNotEmpty()) {
+                            saveCard()
+                        } else {
+                            activeNumField = -1
+                        }
+                    },
                 )
             }
+        }
+    }
+
+    if (showCurrencyPicker) {
+        CurrencyPickerModal(
+            selectedCode = currency,
+            baseCurrency = persistedState.baseCurrency,
+            cards = persistedState.cards,
+            fxRatesToIdr = persistedState.fxRatesToIdr,
+            onSelect = { currency = it },
+            onDismiss = { showCurrencyPicker = false },
+        )
+    }
+}
+
+@Composable
+private fun CardTextRow(
+    label: String,
+    value: String,
+    hint: String,
+    onValueChange: (String) -> Unit,
+    onFocused: () -> Unit,
+) {
+    val c = MikaTheme.colors
+    Row(
+        modifier = Modifier
+            .fillMaxWidth()
+            .padding(horizontal = 14.dp, vertical = 14.dp),
+        horizontalArrangement = Arrangement.spacedBy(12.dp),
+        verticalAlignment = Alignment.CenterVertically,
+    ) {
+        Text(label, style = MikaType.Body, color = c.ink, modifier = Modifier.weight(0.45f))
+        Box(modifier = Modifier.weight(0.55f), contentAlignment = Alignment.CenterEnd) {
+            if (value.isEmpty()) {
+                Text(hint, style = MikaType.Body, color = c.ink3, textAlign = TextAlign.End)
+            }
+            BasicTextField(
+                value = value,
+                onValueChange = onValueChange,
+                textStyle = MikaType.Body.copy(color = c.ink, textAlign = TextAlign.End),
+                cursorBrush = SolidColor(c.accent),
+                singleLine = true,
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .onFocusChanged { if (it.isFocused) onFocused() },
+            )
         }
     }
 }
@@ -803,6 +1188,7 @@ internal fun FinanceInputField(
     hint: String,
     modifier: Modifier = Modifier,
     numeric: Boolean = false,
+    onFocused: (() -> Unit)? = null,
 ) {
     val c = MikaTheme.colors
     Box(
@@ -822,7 +1208,9 @@ internal fun FinanceInputField(
             cursorBrush = SolidColor(c.accent),
             singleLine = true,
             keyboardOptions = KeyboardOptions(keyboardType = if (numeric) KeyboardType.Decimal else KeyboardType.Text),
-            modifier = Modifier.fillMaxWidth(),
+            modifier = Modifier
+                .fillMaxWidth()
+                .onFocusChanged { if (it.isFocused) onFocused?.invoke() },
         )
     }
 }

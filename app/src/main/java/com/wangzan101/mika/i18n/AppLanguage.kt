@@ -22,19 +22,9 @@ import java.util.Locale
  */
 enum class AppLanguage(val tag: String?, val speechTag: String?) {
     System(null, null),
-    SimplifiedChinese("zh-Hans", "zh-CN"),
-    TraditionalChinese("zh-Hant", "zh-TW"),
-    Arabic("ar", "ar-MA"),
-    Persian("fa", "fa-IR"),
-    English("en", "en-US"),
-    Japanese("ja", "ja-JP"),
-    Korean("ko", "ko-KR"),
-    Spanish("es", "es-ES"),
-    Portuguese("pt", "pt-BR"),
-    Russian("ru", "ru-RU"),
     Indonesian("id", "id-ID"),
-    Turkish("tr", "tr-TR"),
-    Vietnamese("vi", "vi-VN");
+    English("en", "en-US"),
+    SimplifiedChinese("zh-Hans", "zh-CN");
 
     /** 语言代码(不带文字体系和地区);跟随系统时为 null。 */
     val language: String? get() = tag?.let { Locale.forLanguageTag(it).language.let(::modernCode) }
@@ -95,7 +85,7 @@ enum class AppLanguage(val tag: String?, val speechTag: String?) {
             if (tag.isNullOrEmpty()) return System
             val l = Locale.forLanguageTag(tag)
             val code = modernCode(l.language)
-            if (code == "zh") return if (l.script.ifEmpty { likelyScript(tag) } == "Hant") TraditionalChinese else SimplifiedChinese
+            if (code == "zh") return SimplifiedChinese
             return entries.firstOrNull { it.tag != null && it.language == code } ?: English
         }
 

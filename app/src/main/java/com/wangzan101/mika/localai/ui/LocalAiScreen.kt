@@ -84,6 +84,12 @@ fun LocalAiScreen(onBack: () -> Unit) {
                 DocumentsContract.getTreeDocumentId(uri).substringAfter(':').ifBlank { uri.lastPathSegment ?: uri.toString() }
             }.getOrDefault(uri.toString())
             manager.store.setCustomFolder(uri.toString(), label)
+            scope.launch {
+                val moved = manager.downloader.migrateExistingModelsToCustomFolder(uri.toString())
+                if (moved > 0) {
+                    Toast.makeText(context, context.getString(R.string.local_ai_migrated_models, moved), Toast.LENGTH_SHORT).show()
+                }
+            }
         }
     }
 
@@ -172,7 +178,7 @@ fun LocalAiScreen(onBack: () -> Unit) {
                     ListRow(
                         MikaIcons.Folder,
                         stringResource(R.string.local_ai_custom_folder),
-                        subtitle = cfg.customFolderLabel ?: stringResource(R.string.local_ai_default_folder_note),
+                        subtitle = cfg.customFolderLabel ?: manager.downloader.displayDefaultFolderLabel(),
                         first = true,
                         onClick = { folderPicker.launch(null) },
                     )
@@ -203,7 +209,10 @@ fun LocalAiScreen(onBack: () -> Unit) {
                                 subtitle = "${formatBytes(model.sizeBytes)} · ${model.fileName}",
                                 selected = isSelected,
                                 first = idx == 0,
-                                onClick = { manager.store.setActiveModel(model.id) },
+                                onClick = {
+                                    manager.store.setActiveModel(model.id)
+                                    manager.syncProviderStore()
+                                },
                             )
                             ListRow(
                                 MikaIcons.Trash,

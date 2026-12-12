@@ -1,6 +1,7 @@
 package com.wangzan101.mika.finance.ui
 
 import androidx.compose.foundation.background
+import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
@@ -37,7 +38,10 @@ internal fun applyCalcKey(expr: String, key: String): String {
         "+", "−", "×", "÷" -> {
             if (cur.isEmpty()) ""
             else if (cur.last() in setOf('+', '−', '×', '÷', '-', '*', '/')) cur.dropLast(1) + key
-            else cur + key
+            else if (FinanceCalculator.hasOperator(cur)) {
+                val evaluated = FinanceCalculator.evaluateExpression(cur)
+                if (evaluated != null) "${FinanceCalculator.doubleToInputString(evaluated)}$key" else cur + key
+            } else cur + key
         }
         "000" -> {
             val tail = cur.takeLastWhile { it.isDigit() || it == '.' }
@@ -165,11 +169,21 @@ private fun CalcKeyButton(
     isOperator: Boolean = false,
 ) {
     val c = MikaTheme.colors
+    val isDark = c.bg.red < 0.2f && c.bg.green < 0.2f
+    val container = when {
+        isOperator && isDark -> Color(0xFF262B38)
+        !isOperator && isDark -> Color(0xFF1A1D26)
+        isOperator -> Color(0xFFE3E7F0)
+        else -> c.surface
+    }
+    val borderColor = if (isDark) Color(0xFF343B4D) else c.hair
+    val textColor = if (isDark) Color(0xFFF3F5FA) else c.ink
     Box(
         modifier = modifier
             .height(50.dp)
             .clip(RoundedCornerShape(14.dp))
-            .background(if (isOperator) c.fill.copy(alpha = 0.85f) else c.fill)
+            .background(container)
+            .border(0.75.dp, borderColor, RoundedCornerShape(14.dp))
             .clickable(onClick = onClick),
         contentAlignment = Alignment.Center,
     ) {
@@ -177,9 +191,9 @@ private fun CalcKeyButton(
             text = label,
             style = MikaType.Title.copy(
                 fontSize = if (label == "000") 16.sp else 20.sp,
-                fontWeight = FontWeight.Medium,
+                fontWeight = if (isOperator) FontWeight.SemiBold else FontWeight.Medium,
             ),
-            color = if (isOperator) c.ink else Color.Unspecified.takeIf { false } ?: c.ink,
+            color = textColor,
         )
     }
 }

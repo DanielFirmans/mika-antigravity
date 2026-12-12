@@ -2,6 +2,7 @@ package com.wangzan101.mika.localai
 
 import com.wangzan101.mika.MikaApp
 import com.wangzan101.mika.cap.sandbox.AndroidSandbox
+import com.wangzan101.mika.cap.sandbox.ProcRunner
 import com.wangzan101.mika.cap.sandbox.SandboxDirs
 import com.wangzan101.mika.cap.sandbox.SandboxState
 import com.wangzan101.mika.core.cap.sandbox.SandboxProcess
@@ -10,12 +11,16 @@ import com.wangzan101.mika.core.model.Capabilities
 import com.wangzan101.mika.core.model.ChatModel
 import com.wangzan101.mika.core.model.ListedModel
 import com.wangzan101.mika.core.model.ModelError
+import com.wangzan101.mika.core.model.ModelRole
 import com.wangzan101.mika.core.model.OpenAiCompatModel
 import com.wangzan101.mika.diag.MikaLog
 import com.wangzan101.mika.settings.ProviderConfig
 import com.wangzan101.mika.settings.ProviderStore
+import com.wangzan101.mika.settings.RoleChoice
+import com.wangzan101.mika.settings.choose
 import com.wangzan101.mika.settings.connect
 import com.wangzan101.mika.settings.removeProvider
+import com.wangzan101.mika.settings.use
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.Job
@@ -133,13 +138,25 @@ class LocalAiManager(private val app: MikaApp) {
                 reasoning = false,
             )
         }
-        providerStore.connect(
+        val provider = providerStore.connect(
             name = LOCAL_AI_PROVIDER_NAME,
             kind = ProviderConfig.Kind.OpenAiCompat,
             baseUrl = LOCAL_AI_BASE_URL,
             apiKey = null,
             models = listed,
         )
+        val active = store.activeModel() ?: cfg.models.firstOrNull()
+        if (active != null) {
+            val currentMainId = providerStore.roles.value.main
+            val currentMainCfg = currentMainId?.let { id -> providerStore.configs.value.firstOrNull { it.id == id } }
+            val currentMainIsLocal = currentMainCfg != null && isLocalAiBaseUrl(currentMainCfg.baseUrl)
+            if (!providerStore.roles.value.hasMain || (currentMainIsLocal && currentMainCfg?.model != active.id)) {
+                val caps = Capabilities(toolCalls = true)
+                if (providerStore.use(ModelRole.Main, provider.id, active.id, caps)) {
+                    providerStore.choose(ModelRole.Light, RoleChoice.SameAsMain)
+                }
+            }
+        }
     }
 
     suspend fun ensureServerRunning(): Boolean = startMutex.withLock {
@@ -162,23 +179,38 @@ class LocalAiManager(private val app: MikaApp) {
                 _status.update { LocalAiStatusUi(LocalServerState.Installing, active.id, null) }
                 ensureLlamaCppInstalled()
                 val staged = downloader.ensureActiveModelStaged(active)
-                val sandboxModelPath = "/root/.local-ai-models/${staged.name}"
+                val isSandboxDir = staged.parentFile?.canonicalPath == downloader.sandboxModelsDir().canonicalPath
+                val sandboxModelPath = if (isSandboxDir) {
+                    "/root/.local-ai-models/${staged.name}"
+                } else {
+                    "${ProcRunner.LOCAL_AI_CONTAINER_MOUNT}/${staged.name}"
+                }
+                val procEnv = if (isSandboxDir) {
+                    emptyMap()
+                } else {
+                    mapOf(ProcRunner.LOCAL_AI_HOST_DIR_ENV to staged.parentFile!!.absolutePath)
+                }
 
                 _status.update { LocalAiStatusUi(LocalServerState.Starting, active.id, null) }
                 val cfg = store.current()
-                val cmd = "exec llama-server --host $HOST --port $PORT -m ${shellQuote(sandboxModelPath)} --ctx-size ${cfg.contextSize} -t ${cfg.threads} >/dev/null 2>&1"
+                val cmd = "exec llama-server --host $HOST --port $PORT -m ${shellQuote(sandboxModelPath)} --ctx-size ${cfg.contextSize} -t ${cfg.threads} --no-mmap -ngl 0 >/tmp/llama-server.log 2>&1"
                 val proc = sandbox.openProcess(
                     workspace = SERVER_WORKSPACE,
                     argv = listOf("/bin/sh", "-c", cmd),
                     cwd = null,
-                    environment = emptyMap(),
+                    environment = procEnv,
                 )
                 serverProcess = proc
 
                 val deadline = System.currentTimeMillis() + START_TIMEOUT_MS
                 var healthy = false
+                var exitedEarlyCode: Int? = null
                 while (System.currentTimeMillis() < deadline) {
-                    if (proc.awaitExit(50) != null) break
+                    val code = proc.awaitExit(50)
+                    if (code != null) {
+                        exitedEarlyCode = code
+                        break
+                    }
                     if (isHealthOk()) {
                         healthy = true
                         break
@@ -188,7 +220,21 @@ class LocalAiManager(private val app: MikaApp) {
 
                 if (!healthy) {
                     stopProcessLocked()
-                    _status.update { LocalAiStatusUi(LocalServerState.Error, active.id, "llama-server timed out on port $PORT") }
+                    val logTail = runCatching {
+                        sandbox.run(
+                            workspace = SERVER_WORKSPACE,
+                            argv = listOf("/bin/sh", "-c", "tail -n 10 /tmp/llama-server.log 2>/dev/null || true"),
+                            cwd = null,
+                            timeoutMs = 5_000L,
+                            onProgress = {},
+                        ).output.trim()
+                    }.getOrDefault("")
+                    val reason = buildString {
+                        if (exitedEarlyCode != null) append("llama-server exited ($exitedEarlyCode)")
+                        else append("llama-server timed out on port $PORT")
+                        if (logTail.isNotEmpty()) append(": ${logTail.takeLast(220)}")
+                    }
+                    _status.update { LocalAiStatusUi(LocalServerState.Error, active.id, reason) }
                     false
                 } else {
                     lastUsedAtMs = System.currentTimeMillis()
@@ -229,7 +275,11 @@ class LocalAiManager(private val app: MikaApp) {
         }
         val check = sandbox.run(
             workspace = SERVER_WORKSPACE,
-            argv = listOf("/bin/sh", "-c", "command -v llama-server >/dev/null 2>&1"),
+            argv = listOf(
+                "/bin/sh",
+                "-c",
+                "command -v llama-server >/dev/null 2>&1 && (llama-server --version >/dev/null 2>&1 || llama-server --help >/dev/null 2>&1)",
+            ),
             cwd = null,
             timeoutMs = 15_000L,
             onProgress = {},
@@ -238,8 +288,9 @@ class LocalAiManager(private val app: MikaApp) {
         val install = sandbox.run(
             workspace = SERVER_WORKSPACE,
             argv = listOf(
-                "/bin/sh", "-c",
-                "apk update >/dev/null 2>&1 && apk add --no-cache --repository=https://dl-cdn.alpinelinux.org/alpine/edge/community llama.cpp",
+                "/bin/sh",
+                "-c",
+                "apk update >/dev/null 2>&1 && (apk add --no-cache --repository=https://dl-cdn.alpinelinux.org/alpine/v3.22/community llama.cpp || apk add --no-cache --upgrade --repository=https://dl-cdn.alpinelinux.org/alpine/edge/main --repository=https://dl-cdn.alpinelinux.org/alpine/edge/community libstdc++ libgomp llama.cpp) && (llama-server --version >/dev/null 2>&1 || llama-server --help >/dev/null 2>&1)",
             ),
             cwd = null,
             timeoutMs = 180_000L,
@@ -284,7 +335,7 @@ class LocalAiManager(private val app: MikaApp) {
         private const val HOST = "127.0.0.1"
         private const val PORT = 18432
         private const val SERVER_WORKSPACE = "local-ai-server"
-        private const val START_TIMEOUT_MS = 60_000L
+        private const val START_TIMEOUT_MS = 120_000L
         private const val IDLE_TIMEOUT_MS = 15 * 60_000L
         const val LOCAL_AI_PROVIDER_NAME = "Local AI"
         const val LOCAL_AI_BASE_URL = "http://$HOST:$PORT/v1"

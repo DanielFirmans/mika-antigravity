@@ -81,17 +81,7 @@ class MiniAppLookTest {
     private companion object {
         val OTHERS = listOf(
             "values-zh" to Locale.SIMPLIFIED_CHINESE,
-            "values-b+zh+Hant" to Locale.TRADITIONAL_CHINESE,
-            "values-ja" to Locale.JAPANESE,
-            "values-ko" to Locale.KOREAN,
-            "values-es" to Locale.forLanguageTag("es"),
-            "values-pt" to Locale.forLanguageTag("pt"),
-            "values-ru" to Locale.forLanguageTag("ru"),
-            "values-tr" to Locale.forLanguageTag("tr"),
-            "values-ar" to Locale.forLanguageTag("ar"),
-            "values-fa" to Locale.forLanguageTag("fa"),
             "values-in" to Locale.forLanguageTag("id"),
-            "values-vi" to Locale.forLanguageTag("vi"),
         )
     }
 }

@@ -28,9 +28,15 @@ class FinanceStore(
             writeState(seed)
             return seed
         }
-        return runCatching {
+        val loaded = runCatching {
             json.decodeFromString(FinancePersistedState.serializer(), file.readText())
         }.getOrDefault(FinancePersistedState())
+        if (loaded.assets.isEmpty() && loaded.assetCategories == LEGACY_DEFAULT_ASSET_CATEGORIES) {
+            val cleaned = loaded.copy(assetCategories = emptyList())
+            writeState(cleaned)
+            return cleaned
+        }
+        return loaded
     }
 
     private fun seedStarterState(): FinancePersistedState {
@@ -122,6 +128,11 @@ class FinanceStore(
         val clean = name.trim()
         if (clean.isEmpty() || clean in cur.assetCategories) cur
         else cur.copy(assetCategories = cur.assetCategories + clean)
+    }
+
+    fun removeAssetCategory(name: String) = update { cur ->
+        val clean = name.trim()
+        cur.copy(assetCategories = cur.assetCategories.filterNot { it.equals(clean, ignoreCase = true) })
     }
 
     fun upsertCard(card: WalletCard) = update { cur ->
@@ -233,5 +244,6 @@ class FinanceStore(
 
     companion object {
         private const val FILE_NAME = "smart-finance.json"
+        private val LEGACY_DEFAULT_ASSET_CATEGORIES = listOf("Portofolio", "Cash", "Crypto", "Emas", "Saham", "Reksadana")
     }
 }

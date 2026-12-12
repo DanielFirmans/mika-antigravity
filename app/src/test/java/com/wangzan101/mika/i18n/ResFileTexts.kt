@@ -59,7 +59,6 @@ class ResFileTexts(folder: String, private val locale: Locale) : UiTexts {
 
     companion object {
         val chinese by lazy { ResFileTexts("values-zh", Locale.SIMPLIFIED_CHINESE) }
-        val traditional by lazy { ResFileTexts("values-b+zh+Hant", Locale.TRADITIONAL_CHINESE) }
         val english: ResFileTexts by lazy { ResFileTexts("values", Locale.ENGLISH) }
 
         fun resFiles(folder: String): List<File> =

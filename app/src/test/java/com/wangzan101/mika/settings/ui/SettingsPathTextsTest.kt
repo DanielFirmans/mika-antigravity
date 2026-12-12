@@ -60,22 +60,12 @@ class SettingsPathTextsTest {
         val SYSTEM_SETTINGS_PATHS = setOf("notif_footer", "heads_up_path", "phone_step_dev_body", "phone_trouble_dev")
 
         /** 页面名后面可以紧跟着字的语言:中日文词间不空格,韩文、土耳其文把助词/词尾直接接在名字后面。 */
-        val GLUED_LANGUAGES = setOf("values-zh", "values-b+zh+Hant", "values-ja", "values-ko", "values-tr")
+        val GLUED_LANGUAGES = setOf("values-zh")
 
         val LANGUAGES = listOf(
             "values" to Locale.ENGLISH,
             "values-zh" to Locale.SIMPLIFIED_CHINESE,
-            "values-b+zh+Hant" to Locale.TRADITIONAL_CHINESE,
-            "values-ja" to Locale.JAPANESE,
-            "values-ko" to Locale.KOREAN,
-            "values-es" to Locale("es"),
-            "values-pt" to Locale("pt"),
-            "values-ru" to Locale("ru"),
-            "values-tr" to Locale("tr"),
-            "values-vi" to Locale("vi"),
             "values-in" to Locale("in"),
-            "values-ar" to Locale("ar"),
-            "values-fa" to Locale("fa"),
         )
     }
 }

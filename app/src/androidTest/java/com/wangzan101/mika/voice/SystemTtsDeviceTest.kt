@@ -91,7 +91,7 @@ class SystemTtsDeviceTest {
     @Test
     fun unsupportedLanguageReturnsTheExplicitCapabilityFailure() = runBlocking {
         val error = runCatching {
-            synthesize(AppLanguage.Japanese, "こんにちは。")
+            synthesize(AppLanguage.Indonesian, "Halo.")
         }.exceptionOrNull() ?: return@runBlocking
 
         assertTrue(error is VoiceModelError)
