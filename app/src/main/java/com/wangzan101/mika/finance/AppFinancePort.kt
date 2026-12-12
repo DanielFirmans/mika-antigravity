@@ -230,12 +230,9 @@ class AppFinancePort(
     ): FinanceOpResult {
         val asset = findAsset(assetIdOrSymbol) ?: return FinanceOpResult(false, "Asset '$assetIdOrSymbol' not found")
         if (newValueOrPrice != null && newValueOrPrice >= 0.0) {
-            val base = manager.state.value.baseCurrency
-            val rates = manager.state.value.fxRatesToIdr
-            val idrVal = CurrencyCatalog.convert(newValueOrPrice, base, "IDR", rates)
             val qty = asset.netQuantity()
-            val priceIdr = if (isUnitPrice || qty <= 0.0) idrVal else idrVal / qty
-            manager.updateAssetManualPrice(asset.id, priceIdr)
+            val unitPriceInBase = if (isUnitPrice || qty <= 0.0) newValueOrPrice else newValueOrPrice / qty
+            manager.setManualAssetPrice(asset.id, unitPriceInBase)
         }
         if (name != null || categoryGroup != null) {
             manager.updateAssetDetails(

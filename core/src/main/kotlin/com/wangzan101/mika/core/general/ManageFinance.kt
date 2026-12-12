@@ -91,8 +91,14 @@ internal object ManageFinance : AgentTool {
         val port = ctx.config.finance ?: return ToolExecution(okObj { put("ok", false); put("reason", "unavailable") })
         val op = a.str("op") ?: "summary"
         return when (op) {
-            "summary" -> ToolExecution(okObj { put("ok", true); put("summary", port.summary()) })
-            "list_cards" -> ToolExecution(okObj { put("ok", true); put("cards", port.listCards()) })
+            "summary" -> {
+                val summaryText = port.summary()
+                ToolExecution(okObj { put("ok", true); put("summary", summaryText) })
+            }
+            "list_cards" -> {
+                val cardsText = port.listCards()
+                ToolExecution(okObj { put("ok", true); put("cards", cardsText) })
+            }
             "upsert_card" -> {
                 val cardName = a.str("name", max = 100) ?: a.str("card", max = 100)
                     ?: return ToolExecution(okObj { put("ok", false); put("reason", "missing_name") })
@@ -166,7 +172,10 @@ internal object ManageFinance : AgentTool {
                 )
                 ToolExecution(committed = res.ok, content = okObj { put("ok", res.ok); put("message", res.message) })
             }
-            "portfolio" -> ToolExecution(okObj { put("ok", true); put("portfolio", port.portfolio()) })
+            "portfolio" -> {
+                val portfolioText = port.portfolio()
+                ToolExecution(okObj { put("ok", true); put("portfolio", portfolioText) })
+            }
             "add_asset_lot" -> {
                 val sym = a.str("symbol") ?: return ToolExecution(okObj { put("ok", false); put("reason", "missing_symbol") })
                 val qty = a.number("quantity") ?: return ToolExecution(okObj { put("ok", false); put("reason", "missing_quantity") })
