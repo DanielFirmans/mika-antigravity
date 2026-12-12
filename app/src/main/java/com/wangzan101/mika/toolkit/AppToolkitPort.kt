@@ -3,6 +3,7 @@ package com.wangzan101.mika.toolkit
 import com.wangzan101.mika.MikaApp
 import com.wangzan101.mika.core.general.ToolkitPort
 import com.wangzan101.mika.secretary.BriefingManager
+import com.wangzan101.mika.security.ScamShieldAnalyzer
 import com.wangzan101.mika.translator.TranslateDisplayMode
 import com.wangzan101.mika.translator.TranslateEngineMode
 import com.wangzan101.mika.triggers.PlaceTriggerKind
@@ -32,8 +33,8 @@ class AppToolkitPort(private val app: MikaApp) : ToolkitPort {
             put("focusMinutes", live.focusMinutes)
             put("breakMinutes", live.breakMinutes)
             put("remainingSeconds", live.remainingSeconds)
-            put("completedSessions", cfg.completedSessions)
-            put("totalFocusMinutes", cfg.totalFocusMinutes)
+            put("completedSessions", cfg.sessions.size)
+            put("totalFocusMinutes", cfg.sessions.sumOf { it.focusMinutes })
             put("autoDnd", cfg.autoDnd)
             put("socialShield", cfg.socialShield)
         }
@@ -75,8 +76,10 @@ class AppToolkitPort(private val app: MikaApp) : ToolkitPort {
                         put("subtitle", r.subtitle)
                         r.dndOn?.let { put("dndOn", it) }
                         r.mediaVolumePct?.let { put("mediaVolumePct", it) }
-                        r.startPomodoroMin?.let { put("startPomodoroMin", it) }
-                        put("builtIn", r.builtIn)
+                        r.torchOn?.let { put("torchOn", it) }
+                        put("openBriefing", r.openBriefing)
+                        put("openFinance", r.openFinance)
+                        put("syncObsidian", r.syncObsidian)
                     })
                 }
             })
@@ -100,7 +103,7 @@ class AppToolkitPort(private val app: MikaApp) : ToolkitPort {
     }
 
     override suspend fun checkScam(text: String, source: String): JsonObject {
-        val hit = app.scamShield.inspect(text)
+        val hit = ScamShieldAnalyzer.inspect(text)
         return buildJsonObject {
             put("ok", true)
             put("source", source)

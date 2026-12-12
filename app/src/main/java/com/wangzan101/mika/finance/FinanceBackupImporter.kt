@@ -205,7 +205,7 @@ object FinanceBackupImporter {
                 val v = el.doubleValOrNull() ?: continue
                 if (v <= 0.0 || code == "IDR") continue
                 val idrRate = if (baseCurr == "IDR") {
-                    if (v < 0.5 && CurrencyCatalog.rateToIdr(code) > 50.0) 1.0 / v else v
+                    if (v < 0.5 && CurrencyCatalog.rateToIdr(code, emptyMap()) > 50.0) 1.0 / v else v
                 } else {
                     v * baseToIdr
                 }

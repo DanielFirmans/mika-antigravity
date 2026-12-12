@@ -749,86 +749,89 @@ private fun FinanceTopBar(
                     MikaDropdownMenu(expanded = headerMenuOpen, onDismissRequest = { headerMenuOpen = false }) {
                         when (activeTab) {
                             FinanceDockTab.Wallet -> {
-                                MikaDropdownItem("All Cards", icon = MikaIcons.Layers, selected = walletKindFilter == null) {
+                                MikaDropdownItem("All Cards", onClick = {
                                     onSetWalletKindFilter(null); headerMenuOpen = false
-                                }
-                                MikaDropdownItem("Credit", icon = MikaIcons.CreditCard, selected = walletKindFilter == CardKind.Credit) {
+                                }, icon = MikaIcons.Layers, selected = walletKindFilter == null)
+                                MikaDropdownItem("Credit", onClick = {
                                     onSetWalletKindFilter(CardKind.Credit); headerMenuOpen = false
-                                }
-                                MikaDropdownItem("Debit", icon = MikaIcons.CreditCard, selected = walletKindFilter == CardKind.Debit) {
+                                }, icon = MikaIcons.CreditCard, selected = walletKindFilter == CardKind.Credit)
+                                MikaDropdownItem("Debit", onClick = {
                                     onSetWalletKindFilter(CardKind.Debit); headerMenuOpen = false
-                                }
-                                MikaDropdownItem("E-wallet", icon = MikaIcons.Wallet, selected = walletKindFilter == CardKind.EWallet) {
+                                }, icon = MikaIcons.CreditCard, selected = walletKindFilter == CardKind.Debit)
+                                MikaDropdownItem("E-wallet", onClick = {
                                     onSetWalletKindFilter(CardKind.EWallet); headerMenuOpen = false
-                                }
-                                MikaDropdownItem("Cash & Savings", icon = MikaIcons.Coins, selected = walletKindFilter == CardKind.Cash) {
+                                }, icon = MikaIcons.Wallet, selected = walletKindFilter == CardKind.EWallet)
+                                MikaDropdownItem("Cash & Savings", onClick = {
                                     onSetWalletKindFilter(CardKind.Cash); headerMenuOpen = false
-                                }
+                                }, icon = MikaIcons.Coins, selected = walletKindFilter == CardKind.Cash)
                                 MikaDropdownDivider()
-                                MikaDropdownItem("Group by Type", icon = MikaIcons.Apps, selected = walletGroupByType) {
+                                MikaDropdownItem("Group by Type", onClick = {
                                     onToggleWalletGroupByType(); headerMenuOpen = false
-                                }
+                                }, icon = MikaIcons.Apps, selected = walletGroupByType)
                                 WalletSortMode.entries.forEach { mode ->
                                     MikaDropdownItem(
                                         label = "Sort: ${mode.label}",
+                                        onClick = {
+                                            onSetWalletSortMode(mode); headerMenuOpen = false
+                                        },
                                         icon = MikaIcons.SortArrows,
                                         selected = walletSortMode == mode,
-                                    ) {
-                                        onSetWalletSortMode(mode); headerMenuOpen = false
-                                    }
+                                    )
                                 }
                                 MikaDropdownDivider()
-                                MikaDropdownItem("Reorder Cards", icon = MikaIcons.Reorder) {
+                                MikaDropdownItem("Reorder Cards", onClick = {
                                     headerMenuOpen = false; onOpenReorderCards()
-                                }
+                                }, icon = MikaIcons.Reorder)
                             }
                             FinanceDockTab.Overview -> {
-                                MikaDropdownItem("Import Backup (Worthful / JSON / CSV)", icon = MikaIcons.Upload) {
+                                MikaDropdownItem("Import Backup (Worthful / JSON / CSV)", onClick = {
                                     headerMenuOpen = false; onImportBackup()
-                                }
-                                MikaDropdownItem("Refresh Live Prices", icon = MikaIcons.Refresh) {
+                                }, icon = MikaIcons.Upload)
+                                MikaDropdownItem("Refresh Live Prices", onClick = {
                                     headerMenuOpen = false; onRefreshPrices()
-                                }
+                                }, icon = MikaIcons.Refresh)
                                 MikaDropdownItem(
                                     label = if (hideBalances) "Show Balances" else "Hide Balances",
+                                    onClick = {
+                                        headerMenuOpen = false; onToggleHide()
+                                    },
                                     icon = if (hideBalances) MikaIcons.Eye else MikaIcons.EyeOff,
-                                ) {
-                                    headerMenuOpen = false; onToggleHide()
-                                }
+                                )
                                 MikaDropdownDivider()
-                                MikaDropdownItem("Finance Settings", icon = MikaIcons.Gear) {
+                                MikaDropdownItem("Finance Settings", onClick = {
                                     headerMenuOpen = false; onOpenSettings()
-                                }
+                                }, icon = MikaIcons.Gear)
                             }
                             FinanceDockTab.Assets -> {
                                 MikaDropdownItem(
                                     label = if (showPortfolioOnly) "Show All Assets & Cash" else "Focus Portfolio Only",
+                                    onClick = {
+                                        headerMenuOpen = false; onTogglePortfolioFilter()
+                                    },
                                     icon = MikaIcons.TrendingUp,
                                     selected = showPortfolioOnly,
-                                ) {
-                                    headerMenuOpen = false; onTogglePortfolioFilter()
-                                }
+                                )
                                 if (assetCategories.isNotEmpty()) {
                                     MikaDropdownDivider()
-                                    MikaDropdownItem("All Asset Groups", icon = MikaIcons.Layers, selected = assetGroupFilter == null) {
+                                    MikaDropdownItem("All Asset Groups", onClick = {
                                         headerMenuOpen = false; onSetAssetGroupFilter(null)
-                                    }
+                                    }, icon = MikaIcons.Layers, selected = assetGroupFilter == null)
                                     assetCategories.forEach { grp ->
-                                        MikaDropdownItem(grp, icon = MikaIcons.Tag, selected = assetGroupFilter == grp) {
+                                        MikaDropdownItem(grp, onClick = {
                                             headerMenuOpen = false; onSetAssetGroupFilter(grp)
-                                        }
+                                        }, icon = MikaIcons.Tag, selected = assetGroupFilter == grp)
                                     }
                                 }
                                 MikaDropdownDivider()
                                 AssetSortMode.entries.forEach { mode ->
-                                    MikaDropdownItem("Sort: ${mode.label}", icon = MikaIcons.SortArrows, selected = assetSortMode == mode) {
+                                    MikaDropdownItem("Sort: ${mode.label}", onClick = {
                                         headerMenuOpen = false; onSetAssetSortMode(mode)
-                                    }
+                                    }, icon = MikaIcons.SortArrows, selected = assetSortMode == mode)
                                 }
                                 MikaDropdownDivider()
-                                MikaDropdownItem("Refresh Live Prices", icon = MikaIcons.Refresh) {
+                                MikaDropdownItem("Refresh Live Prices", onClick = {
                                     headerMenuOpen = false; onRefreshPrices()
-                                }
+                                }, icon = MikaIcons.Refresh)
                             }
                             else -> Unit
                         }
@@ -1193,36 +1196,36 @@ private fun CardDetailView(
                         Icon(MikaIcons.More, contentDescription = null, tint = c.ink, modifier = Modifier.size(18.dp))
                     }
                     MikaDropdownMenu(expanded = menuOpen, onDismissRequest = { menuOpen = false }) {
-                        MikaDropdownItem("Card Details", icon = MikaIcons.Info) {
+                        MikaDropdownItem("Card Details", onClick = {
                             menuOpen = false
                             infoDialog = "Card: ${card.name}\nType: ${card.kind.name}\nBase: ${card.currencyCode}\nCurrencies: ${(listOf(card.currencyCode) + card.additionalCurrencies).distinct().joinToString(", ")}"
-                        }
-                        MikaDropdownItem("Balance Forecast", icon = MikaIcons.Spark) {
+                        }, icon = MikaIcons.Info)
+                        MikaDropdownItem("Balance Forecast", onClick = {
                             menuOpen = false
                             val ov = manager.computeOverview(year, monthZeroBased)
                             infoDialog = "Current balance: ${CurrencyCatalog.formatClean(card.balance, card.currencyCode, card.currencyCode, showBaseSymbol = true)}\nEnd-of-month forecast: ${CurrencyCatalog.formatClean(ov.balanceForecastBase, ov.baseCurrency, ov.baseCurrency, showBaseSymbol = true)}"
-                        }
-                        MikaDropdownItem("Add Currency", icon = MikaIcons.Globe) {
+                        }, icon = MikaIcons.Spark)
+                        MikaDropdownItem("Add Currency", onClick = {
                             menuOpen = false
                             showCurrencyPicker = true
-                        }
-                        MikaDropdownItem("Interest & Fees", icon = MikaIcons.Coins) {
+                        }, icon = MikaIcons.Globe)
+                        MikaDropdownItem("Interest & Fees", onClick = {
                             menuOpen = false
                             infoDialog = "Interest Rate: ${card.interestRatePct ?: 0.0}%\nAnnual Fee: ${CurrencyCatalog.formatClean(card.annualFee ?: 0.0, card.currencyCode, card.currencyCode, showBaseSymbol = true)}"
-                        }
-                        MikaDropdownItem("Import Statement (CSV)", icon = MikaIcons.Upload) {
+                        }, icon = MikaIcons.Coins)
+                        MikaDropdownItem("Import Statement (CSV)", onClick = {
                             menuOpen = false
                             onImportCsv()
-                        }
+                        }, icon = MikaIcons.Upload)
                         MikaDropdownDivider()
-                        MikaDropdownItem("Edit Card", icon = MikaIcons.Edit) {
+                        MikaDropdownItem("Edit Card", onClick = {
                             menuOpen = false
                             onEditCard()
-                        }
-                        MikaDropdownItem("Delete Card", icon = MikaIcons.Trash, destructive = true) {
+                        }, icon = MikaIcons.Edit)
+                        MikaDropdownItem("Delete Card", onClick = {
                             menuOpen = false
                             onDeleteCard()
-                        }
+                        }, icon = MikaIcons.Trash, tint = c.bad)
                     }
                 }
             }

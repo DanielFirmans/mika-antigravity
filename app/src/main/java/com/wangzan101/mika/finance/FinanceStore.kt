@@ -34,7 +34,7 @@ class FinanceStore(
         var next = loaded
         var changed = false
         if (next.transactions.isEmpty() && next.cards.isNotEmpty() &&
-            next.cards.all { it.id in LEGACY_DEFAULT_STARTER_CARD_IDS && it.balance == 0.0 && it.customImagePath.isBlank() }
+            next.cards.all { it.id in LEGACY_DEFAULT_STARTER_CARD_IDS && it.balance == 0.0 && it.customImagePath.isNullOrBlank() }
         ) {
             next = next.copy(cards = emptyList())
             changed = true
