@@ -424,13 +424,7 @@ class MainActivity : ComponentActivity() {
         // 主人亲手打开 Mika:清掉「系统里被主动停止」的记录,按已有授权重新排上来电待命的周期检查
         CallStandbyRecoveryJob.onOwnerOpenedApp(application as MikaApp)
         monitor.start()
-        // 每次打开都悄悄查一次新版本(两分钟内连着打开的只查一次),失败不吭声
-        val app = application as MikaApp
-        val check = app.updates.autoCheckInBackground()
-        updateWatch = lifecycleScope.launch {
-            check.join()
-            app.automaticUpdates.watch(app.updates.state)
-        }
+        // In-app updater disabled by user preference (releases are installed manually from GitHub).
         // 电脑连接开着、服务却不在(被系统停过、从后台没能起来):界面在前台时补起来
         (application as MikaApp).mcp.ensureRunning()
         // 远程渠道的保活服务同理:Android 12+ 后台拉不起来,回到前台一并补上
@@ -1140,7 +1134,7 @@ private fun MikaRoot(
                 onStopOrDispose { app.chat.pageShown(false) }
             }
             Box(Modifier.fillMaxSize()) {
-                    val readyRelease = readyUpdate?.takeIf { autoUpdate && it.apkUrl == updateState.update?.apkUrl }
+                    val readyRelease: com.wangzan101.mika.about.ReleaseInfo? = null
                     val updateBackdrop = if (readyRelease != null) rememberGlassBackdrop() else null
                     Box(Modifier.fillMaxSize().glassSource(updateBackdrop)) {
                         if (route == Route.Personal) PersonalAgentScreen(
@@ -1549,7 +1543,7 @@ private fun MikaRoot(
                 onSettings = { openFromSidebar(Route.Settings) },
                 onScreens = { openFromSidebar(Route.Screens) },
                 onAbout = { openFromSidebar(Route.About) },
-                updateAvailable = AboutCopy.drawerDot(updateState),
+                updateAvailable = false,
                 reopen = nav.reopenDrawer,
                 onReopened = nav::drawerReopened,
                 onRegularChat = nav::reset,

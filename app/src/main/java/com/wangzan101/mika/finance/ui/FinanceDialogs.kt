@@ -744,7 +744,6 @@ internal fun CardEditorSheet(
                             if (existing == null && bankText.isBlank() && productText.isBlank()) {
                                 bankText = spec.title
                                 kind = spec.defaultKind
-                                currency = spec.defaultCurrency
                             }
                             showDesignGallery = false
                         },

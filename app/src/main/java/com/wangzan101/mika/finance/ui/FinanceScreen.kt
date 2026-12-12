@@ -12,6 +12,7 @@ import androidx.compose.foundation.clickable
 import androidx.compose.foundation.gestures.detectHorizontalDragGestures
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.IntrinsicSize
 import androidx.compose.foundation.layout.Row
@@ -844,21 +845,23 @@ private fun FinanceTopBar(
             horizontalArrangement = Arrangement.spacedBy(8.dp),
         ) {
             MonthSelectorPill(monthLabel = monthLabel, onPrev = { onStepMonth(-1) }, onNext = { onStepMonth(+1) })
-            Box(
-                modifier = Modifier
-                    .size(34.dp)
-                    .clip(CircleShape)
-                    .background(c.surface)
-                    .border(0.75.dp, c.hair, CircleShape)
-                    .clickable(onClick = onToggleHide),
-                contentAlignment = Alignment.Center,
-            ) {
-                Icon(
-                    imageVector = if (hideBalances) MikaIcons.EyeOff else MikaIcons.Eye,
-                    contentDescription = null,
-                    tint = c.ink2,
-                    modifier = Modifier.size(16.dp),
-                )
+            if (activeTab != FinanceDockTab.Wallet) {
+                Box(
+                    modifier = Modifier
+                        .size(34.dp)
+                        .clip(CircleShape)
+                        .background(c.surface)
+                        .border(0.75.dp, c.hair, CircleShape)
+                        .clickable(onClick = onToggleHide),
+                    contentAlignment = Alignment.Center,
+                ) {
+                    Icon(
+                        imageVector = if (hideBalances) MikaIcons.EyeOff else MikaIcons.Eye,
+                        contentDescription = null,
+                        tint = c.ink2,
+                        modifier = Modifier.size(16.dp),
+                    )
+                }
             }
         }
     }
@@ -994,9 +997,8 @@ private fun WalletTabContent(
             PendingReviewsCard(manager = manager, state = state, hide = hide)
         }
 
-        // Apple-Wallet style overlapping card stack (or clean empty state)
-        val overlapDp = 150.dp
-        val fullCardHeightDp = 220.dp
+        // Apple-Wallet / Worthful style overlapping card stack (1.586:1 landscape proportions)
+        val overlapDp = 68.dp
         if (state.cards.isEmpty()) {
             Column(
                 modifier = Modifier
@@ -1018,13 +1020,39 @@ private fun WalletTabContent(
             }
         } else if (groupByType) {
             displayCards.groupBy { it.kind }.forEach { (k, groupCards) ->
-                Text(k.name, style = MikaType.Label, color = c.ink3, modifier = Modifier.padding(horizontal = 4.dp, vertical = 2.dp))
-                Box(
-                    modifier = Modifier
-                        .fillMaxWidth()
-                        .height(fullCardHeightDp + overlapDp * (groupCards.size - 1)),
+                Row(
+                    modifier = Modifier.fillMaxWidth().padding(horizontal = 4.dp, vertical = 2.dp),
+                    horizontalArrangement = Arrangement.SpaceBetween,
+                    verticalAlignment = Alignment.CenterVertically,
                 ) {
-                    groupCards.forEachIndexed { idx, card ->
+                    Text(k.name, style = MikaType.Label, color = c.ink)
+                    Text("${groupCards.size} cards", style = MikaType.Caption, color = c.ink3)
+                }
+                BoxWithConstraints(modifier = Modifier.fillMaxWidth()) {
+                    val cardHeightDp = maxWidth / 1.586f
+                    val stackHeightDp = cardHeightDp + overlapDp * (groupCards.size - 1).coerceAtLeast(0)
+                    Box(modifier = Modifier.fillMaxWidth().height(stackHeightDp)) {
+                        groupCards.forEachIndexed { idx, card ->
+                            WalletCardGraphic(
+                                card = card,
+                                hideBalances = hide,
+                                showTopRightBalancePill = true,
+                                baseCurrency = state.baseCurrency,
+                                modifier = Modifier
+                                    .fillMaxWidth()
+                                    .offset(y = overlapDp * idx)
+                                    .mikaPressClickable(clipShape = RoundedCornerShape(18.dp)) { onOpenCard(card) },
+                            )
+                        }
+                    }
+                }
+            }
+        } else if (displayCards.isNotEmpty()) {
+            BoxWithConstraints(modifier = Modifier.fillMaxWidth()) {
+                val cardHeightDp = maxWidth / 1.586f
+                val stackHeightDp = cardHeightDp + overlapDp * (displayCards.size - 1).coerceAtLeast(0)
+                Box(modifier = Modifier.fillMaxWidth().height(stackHeightDp)) {
+                    displayCards.forEachIndexed { idx, card ->
                         WalletCardGraphic(
                             card = card,
                             hideBalances = hide,
@@ -1036,25 +1064,6 @@ private fun WalletTabContent(
                                 .mikaPressClickable(clipShape = RoundedCornerShape(18.dp)) { onOpenCard(card) },
                         )
                     }
-                }
-            }
-        } else if (displayCards.isNotEmpty()) {
-            Box(
-                modifier = Modifier
-                    .fillMaxWidth()
-                    .height(fullCardHeightDp + overlapDp * (displayCards.size - 1)),
-            ) {
-                displayCards.forEachIndexed { idx, card ->
-                    WalletCardGraphic(
-                        card = card,
-                        hideBalances = hide,
-                        showTopRightBalancePill = true,
-                        baseCurrency = state.baseCurrency,
-                        modifier = Modifier
-                            .fillMaxWidth()
-                            .offset(y = overlapDp * idx)
-                            .mikaPressClickable(clipShape = RoundedCornerShape(18.dp)) { onOpenCard(card) },
-                    )
                 }
             }
         }

@@ -120,52 +120,14 @@ fun AboutScreen(
     PageScaffold(AboutCopy.TITLE, onBack) {
         Hero(versionName, build, beta)
 
-        GroupCard {
-            val v = AboutCopy.checkValue(update)
-            ListRow(
-                MikaIcons.Refresh, AboutCopy.CHECK, if (update.hasUpdate) AboutCopy.CHECK_SUB_NEW else AboutCopy.CHECK_SUB, first = true,
-                onClick = {
-                    if (update.hasUpdate) sheet = AboutSheet.Update
-                    else if (update.status != CheckStatus.Checking) {
-                        waitingRound = update.manualRounds
-                        onCheck()
-                    }
-                },
-            ) {
-                TrailingValue(v)
-                RowChevron()
-            }
-            ListRow(
-                MikaIcons.Refresh,
-                stringResource(R.string.about_auto_update),
-                note = stringResource(R.string.about_auto_update_detail),
-            ) {
-                MikaSwitch(autoUpdate, onAutoUpdate, Modifier.testTag("auto-update-switch"))
-            }
-            ListRow(
-                MikaIcons.Link,
-                stringResource(R.string.about_mirror_download),
-                note = stringResource(R.string.about_mirror_download_detail),
-            ) {
-                MikaSwitch(mirrorEnabled, onMirrorEnabled, Modifier.testTag("mirror-download-switch"))
-            }
-            ListRow(
-                MikaIcons.Shield,
-                stringResource(R.string.about_mirror_sources),
-                onClick = onOpenMirrors,
-            ) {
-                RowValue(stringResource(R.string.about_mirrors_count, mirrorCount))
-                RowChevron()
-            }
-            ListRow(MikaIcons.Lines, AboutCopy.CHANGELOG, onClick = { sheet = AboutSheet.Changelog }) { RowChevron() }
-        }
         val latestCrash = remember(context) {
             (context.applicationContext as? Application)?.let { app ->
                 runCatching { CrashGuard.records(app).list().firstOrNull() }.getOrNull()
             }
         }
         GroupCard {
-            ListRow(MikaIcons.Code, AboutCopy.REPO, first = true, onClick = { onOpenUrl(MikaLinks.REPO) }) { RowChevron() }
+            ListRow(MikaIcons.Lines, AboutCopy.CHANGELOG, first = true, onClick = { onOpenUrl(MikaLinks.RELEASES) }) { RowChevron() }
+            ListRow(MikaIcons.Code, AboutCopy.REPO, onClick = { onOpenUrl(MikaLinks.REPO) }) { RowChevron() }
             ListRow(MikaIcons.Book, AboutCopy.GUIDE, onClick = { onOpenUrl(MikaLinks.README) }) { RowChevron() }
             ListRow(
                 MikaIcons.Bug,

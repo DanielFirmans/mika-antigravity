@@ -562,18 +562,21 @@ internal fun HighTierCardArtCanvas(
             )
             drawPatternLayer(spec)
             if (!compactThumb) {
+                val chipW = size.width * 0.142f
+                val chipH = chipW * 0.76f
+                val chipTop = size.height * 0.42f
                 drawEmvChip(
                     gold = spec.chipGold,
                     left = size.width * 0.085f,
-                    top = size.height * 0.41f,
-                    width = size.width * 0.145f,
-                    height = size.height * 0.19f,
+                    top = chipTop,
+                    width = chipW,
+                    height = chipH,
                 )
                 drawContactlessWaves(
                     color = spec.textColor.copy(alpha = 0.42f),
                     cx = size.width * 0.265f,
-                    cy = size.height * 0.505f,
-                    baseR = size.height * 0.045f,
+                    cy = chipTop + chipH * 0.5f,
+                    baseR = chipH * 0.24f,
                 )
             }
         }

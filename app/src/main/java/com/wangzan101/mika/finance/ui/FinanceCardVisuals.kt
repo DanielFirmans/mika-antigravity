@@ -8,6 +8,7 @@ import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.aspectRatio
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
@@ -76,6 +77,8 @@ internal fun WalletCardGraphic(
 
     Box(
         modifier = modifier
+            .fillMaxWidth()
+            .aspectRatio(1.586f)
             .clip(shape)
             .border(1.dp, Color.White.copy(alpha = 0.14f), shape),
     ) {
