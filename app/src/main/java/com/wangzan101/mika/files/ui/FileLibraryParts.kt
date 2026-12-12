@@ -148,11 +148,11 @@ internal fun LibraryFilterPill(
             expanded = expanded,
             onDismissRequest = onDismiss,
             offset = DpOffset(0.dp, 6.dp),
-            shape = MikaShapes.Card,
+            shape = MikaDropdownShape,
             containerColor = c.surface,
             tonalElevation = 0.dp,
-            shadowElevation = 10.dp,
-            border = BorderStroke(0.5.dp, c.edge),
+            shadowElevation = 12.dp,
+            border = BorderStroke(0.9.dp, c.hair),
         ) {
             Column(Modifier.padding(6.dp).widthIn(min = 200.dp, max = 280.dp), content = content)
         }
@@ -163,20 +163,23 @@ internal fun LibraryFilterPill(
 @Composable
 internal fun FilterMenuItem(label: String, selected: Boolean, onClick: () -> Unit) {
     val c = MikaTheme.colors
-    Row(
-        Modifier.fillMaxWidth().clip(MikaShapes.Chip)
-            .background(if (selected) c.accentSoft else Color.Transparent)
-            .selectable(selected = selected, role = Role.RadioButton, onClick = onClick)
-            .padding(horizontal = 12.dp, vertical = 10.dp),
-        verticalAlignment = Alignment.CenterVertically,
-        horizontalArrangement = Arrangement.spacedBy(8.dp),
-    ) {
-        Text(
-            label, Modifier.weight(1f), style = MikaType.Body,
-            color = if (selected) c.accent else c.ink, maxLines = 1, overflow = TextOverflow.Ellipsis,
-        )
-        if (selected) Icon(MikaIcons.Check, null, Modifier.size(16.dp), tint = c.accent)
-        else Spacer(Modifier.size(16.dp))
+    Column(Modifier.fillMaxWidth()) {
+        Row(
+            Modifier.fillMaxWidth().clip(MikaShapes.Chip)
+                .background(if (selected) c.accentSoft else Color.Transparent)
+                .selectable(selected = selected, role = Role.RadioButton, onClick = onClick)
+                .padding(horizontal = 12.dp, vertical = 10.dp),
+            verticalAlignment = Alignment.CenterVertically,
+            horizontalArrangement = Arrangement.spacedBy(8.dp),
+        ) {
+            Text(
+                label, Modifier.weight(1f), style = MikaType.Body,
+                color = if (selected) c.accent else c.ink, maxLines = 1, overflow = TextOverflow.Ellipsis,
+            )
+            if (selected) Icon(MikaIcons.Check, null, Modifier.size(16.dp), tint = c.accent)
+            else Spacer(Modifier.size(16.dp))
+        }
+        HorizontalDivider(color = c.hair.copy(alpha = 0.45f), thickness = 0.5.dp, modifier = Modifier.padding(horizontal = 8.dp))
     }
 }
 

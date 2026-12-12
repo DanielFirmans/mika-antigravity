@@ -31,8 +31,8 @@ class DownloadAndDocToolTest {
             ),
         )
         val port = object : DownloadPort {
-            override suspend fun enqueue(url: String, fileName: String?, folderOverride: String?) =
-                DownloadEnqueueResult(ok = true, id = "dl_2", title = fileName ?: "video.mp4", sourceKind = "TikTok HD", folderLabel = folderOverride ?: "Download/MikaDownloads")
+            override suspend fun enqueue(url: String, fileName: String?, folderOverride: String?, audioOnly: Boolean) =
+                DownloadEnqueueResult(ok = true, id = "dl_2", title = fileName ?: if (audioOnly) "audio.mp3" else "video.mp4", sourceKind = "TikTok HD", folderLabel = folderOverride ?: "Download/MikaDownloads")
             override fun list() = items.toList()
             override fun pause(id: String) = id == "dl_1"
             override suspend fun resume(id: String) = id == "dl_1"

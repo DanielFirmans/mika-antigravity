@@ -739,13 +739,13 @@ class FinanceManager(private val app: MikaApp) {
         val dest = File(dir, "$cardId.jpg")
         val rawBytes = context.contentResolver.openInputStream(uri)?.use { it.readBytes() } ?: return@runCatching null
         val bmp = BitmapFactory.decodeByteArray(rawBytes, 0, rawBytes.size) ?: return@runCatching null
-        val maxW = 900
+        val maxW = 1600
         val scaled = if (bmp.width > maxW) {
             val h = (bmp.height * (maxW.toFloat() / bmp.width)).toInt().coerceAtLeast(1)
             Bitmap.createScaledBitmap(bmp, maxW, h, true).also { if (it !== bmp) bmp.recycle() }
         } else bmp
         FileOutputStream(dest).use { out ->
-            scaled.compress(Bitmap.CompressFormat.JPEG, 92, out)
+            scaled.compress(Bitmap.CompressFormat.JPEG, 96, out)
         }
         scaled.recycle()
         dest.absolutePath
@@ -817,31 +817,29 @@ class FinanceManager(private val app: MikaApp) {
         store.update { cur -> cur.copy(pendingReviews = cur.pendingReviews.filterNot { it.id == reviewId }) }
     }
 
-    fun importCsvStatement(csvText: String, cardId: String): Int {
-        var count = 0
-        val lines = csvText.lineSequence().map { it.trim() }.filter { it.isNotEmpty() }.toList()
-        for (line in lines) {
-            if (line.startsWith("date", ignoreCase = true) || line.startsWith("tanggal", ignoreCase = true)) continue
-            val cols = line.split(',', ';').map { it.trim().trim('"') }
-            if (cols.size < 2) continue
-            val amtRaw = cols.firstNotNullOfOrNull { c ->
-                FinanceCalculator.parseSmartNumber(c, allowSmallDecimals = false)
-            } ?: continue
-            val note = cols.firstOrNull { c -> c.any { it.isLetter() } && c.length >= 2 } ?: "CSV Import"
-            val txType = if (amtRaw < 0.0) TxType.Charge else TxType.Payment
-            logTransaction(
-                type = txType,
-                amount = abs(amtRaw),
-                currencyCode = store.current().cards.firstOrNull { it.id == cardId }?.currencyCode ?: "IDR",
-                cardId = cardId,
-                merchantOrNote = note,
-                category = cols.getOrNull(3)?.takeIf { it.isNotBlank() } ?: "Jajan",
-                source = TxSource.CsvImport,
+    fun importBackup(
+        rawText: String,
+        replaceExisting: Boolean = false,
+        targetCardIdForCsv: String? = null,
+    ): FinanceImportResult {
+        var result = FinanceImportResult("unknown", 0, 0, 0, 0, 0)
+        store.update { cur ->
+            val out = FinanceBackupImporter.parseAndMerge(
+                rawText = rawText,
+                existing = cur,
+                replaceExisting = replaceExisting,
+                targetCardIdForCsv = targetCardIdForCsv,
             )
-            count++
+            result = out.result
+            out.nextState
         }
-        return count
+        return result
     }
+
+    fun exportJsonBackup(): String = FinanceBackupImporter.exportMikaJson(store.current())
+
+    fun importCsvStatement(csvText: String, cardId: String): Int =
+        importBackup(rawText = csvText, replaceExisting = false, targetCardIdForCsv = cardId).transactionsAdded
 
     fun exportCsv(): String = buildString {
         appendLine("id,date,type,amount,currency,cardId,toCardId,merchant,category,pending,reimbursed,adminFee,source")

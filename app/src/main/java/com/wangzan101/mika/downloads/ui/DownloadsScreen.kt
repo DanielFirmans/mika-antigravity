@@ -8,7 +8,6 @@ import android.provider.DocumentsContract
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.foundation.background
-import androidx.compose.foundation.clickable
 import androidx.compose.foundation.horizontalScroll
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
@@ -61,6 +60,7 @@ import com.wangzan101.mika.ui.components.MikaSwitch
 import com.wangzan101.mika.ui.components.PageScaffold
 import com.wangzan101.mika.ui.components.SegmentedControl
 import com.wangzan101.mika.ui.components.TileTone
+import com.wangzan101.mika.ui.components.mikaPressClickable
 import com.wangzan101.mika.ui.theme.MikaIcons
 import com.wangzan101.mika.ui.theme.MikaShapes
 import com.wangzan101.mika.ui.theme.MikaSpace
@@ -132,9 +132,8 @@ fun DownloadsScreen(onBack: () -> Unit) {
                     Row(
                         modifier = Modifier
                             .fillMaxWidth()
-                            .clip(MikaShapes.Chip)
+                            .mikaPressClickable(clipShape = MikaShapes.Chip) { urlInput = clip }
                             .background(MikaTheme.colors.accentSoft)
-                            .clickable { urlInput = clip }
                             .padding(horizontal = 12.dp, vertical = 10.dp),
                         verticalAlignment = Alignment.CenterVertically,
                         horizontalArrangement = Arrangement.spacedBy(8.dp),
@@ -459,7 +458,7 @@ private fun DownloadItemCard(
         Column(
             modifier = Modifier
                 .fillMaxWidth()
-                .clickable(onClick = onInspect)
+                .mikaPressClickable(clipShape = MikaShapes.Card, onClick = onInspect)
                 .padding(MikaSpace.S16),
             verticalArrangement = Arrangement.spacedBy(8.dp),
         ) {
@@ -645,8 +644,8 @@ private fun StatusBadge(status: DownloadStatus) {
 }
 
 private fun categoryIcon(cat: DownloadCategory): ImageVector = when (cat) {
-    DownloadCategory.Video -> MikaIcons.Play
-    DownloadCategory.Audio -> MikaIcons.Sound
+    DownloadCategory.Video -> MikaIcons.Film
+    DownloadCategory.Audio -> MikaIcons.Music
     DownloadCategory.Document -> MikaIcons.Doc
     DownloadCategory.App -> MikaIcons.Apps
     DownloadCategory.Archive -> MikaIcons.Archive

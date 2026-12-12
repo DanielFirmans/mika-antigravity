@@ -41,7 +41,9 @@ import com.wangzan101.mika.ui.components.MikaButton
 import com.wangzan101.mika.ui.components.PageScaffold
 import com.wangzan101.mika.ui.components.SegmentedControl
 import com.wangzan101.mika.ui.components.TileTone
+import com.wangzan101.mika.ui.components.mikaPressClickable
 import com.wangzan101.mika.ui.theme.MikaIcons
+import com.wangzan101.mika.ui.theme.MikaShapes
 import com.wangzan101.mika.ui.theme.MikaSpace
 import com.wangzan101.mika.ui.theme.MikaTheme
 import com.wangzan101.mika.ui.theme.MikaType
@@ -247,11 +249,14 @@ fun SnapActAndClipboardScreen(
                                     label = "AI",
                                     onClick = { onAskMika(entry.text) },
                                 )
-                                MikaButton(
-                                    text = "✕",
-                                    onClick = { clipMgr.deleteEntry(entry.id) },
-                                    kind = ButtonKind.Text,
-                                    size = ButtonSize.Small,
+                                Icon(
+                                    imageVector = MikaIcons.Trash,
+                                    contentDescription = stringResource(R.string.delete),
+                                    tint = MikaTheme.colors.bad,
+                                    modifier = Modifier
+                                        .size(20.dp)
+                                        .mikaPressClickable(clipShape = MikaShapes.Pill) { clipMgr.deleteEntry(entry.id) }
+                                        .padding(1.dp),
                                 )
                             }
                         }

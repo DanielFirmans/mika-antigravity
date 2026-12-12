@@ -1,12 +1,15 @@
 package com.wangzan101.mika.wave3
 
 import com.wangzan101.mika.finance.AssetKind
+import com.wangzan101.mika.finance.CardKind
 import com.wangzan101.mika.finance.CardSkinPreset
 import com.wangzan101.mika.finance.CurrencyCatalog
+import com.wangzan101.mika.finance.FinanceCategoryDef
 import com.wangzan101.mika.finance.FinanceStore
 import com.wangzan101.mika.finance.LotSide
 import com.wangzan101.mika.finance.PortfolioAsset
 import com.wangzan101.mika.finance.PortfolioLot
+import com.wangzan101.mika.finance.WalletCard
 import com.wangzan101.mika.toolkit.ClipKind
 import com.wangzan101.mika.toolkit.ClipboardEntry
 import com.wangzan101.mika.toolkit.SnapActEngine
@@ -29,24 +32,48 @@ class Wave3FeatureTest {
         assertEquals(15.0, CurrencyCatalog.convert(180_000.0, "IDR", "SGD", rates), 0.01)
     }
 
-    @Test fun financeStoreSeedsSixRealCardSkinsAndPersistsUpdates() {
+    @Test fun financeStoreStartsEmptyAndPersistsUserCardsAndCategories() {
         val dir = tmp.newFolder("finance-settings")
         val store = FinanceStore(dir) { 1_000L }
-        val cards = store.current().cards
-        assertEquals(6, cards.size)
-        val presets = cards.map { it.skinPreset }.toSet()
-        assertTrue(CardSkinPreset.UobBlue in presets)
-        assertTrue(CardSkinPreset.ChaseDebit in presets)
-        assertTrue(CardSkinPreset.DbsPlatinum in presets)
-        assertTrue(CardSkinPreset.SapphireReserve in presets)
-        assertTrue(CardSkinPreset.XpresiDebit in presets)
-        assertTrue(CardSkinPreset.BilibiliBoc in presets)
+        assertTrue(store.current().cards.isEmpty())
+        assertTrue(store.current().categories.isEmpty())
+        assertTrue(store.current().assetCategories.isEmpty())
+        assertTrue(store.current().categoryDefs.isEmpty())
 
+        store.upsertCard(
+            WalletCard(
+                id = "c1",
+                name = "BCA Solitaire",
+                kind = CardKind.Debit,
+                currencyCode = "IDR",
+                balance = 25_000_000.0,
+                skinPreset = CardSkinPreset.BcaSolitaire,
+            )
+        )
+        store.upsertCard(
+            WalletCard(
+                id = "c2",
+                name = "Amex Centurion",
+                kind = CardKind.Credit,
+                currencyCode = "USD",
+                balance = 0.0,
+                creditLimit = 10_000.0,
+                skinPreset = CardSkinPreset.CenturionBlack,
+            )
+        )
+        store.upsertCategoryDef(FinanceCategoryDef(name = "Kopi", iconKey = "Coffee", colorHex = 0xFF0A84FFL))
+        store.reorderCards(listOf("c2", "c1"))
         store.setMonthlyBudget(8_500_000.0)
         store.setBankNotifCapture(true)
+
         val reloaded = FinanceStore(dir) { 2_000L }
+        assertEquals(listOf("c2", "c1"), reloaded.current().cards.map { it.id })
+        assertEquals(listOf("Kopi"), reloaded.current().categories)
+        assertEquals("Coffee", reloaded.current().categoryDefs.first().iconKey)
         assertEquals(8_500_000.0, reloaded.current().monthlyBudget, 0.01)
         assertTrue(reloaded.current().bankNotifCaptureEnabled)
+        assertEquals("15,000", CurrencyCatalog.formatClean(15_000.0, "IDR", "IDR"))
+        assertEquals("US$ 120", CurrencyCatalog.formatClean(120.0, "USD", "IDR"))
     }
 
     @Test fun portfolioAssetCalculatesDcaCostBasisAndUnrealizedPnL() {

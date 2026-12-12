@@ -44,6 +44,8 @@ import com.wangzan101.mika.finance.CurrencyCatalog
 import com.wangzan101.mika.finance.FinanceOverviewSummary
 import com.wangzan101.mika.finance.FinancePersistedState
 import com.wangzan101.mika.finance.PortfolioAsset
+import com.wangzan101.mika.ui.components.FinanceNumType
+import com.wangzan101.mika.ui.components.mikaPressClickable
 import com.wangzan101.mika.ui.theme.MikaIcons
 import com.wangzan101.mika.ui.theme.MikaShapes
 import com.wangzan101.mika.ui.theme.MikaTheme
@@ -79,8 +81,8 @@ internal fun FinanceAssetsTab(
     val hide = state.hideBalances
     val rates = state.fxRatesToIdr
     val base = overview.baseCurrency
-    fun fmt(v: Double) = if (hide) "••••" else CurrencyCatalog.format(v, base)
-    fun fmtNum(v: Double) = if (hide) "••••" else CurrencyCatalog.format(v, base, includeSymbol = false)
+    fun fmt(v: Double) = if (hide) "••••" else CurrencyCatalog.formatClean(v, base, base)
+    fun fmtNum(v: Double) = if (hide) "••••" else CurrencyCatalog.formatClean(v, base, base)
 
     val cashTotal = overview.totalCashBalanceBase.coerceAtLeast(0.0)
     val portTotal = overview.totalPortfolioValueBase.coerceAtLeast(0.0)
@@ -127,14 +129,14 @@ internal fun FinanceAssetsTab(
 
             Text(
                 text = fmt(if (showPortfolioOnly) portTotal else overview.totalNetWorthBase),
-                style = MikaType.Display.copy(fontSize = 32.sp, fontWeight = FontWeight.Bold),
+                style = FinanceNumType.Hero,
                 color = c.ink,
             )
 
             val deltaCol = if (overview.previousMonthDeltaBase >= 0.0) c.ok else c.bad
             Text(
-                text = "vs prev ${CurrencyCatalog.format(overview.previousMonthDeltaBase, base, includeSymbol = false, signed = true)} (${String.format(Locale.US, "%+.1f%%", overview.previousMonthDeltaPct)})",
-                style = MikaType.Caption,
+                text = "vs prev ${CurrencyCatalog.formatClean(overview.previousMonthDeltaBase, base, base, signed = true)} (${String.format(Locale.US, "%+.1f%%", overview.previousMonthDeltaPct)})",
+                style = FinanceNumType.Caption,
                 color = deltaCol,
             )
 
@@ -315,16 +317,22 @@ internal fun FinanceAssetsTab(
             }
         } else {
             // Back to Assets Overview pill
-            Text(
-                text = "← ${stringResource(R.string.finance_assets_all_groups)}",
-                style = MikaType.Label,
-                color = c.accent,
+            Row(
                 modifier = Modifier
+                    .mikaPressClickable(clipShape = MikaShapes.Pill) { onSetShowPortfolioOnly(false) }
                     .clip(MikaShapes.Pill)
                     .background(c.accentSoft)
-                    .clickable { onSetShowPortfolioOnly(false) }
                     .padding(horizontal = 12.dp, vertical = 6.dp),
-            )
+                verticalAlignment = Alignment.CenterVertically,
+                horizontalArrangement = Arrangement.spacedBy(5.dp),
+            ) {
+                Icon(MikaIcons.Back, contentDescription = null, tint = c.accent, modifier = Modifier.size(13.dp))
+                Text(
+                    text = stringResource(R.string.finance_assets_all_groups),
+                    style = MikaType.Label,
+                    color = c.accent,
+                )
+            }
         }
 
         // Featured Asset Detail Card + Swipe-to-Edit/Delete Holdings List
@@ -551,11 +559,11 @@ internal fun SwipeableAssetRow(
                     maxLines = 1,
                     overflow = TextOverflow.Ellipsis,
                 )
-                val avgStr = CurrencyCatalog.format(CurrencyCatalog.convert(asset.avgBuyPriceIdr(rates), "IDR", baseCurrency, rates), baseCurrency)
+                val avgStr = CurrencyCatalog.formatClean(CurrencyCatalog.convert(asset.avgBuyPriceIdr(rates), "IDR", baseCurrency, rates), baseCurrency, baseCurrency)
                 val qtyStr = String.format(Locale.US, "%.6f", qty).trimEnd('0').trimEnd('.')
                 Text(
                     text = if (hideBalances) "••••" else "Qty: $qtyStr • Avg: $avgStr",
-                    style = MikaType.Caption,
+                    style = FinanceNumType.Caption,
                     color = c.ink3,
                     maxLines = 1,
                     overflow = TextOverflow.Ellipsis,
@@ -563,14 +571,14 @@ internal fun SwipeableAssetRow(
             }
             Column(horizontalAlignment = Alignment.End, verticalArrangement = Arrangement.spacedBy(2.dp)) {
                 Text(
-                    text = if (hideBalances) "••••" else CurrencyCatalog.format(valBase, baseCurrency),
-                    style = MikaType.BodyStrong,
+                    text = if (hideBalances) "••••" else CurrencyCatalog.formatClean(valBase, baseCurrency, baseCurrency),
+                    style = FinanceNumType.Body,
                     color = c.ink,
                 )
                 if (costBase > 0.0) {
                     Text(
-                        text = if (hideBalances) "••••" else "${CurrencyCatalog.format(pnlBase, baseCurrency, signed = true)} (${String.format(Locale.US, "%+.1f%%", pnlPct)})",
-                        style = MikaType.Micro,
+                        text = if (hideBalances) "••••" else "${CurrencyCatalog.formatClean(pnlBase, baseCurrency, baseCurrency, signed = true)} (${String.format(Locale.US, "%+.1f%%", pnlPct)})",
+                        style = FinanceNumType.Badge,
                         color = if (pos) c.ok else c.bad,
                     )
                 }

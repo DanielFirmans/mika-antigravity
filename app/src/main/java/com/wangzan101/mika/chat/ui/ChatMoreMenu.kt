@@ -16,14 +16,14 @@ import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.itemsIndexed
 import androidx.compose.foundation.shape.CircleShape
-import androidx.compose.material3.DropdownMenu
-import androidx.compose.material3.DropdownMenuItem
 import androidx.compose.material3.ExperimentalMaterial3Api
-import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Icon
 import androidx.compose.material3.ModalBottomSheet
 import androidx.compose.material3.Text
 import androidx.compose.material3.rememberModalBottomSheetState
+import com.wangzan101.mika.ui.components.MikaDropdownDivider
+import com.wangzan101.mika.ui.components.MikaDropdownItem
+import com.wangzan101.mika.ui.components.MikaDropdownMenu
 import com.wangzan101.mika.chat.GhostMode
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
@@ -73,13 +73,12 @@ internal fun ChatMoreMenu(
                 Icon(MikaIcons.More, label, Modifier.size(MikaSize.Icon), tint = c.ink)
             }
         }
-        // 圆角跟着顶栏那几块按钮走(TopBarShape,14dp),不再用卡片那档 16dp
-        DropdownMenu(open, { open = false }, shape = TopBarShape) {
-            MenuRow(R.string.chat_new, MikaIcons.New, "chat-menu-new") { open = false; onNew() }
-            MenuRow(R.string.voicecall_records, MikaIcons.Clock, "chat-menu-records") { open = false; onRecords() }
-            MenuRow(R.string.chat_menu_tasks, MikaIcons.ListChecks, "chat-menu-tasks") { open = false; onTasks() }
-            MenuRow(R.string.voicecall_settings, MikaIcons.Handset, "chat-menu-call-settings") { open = false; onCallSettings() }
-            onExport?.let { export -> MenuRow(R.string.export_conversation, MikaIcons.Share, "chat-menu-export") { open = false; export() } }
+        MikaDropdownMenu(open, { open = false }, minWidth = 200.dp) {
+            MikaDropdownItem(stringResource(R.string.chat_new), { open = false; onNew() }, icon = MikaIcons.New, modifier = Modifier.testTag("chat-menu-new"))
+            MikaDropdownItem(stringResource(R.string.voicecall_records), { open = false; onRecords() }, icon = MikaIcons.Clock, modifier = Modifier.testTag("chat-menu-records"))
+            MikaDropdownItem(stringResource(R.string.chat_menu_tasks), { open = false; onTasks() }, icon = MikaIcons.ListChecks, modifier = Modifier.testTag("chat-menu-tasks"))
+            MikaDropdownItem(stringResource(R.string.voicecall_settings), { open = false; onCallSettings() }, icon = MikaIcons.Handset, showDividerBelow = onExport != null, modifier = Modifier.testTag("chat-menu-call-settings"))
+            onExport?.let { export -> MikaDropdownItem(stringResource(R.string.export_conversation), { open = false; export() }, icon = MikaIcons.Share, showDividerBelow = false, modifier = Modifier.testTag("chat-menu-export")) }
         }
     }
 }
@@ -137,36 +136,32 @@ internal fun GhostModeTopBarButton(
             badge = active,
             tint = if (active) c.accent else c.ink,
         ) { open = true }
-        DropdownMenu(open, { open = false }, shape = TopBarShape) {
-            DropdownMenuItem(
-                text = {
-                    Column {
-                        Text(stringResource(R.string.ghost_mode_with_memory), style = MikaType.BodyStrong, color = if (mode == GhostMode.WithMemory) c.accent else c.ink)
-                        Text(stringResource(R.string.ghost_mode_with_memory_desc), style = MikaType.Hint, color = c.ink3)
-                    }
-                },
-                leadingIcon = { Icon(MikaIcons.Eye, null, Modifier.size(18.dp), tint = if (mode == GhostMode.WithMemory) c.accent else c.ink2) },
-                trailingIcon = if (mode == GhostMode.WithMemory) ({ Icon(MikaIcons.Check, null, Modifier.size(16.dp), tint = c.accent) }) else null,
+        MikaDropdownMenu(open, { open = false }, minWidth = 236.dp) {
+            MikaDropdownItem(
+                label = stringResource(R.string.ghost_mode_with_memory),
+                subtitle = stringResource(R.string.ghost_mode_with_memory_desc),
+                icon = MikaIcons.Eye,
+                selected = mode == GhostMode.WithMemory,
+                showDividerBelow = true,
                 onClick = { open = false; onSelectMode(GhostMode.WithMemory) },
                 modifier = Modifier.testTag("ghost-opt-memory"),
             )
-            DropdownMenuItem(
-                text = {
-                    Column {
-                        Text(stringResource(R.string.ghost_mode_pure), style = MikaType.BodyStrong, color = if (mode == GhostMode.Pure) c.accent else c.ink)
-                        Text(stringResource(R.string.ghost_mode_pure_desc), style = MikaType.Hint, color = c.ink3)
-                    }
-                },
-                leadingIcon = { Icon(MikaIcons.EyeOff, null, Modifier.size(18.dp), tint = if (mode == GhostMode.Pure) c.accent else c.ink2) },
-                trailingIcon = if (mode == GhostMode.Pure) ({ Icon(MikaIcons.Check, null, Modifier.size(16.dp), tint = c.accent) }) else null,
+            MikaDropdownItem(
+                label = stringResource(R.string.ghost_mode_pure),
+                subtitle = stringResource(R.string.ghost_mode_pure_desc),
+                icon = MikaIcons.EyeOff,
+                selected = mode == GhostMode.Pure,
+                showDividerBelow = active,
                 onClick = { open = false; onSelectMode(GhostMode.Pure) },
                 modifier = Modifier.testTag("ghost-opt-pure"),
             )
             if (active) {
-                HorizontalDivider(color = c.hair.copy(alpha = 0.5f))
-                DropdownMenuItem(
-                    text = { Text(stringResource(R.string.ghost_exit), color = c.bad) },
-                    leadingIcon = { Icon(MikaIcons.Close, null, Modifier.size(18.dp), tint = c.bad) },
+                MikaDropdownDivider()
+                MikaDropdownItem(
+                    label = stringResource(R.string.ghost_exit),
+                    icon = MikaIcons.Close,
+                    tint = c.bad,
+                    showDividerBelow = false,
                     onClick = { open = false; onExit() },
                     modifier = Modifier.testTag("ghost-opt-exit"),
                 )
@@ -239,15 +234,7 @@ internal fun GhostModeBannerPill(
     }
 }
 
-@Composable
-private fun MenuRow(text: Int, icon: androidx.compose.ui.graphics.vector.ImageVector, tag: String, onClick: () -> Unit) {
-    DropdownMenuItem(
-        text = { Text(stringResource(text)) },
-        leadingIcon = { Icon(icon, null, Modifier.size(18.dp)) },
-        onClick = onClick,
-        modifier = Modifier.testTag(tag),
-    )
-}
+// Menu items rendered by MikaDropdownItem above.
 
 /** 前台在这个对话里派过的一件事:[goal] 是交给后台的原话,[view] 是它此刻还在前台名单上时的样子。 */
 internal data class DeskTaskItem(val taskId: String, val goal: String, val view: DeskTaskView?)

@@ -234,10 +234,17 @@ internal suspend fun TaskRun.assembleTools(a: RunAssembly, m: RunModels, ph: Run
         scheduleAdmin = if (allowed.scheduleAdmin && !isGhost) LocalScheduleAdmin(service) else null,
         reminders = if (allowed.schedule && !isGhost) com.wangzan101.mika.reminders.AppReminderPort((service.application as MikaApp).reminders) else null,
         downloads = if (!conditionCheck && !pureGhost) com.wangzan101.mika.downloads.AppDownloadPort((service.application as MikaApp).downloads) else null,
-        finance = if (!conditionCheck && !pureGhost) com.wangzan101.mika.finance.AppFinancePort((service.application as MikaApp).finance) else null,
+        finance = if (!conditionCheck && !pureGhost) com.wangzan101.mika.finance.AppFinancePort(
+            manager = (service.application as MikaApp).finance,
+            workspaceFileReader = { path ->
+                val f = sandbox.hostPath(workspaceKey.wire, path, forWrite = false)
+                if (f != null && f.isFile && f.length() <= 5_000_000L) runCatching { f.readText() }.getOrNull() else null
+            },
+        ) else null,
         email = if (!conditionCheck && !pureGhost) com.wangzan101.mika.toolkit.AppEmailPort((service.application as MikaApp).email) else null,
         quickControl = if (!conditionCheck) com.wangzan101.mika.toolkit.AppQuickControlPort((service.application as MikaApp).deviceControl) else null,
         habits = if (!conditionCheck && !pureGhost) com.wangzan101.mika.habits.AppHabitPort((service.application as MikaApp).habits) else null,
+        toolkit = if (!conditionCheck && !pureGhost) com.wangzan101.mika.toolkit.AppToolkitPort(service.application as MikaApp) else null,
         childHost = childRunner,
         // 用户要求时写下或改写个人技能(和自学收下的放在同一处,设置里立刻能看到);Ghost 模式禁写个人技能
         personalSkills = if (isGhost) null else memoryRuntime.skills(),

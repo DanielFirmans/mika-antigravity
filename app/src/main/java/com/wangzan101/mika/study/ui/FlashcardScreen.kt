@@ -5,7 +5,6 @@ import android.widget.Toast
 import androidx.activity.compose.BackHandler
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts
-import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
@@ -13,6 +12,8 @@ import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.size
+import androidx.compose.material3.Icon
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.collectAsState
@@ -42,7 +43,9 @@ import com.wangzan101.mika.ui.components.ListRow
 import com.wangzan101.mika.ui.components.MikaButton
 import com.wangzan101.mika.ui.components.PageScaffold
 import com.wangzan101.mika.ui.components.TileTone
+import com.wangzan101.mika.ui.components.mikaPressClickable
 import com.wangzan101.mika.ui.theme.MikaIcons
+import com.wangzan101.mika.ui.theme.MikaShapes
 import com.wangzan101.mika.ui.theme.MikaSpace
 import com.wangzan101.mika.ui.theme.MikaTheme
 import com.wangzan101.mika.ui.theme.MikaType
@@ -106,11 +109,14 @@ fun FlashcardScreen(onBack: () -> Unit) {
                         ) {
                             Row(horizontalArrangement = Arrangement.spacedBy(6.dp), verticalAlignment = Alignment.CenterVertically) {
                                 ToolkitPillChip(label = "+ Card", onClick = { addCardDeck = deck })
-                                MikaButton(
-                                    text = "✕",
-                                    onClick = { manager.store.deleteDeck(deck.id) },
-                                    kind = ButtonKind.Text,
-                                    size = ButtonSize.Small,
+                                Icon(
+                                    imageVector = MikaIcons.Trash,
+                                    contentDescription = stringResource(R.string.delete),
+                                    tint = c.bad,
+                                    modifier = Modifier
+                                        .size(20.dp)
+                                        .mikaPressClickable(clipShape = MikaShapes.Pill) { manager.store.deleteDeck(deck.id) }
+                                        .padding(1.dp),
                                 )
                             }
                         }
@@ -139,7 +145,7 @@ fun FlashcardScreen(onBack: () -> Unit) {
                     Column(
                         modifier = Modifier
                             .fillMaxWidth()
-                            .clickable { flipped = !flipped }
+                            .mikaPressClickable(clipShape = MikaShapes.Card) { flipped = !flipped }
                             .padding(24.dp),
                         horizontalAlignment = Alignment.CenterHorizontally,
                         verticalArrangement = Arrangement.spacedBy(12.dp),

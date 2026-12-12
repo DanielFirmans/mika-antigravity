@@ -2,7 +2,12 @@ package com.wangzan101.mika.core.general
 
 /** Host bridge for Mika's Prism-inspired multi-connection universal download manager. */
 interface DownloadPort {
-    suspend fun enqueue(url: String, fileName: String? = null, folderOverride: String? = null): DownloadEnqueueResult
+    suspend fun enqueue(
+        url: String,
+        fileName: String? = null,
+        folderOverride: String? = null,
+        audioOnly: Boolean = false,
+    ): DownloadEnqueueResult
     fun list(): List<DownloadTaskSummary>
     fun pause(id: String): Boolean
     suspend fun resume(id: String): Boolean

@@ -130,8 +130,14 @@ object CapsuleLauncher {
         return listOfNotNull(status) + results + four + ArcItem.Hide
     }
 
+    private val SCREEN_TOKEN_RX = Regex("""\[\[screen:[^\]]+\]\]\s*""")
+
     /** 任务目标压成一行当入口上的标题;空白为 null。 */
-    fun oneLineTitle(goal: String): String? = goal.replace(Regex("\\s+"), " ").trim().takeIf { it.isNotEmpty() }
+    fun oneLineTitle(goal: String): String? = goal
+        .replace(SCREEN_TOKEN_RX, "")
+        .replace(Regex("\\s+"), " ")
+        .trim()
+        .takeIf { it.isNotEmpty() }
 
     /**
      * 四格此刻实际是什么(和 [slots] 一样长):换进来的常用任务已经删了的那格,换成第一个还不在四格里的默认入口([DEFAULT]),

@@ -5,6 +5,8 @@ import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.ExperimentalLayoutApi
+import androidx.compose.foundation.layout.FlowRow
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxWidth
@@ -12,6 +14,7 @@ import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.shape.CircleShape
+import androidx.compose.material3.Icon
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.collectAsState
@@ -44,6 +47,7 @@ import com.wangzan101.mika.ui.components.MikaSwitch
 import com.wangzan101.mika.ui.components.PageScaffold
 import com.wangzan101.mika.ui.components.SegmentedControl
 import com.wangzan101.mika.ui.components.TileTone
+import com.wangzan101.mika.ui.components.mikaPressClickable
 import com.wangzan101.mika.ui.theme.MikaIcons
 import com.wangzan101.mika.ui.theme.MikaSpace
 import com.wangzan101.mika.ui.theme.MikaTheme
@@ -51,6 +55,7 @@ import com.wangzan101.mika.ui.theme.MikaType
 import kotlinx.coroutines.launch
 import java.time.LocalDate
 
+@OptIn(ExperimentalLayoutApi::class)
 @Composable
 fun HabitsScreen(onBack: () -> Unit) {
     val context = LocalContext.current
@@ -112,11 +117,14 @@ fun HabitsScreen(onBack: () -> Unit) {
                                         selected = doneToday,
                                         onClick = { manager.store.setCheckin(habit.id, today, !doneToday) },
                                     )
-                                    MikaButton(
-                                        text = "✕",
-                                        onClick = { manager.store.deleteHabit(habit.id) },
-                                        kind = ButtonKind.Text,
-                                        size = ButtonSize.Small,
+                                    Icon(
+                                        imageVector = MikaIcons.Trash,
+                                        contentDescription = stringResource(R.string.delete),
+                                        tint = c.bad,
+                                        modifier = Modifier
+                                            .size(20.dp)
+                                            .mikaPressClickable(clipShape = CircleShape) { manager.store.deleteHabit(habit.id) }
+                                            .padding(1.dp),
                                     )
                                 }
                             }
@@ -141,7 +149,11 @@ fun HabitsScreen(onBack: () -> Unit) {
             GroupLabel(stringResource(R.string.hb_journal_today))
             GroupCard {
                 Column(Modifier.fillMaxWidth().padding(14.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
-                    Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+                    FlowRow(
+                        modifier = Modifier.fillMaxWidth(),
+                        horizontalArrangement = Arrangement.spacedBy(8.dp),
+                        verticalArrangement = Arrangement.spacedBy(8.dp),
+                    ) {
                         listOf("Productive", "Calm", "Grateful", "Tired").forEach { m ->
                             ToolkitPillChip(label = m, selected = mood == m, onClick = { mood = m })
                         }

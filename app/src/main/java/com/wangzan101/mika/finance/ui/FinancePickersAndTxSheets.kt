@@ -1,13 +1,16 @@
 package com.wangzan101.mika.finance.ui
 
+import androidx.compose.foundation.ExperimentalFoundationApi
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
+import androidx.compose.foundation.combinedClickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.ExperimentalLayoutApi
 import androidx.compose.foundation.layout.FlowRow
+import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.WindowInsets
@@ -19,6 +22,9 @@ import androidx.compose.foundation.layout.navigationBarsPadding
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.widthIn
+import androidx.compose.foundation.lazy.grid.GridCells
+import androidx.compose.foundation.lazy.grid.LazyVerticalGrid
+import androidx.compose.foundation.lazy.grid.items
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
@@ -26,13 +32,15 @@ import androidx.compose.foundation.text.BasicTextField
 import androidx.compose.foundation.text.KeyboardActions
 import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.foundation.verticalScroll
-import androidx.compose.material3.DropdownMenu
-import androidx.compose.material3.DropdownMenuItem
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.Icon
 import androidx.compose.material3.ModalBottomSheet
+import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.material3.rememberModalBottomSheetState
+import androidx.compose.ui.graphics.vector.ImageVector
+import androidx.compose.ui.window.Dialog
+import androidx.compose.ui.window.DialogProperties
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableIntStateOf
@@ -61,6 +69,7 @@ import com.wangzan101.mika.R
 import com.wangzan101.mika.finance.CurrencyCatalog
 import com.wangzan101.mika.finance.CurrencySpec
 import com.wangzan101.mika.finance.FinanceCalculator
+import com.wangzan101.mika.finance.FinanceCategoryDef
 import com.wangzan101.mika.finance.FinanceManager
 import com.wangzan101.mika.finance.FinancePersistedState
 import com.wangzan101.mika.finance.FinanceTransaction
@@ -68,7 +77,11 @@ import com.wangzan101.mika.finance.RepeatFrequency
 import com.wangzan101.mika.finance.TxSource
 import com.wangzan101.mika.finance.TxType
 import com.wangzan101.mika.finance.WalletCard
+import com.wangzan101.mika.ui.components.MikaDropdownDivider
+import com.wangzan101.mika.ui.components.MikaDropdownItem
+import com.wangzan101.mika.ui.components.MikaDropdownMenu
 import com.wangzan101.mika.ui.components.MikaSwitch
+import com.wangzan101.mika.ui.components.mikaPressClickable
 import com.wangzan101.mika.ui.theme.MikaIcons
 import com.wangzan101.mika.ui.theme.MikaShapes
 import com.wangzan101.mika.ui.theme.MikaTheme
@@ -339,7 +352,7 @@ internal fun TransactionEditorSheet(
         )
     }
     var timestampMs by remember { mutableLongStateOf(existing?.timestampMs ?: System.currentTimeMillis()) }
-    var category by remember { mutableStateOf(existing?.category ?: state.categories.firstOrNull() ?: "Jajan") }
+    var category by remember { mutableStateOf(existing?.category ?: state.categories.firstOrNull().orEmpty()) }
     var isOnline by remember { mutableStateOf(existing?.isOnline ?: false) }
     var repeat by remember { mutableStateOf(existing?.repeat ?: RepeatFrequency.None) }
     var pending by remember { mutableStateOf(existing?.pending ?: false) }
@@ -358,8 +371,8 @@ internal fun TransactionEditorSheet(
     var showDateChips by remember { mutableStateOf(false) }
     var showRepeatMenu by remember { mutableStateOf(false) }
     var showCurrencySheet by remember { mutableStateOf(false) }
-    var addingCategory by remember { mutableStateOf(false) }
-    var newCategoryText by remember { mutableStateOf("") }
+    var showCategoryEditor by remember { mutableStateOf(false) }
+    var editingCategoryTarget by remember { mutableStateOf<FinanceCategoryDef?>(null) }
 
     val evaluatedAmount = FinanceCalculator.evaluateExpression(amountExpr) ?: 0.0
     val evaluatedFee = FinanceCalculator.evaluateExpression(adminFeeExpr) ?: 0.0
@@ -438,34 +451,46 @@ internal fun TransactionEditorSheet(
                 Box {
                     Row(
                         modifier = Modifier
+                            .mikaPressClickable(clipShape = MikaShapes.Pill) { showTypeMenu = true }
                             .clip(MikaShapes.Pill)
                             .background(c.fill)
                             .border(0.8.dp, c.hair, MikaShapes.Pill)
-                            .clickable { showTypeMenu = true }
                             .padding(horizontal = 14.dp, vertical = 7.dp),
                         verticalAlignment = Alignment.CenterVertically,
                         horizontalArrangement = Arrangement.spacedBy(6.dp),
                     ) {
+                        Icon(
+                            imageVector = if (txType == TxType.Charge) MikaIcons.Up else MikaIcons.Down,
+                            contentDescription = null,
+                            tint = if (txType == TxType.Charge) c.bad else c.ok,
+                            modifier = Modifier.size(14.dp),
+                        )
                         Text(
-                            text = if (txType == TxType.Charge) "↑ ${stringResource(R.string.finance_type_expense)}"
-                            else "↓ ${stringResource(R.string.finance_type_payment)}",
+                            text = if (txType == TxType.Charge) stringResource(R.string.finance_type_expense)
+                            else stringResource(R.string.finance_type_payment),
                             style = MikaType.Label,
                             color = c.ink,
                         )
-                        Text("⌄", style = MikaType.Caption, color = c.ink3)
+                        Icon(MikaIcons.ChevronDown, contentDescription = null, tint = c.ink3, modifier = Modifier.size(14.dp))
                     }
-                    DropdownMenu(expanded = showTypeMenu, onDismissRequest = { showTypeMenu = false }) {
-                        DropdownMenuItem(
-                            text = { Text("↑ ${stringResource(R.string.finance_type_expense)}") },
+                    MikaDropdownMenu(expanded = showTypeMenu, onDismissRequest = { showTypeMenu = false }) {
+                        MikaDropdownItem(
+                            label = stringResource(R.string.finance_type_expense),
+                            icon = MikaIcons.Up,
+                            selected = txType == TxType.Charge,
                             onClick = { txType = TxType.Charge; showTypeMenu = false },
                         )
-                        DropdownMenuItem(
-                            text = { Text("↓ ${stringResource(R.string.finance_type_payment)}") },
+                        MikaDropdownItem(
+                            label = stringResource(R.string.finance_type_payment),
+                            icon = MikaIcons.Down,
+                            selected = txType == TxType.Payment,
                             onClick = { txType = TxType.Payment; showTypeMenu = false },
                         )
                         if (existing == null && state.cards.size >= 2) {
-                            DropdownMenuItem(
-                                text = { Text("⇄ ${stringResource(R.string.finance_transfer_title)}") },
+                            MikaDropdownDivider()
+                            MikaDropdownItem(
+                                label = stringResource(R.string.finance_transfer_title),
+                                icon = MikaIcons.SwapVert,
                                 onClick = { showTypeMenu = false; onSwitchToTransfer() },
                             )
                         }
@@ -546,23 +571,23 @@ internal fun TransactionEditorSheet(
                 Box {
                     Row(
                         modifier = Modifier
+                            .mikaPressClickable(clipShape = MikaShapes.Pill) { showCardDropdown = true }
                             .clip(MikaShapes.Pill)
                             .background(c.fill)
                             .border(0.8.dp, c.hair, MikaShapes.Pill)
-                            .clickable { showCardDropdown = true }
                             .padding(horizontal = 12.dp, vertical = 7.dp),
                         verticalAlignment = Alignment.CenterVertically,
                         horizontalArrangement = Arrangement.spacedBy(8.dp),
                     ) {
                         selectedCard?.let { WalletCardThumb(it) }
                         Text(selectedCard?.name ?: "Select Card", style = MikaType.Label, color = c.ink)
-                        Text("⌄", style = MikaType.Caption, color = c.ink3)
+                        Icon(MikaIcons.ChevronDown, contentDescription = null, tint = c.ink3, modifier = Modifier.size(14.dp))
                     }
 
-                    DropdownMenu(
+                    MikaDropdownMenu(
                         expanded = showCardDropdown,
                         onDismissRequest = { showCardDropdown = false },
-                        modifier = Modifier.widthIn(min = 240.dp),
+                        minWidth = 240.dp,
                     ) {
                         Text(
                             "Wallet",
@@ -570,29 +595,13 @@ internal fun TransactionEditorSheet(
                             color = c.ink3,
                             modifier = Modifier.padding(horizontal = 14.dp, vertical = 6.dp),
                         )
+                        MikaDropdownDivider()
                         state.cards.forEach { card ->
-                            DropdownMenuItem(
-                                text = {
-                                    Row(
-                                        verticalAlignment = Alignment.CenterVertically,
-                                        horizontalArrangement = Arrangement.spacedBy(10.dp),
-                                        modifier = Modifier.fillMaxWidth(),
-                                    ) {
-                                        if (card.id == selectedCardId) {
-                                            Icon(MikaIcons.Check, contentDescription = null, tint = c.accent, modifier = Modifier.size(16.dp))
-                                        } else {
-                                            WalletCardThumb(card)
-                                        }
-                                        Column(modifier = Modifier.weight(1f)) {
-                                            Text(card.name, style = MikaType.BodyStrong, color = c.ink, maxLines = 1)
-                                            Text(
-                                                "Balance ${CurrencyCatalog.format(card.balance, card.currencyCode, includeSymbol = false)}",
-                                                style = MikaType.Micro,
-                                                color = c.ink3,
-                                            )
-                                        }
-                                    }
-                                },
+                            MikaDropdownItem(
+                                label = card.name,
+                                subtitle = CurrencyCatalog.formatClean(card.balance, card.currencyCode, state.baseCurrency),
+                                icon = MikaIcons.CreditCard,
+                                selected = card.id == selectedCardId,
                                 onClick = {
                                     selectedCardId = card.id
                                     if (existing == null) currencyCode = card.currencyCode
@@ -615,21 +624,23 @@ internal fun TransactionEditorSheet(
                         horizontalArrangement = Arrangement.spacedBy(6.dp),
                     ) {
                         Icon(MikaIcons.Calendar, contentDescription = null, tint = c.ink2, modifier = Modifier.size(14.dp))
-                        Text("$dateLabel ⌄", style = MikaType.Caption, color = c.ink)
+                        Text(dateLabel, style = MikaType.Caption, color = c.ink)
+                        Icon(MikaIcons.ChevronDown, contentDescription = null, tint = c.ink3, modifier = Modifier.size(13.dp))
                     }
 
                     val curSpec = CurrencyCatalog.spec(currencyCode)
                     Row(
                         modifier = Modifier
+                            .mikaPressClickable(clipShape = MikaShapes.Pill) { showCurrencySheet = true }
                             .clip(MikaShapes.Pill)
                             .background(c.fill)
                             .border(0.8.dp, c.hair, MikaShapes.Pill)
-                            .clickable { showCurrencySheet = true }
                             .padding(horizontal = 12.dp, vertical = 7.dp),
                         verticalAlignment = Alignment.CenterVertically,
                         horizontalArrangement = Arrangement.spacedBy(5.dp),
                     ) {
-                        Text("${curSpec.symbol.trim()} ${curSpec.code} ⌄", style = MikaType.Caption, color = c.ink)
+                        Text("${curSpec.symbol.trim()} ${curSpec.code}", style = MikaType.Caption, color = c.ink)
+                        Icon(MikaIcons.ChevronDown, contentDescription = null, tint = c.ink3, modifier = Modifier.size(13.dp))
                     }
                 }
 
@@ -645,6 +656,7 @@ internal fun TransactionEditorSheet(
                     }
                 }
 
+                @OptIn(ExperimentalFoundationApi::class)
                 FlowRow(
                     horizontalArrangement = Arrangement.spacedBy(6.dp, Alignment.CenterHorizontally),
                     verticalArrangement = Arrangement.spacedBy(6.dp),
@@ -653,57 +665,69 @@ internal fun TransactionEditorSheet(
                     state.categories.forEach { cat ->
                         val on = category == cat
                         val vis = categoryVisual(cat)
+                        val existingDef = state.categoryDefs.firstOrNull { it.name.equals(cat, ignoreCase = true) }
                         Row(
                             modifier = Modifier
                                 .clip(MikaShapes.Pill)
-                                .background(if (on) c.okSoft else c.fill)
-                                .border(1.dp, if (on) c.ok else c.hair, MikaShapes.Pill)
-                                .clickable { category = cat }
+                                .background(if (on) vis.container else c.fill)
+                                .border(1.dp, if (on) vis.tint else c.hair, MikaShapes.Pill)
+                                .combinedClickable(
+                                    onClick = { category = cat },
+                                    onLongClick = {
+                                        editingCategoryTarget = existingDef ?: FinanceCategoryDef(cat, "Tag", 0xFF34C759L)
+                                        showCategoryEditor = true
+                                    },
+                                )
                                 .padding(horizontal = 12.dp, vertical = 6.dp),
                             verticalAlignment = Alignment.CenterVertically,
                             horizontalArrangement = Arrangement.spacedBy(5.dp),
                         ) {
-                            CategoryMiniIcon(cat, tintOverride = if (on) c.ok else vis.tint)
+                            CategoryMiniIcon(cat, tintOverride = vis.tint)
                             Text(
                                 text = cat,
                                 style = MikaType.Caption.copy(fontWeight = if (on) FontWeight.SemiBold else FontWeight.Normal),
-                                color = if (on) c.ok else c.ink2,
+                                color = if (on) c.ink else c.ink2,
                             )
+                            if (on) {
+                                Icon(
+                                    MikaIcons.Edit,
+                                    contentDescription = null,
+                                    tint = c.ink3,
+                                    modifier = Modifier
+                                        .size(12.dp)
+                                        .clickable {
+                                            editingCategoryTarget = existingDef ?: FinanceCategoryDef(cat, "Tag", 0xFF34C759L)
+                                            showCategoryEditor = true
+                                        },
+                                )
+                            }
                         }
                     }
                     DashedPillButton(stringResource(R.string.finance_add_category)) {
-                        addingCategory = !addingCategory
+                        editingCategoryTarget = null
+                        showCategoryEditor = true
                     }
                 }
 
-                if (addingCategory) {
-                    Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp), verticalAlignment = Alignment.CenterVertically) {
-                        FinanceInputField(
-                            value = newCategoryText,
-                            onValueChange = { newCategoryText = it },
-                            hint = stringResource(R.string.finance_new_category_hint),
-                            onFocused = { editingTarget = -1 },
-                            modifier = Modifier.weight(1f),
-                        )
-                        Text(
-                            "OK",
-                            style = MikaType.Label,
-                            color = c.onAccent,
-                            modifier = Modifier
-                                .clip(MikaShapes.Pill)
-                                .background(c.accent)
-                                .clickable {
-                                    val clean = newCategoryText.trim()
-                                    if (clean.isNotEmpty()) {
-                                        manager.store.addCategory(clean)
-                                        category = clean
-                                        newCategoryText = ""
-                                        addingCategory = false
-                                    }
+                if (showCategoryEditor) {
+                    CategoryEditorDialog(
+                        initial = editingCategoryTarget,
+                        onSave = { def, oldName ->
+                            manager.store.upsertCategoryDef(def, oldName)
+                            category = def.name
+                            showCategoryEditor = false
+                        },
+                        onDelete = editingCategoryTarget?.let { target ->
+                            {
+                                manager.store.deleteCategory(target.name)
+                                if (category.equals(target.name, ignoreCase = true)) {
+                                    category = manager.store.current().categories.firstOrNull { !it.equals(target.name, ignoreCase = true) }.orEmpty()
                                 }
-                                .padding(horizontal = 14.dp, vertical = 10.dp),
-                        )
-                    }
+                                showCategoryEditor = false
+                            }
+                        },
+                        onDismiss = { showCategoryEditor = false },
+                    )
                 }
 
                 Row(horizontalArrangement = Arrangement.spacedBy(8.dp), verticalAlignment = Alignment.CenterVertically) {
@@ -719,21 +743,30 @@ internal fun TransactionEditorSheet(
                             .padding(horizontal = 12.dp, vertical = 6.dp),
                     )
                     Box {
-                        Text(
-                            text = if (repeat == RepeatFrequency.None) "Repeat ⌄" else "${repeat.name} ⌄",
-                            style = MikaType.Caption,
-                            color = if (repeat != RepeatFrequency.None) c.accent else c.ink2,
+                        Row(
                             modifier = Modifier
+                                .mikaPressClickable(clipShape = MikaShapes.Pill) { showRepeatMenu = true }
                                 .clip(MikaShapes.Pill)
                                 .background(if (repeat != RepeatFrequency.None) c.accentSoft else c.fill)
-                                .border(0.8.dp, c.hair, MikaShapes.Pill)
-                                .clickable { showRepeatMenu = true }
+                                .border(0.8.dp, if (repeat != RepeatFrequency.None) c.accent else c.hair, MikaShapes.Pill)
                                 .padding(horizontal = 12.dp, vertical = 6.dp),
-                        )
-                        DropdownMenu(expanded = showRepeatMenu, onDismissRequest = { showRepeatMenu = false }) {
+                            verticalAlignment = Alignment.CenterVertically,
+                            horizontalArrangement = Arrangement.spacedBy(5.dp),
+                        ) {
+                            Icon(MikaIcons.Repeat, contentDescription = null, tint = if (repeat != RepeatFrequency.None) c.accent else c.ink3, modifier = Modifier.size(13.dp))
+                            Text(
+                                text = if (repeat == RepeatFrequency.None) "Repeat" else repeat.name,
+                                style = MikaType.Caption,
+                                color = if (repeat != RepeatFrequency.None) c.accent else c.ink2,
+                            )
+                            Icon(MikaIcons.ChevronDown, contentDescription = null, tint = c.ink3, modifier = Modifier.size(13.dp))
+                        }
+                        MikaDropdownMenu(expanded = showRepeatMenu, onDismissRequest = { showRepeatMenu = false }) {
                             RepeatFrequency.entries.forEach { freq ->
-                                DropdownMenuItem(
-                                    text = { Text(if (freq == RepeatFrequency.None) stringResource(R.string.finance_repeat_none) else freq.name) },
+                                MikaDropdownItem(
+                                    label = if (freq == RepeatFrequency.None) stringResource(R.string.finance_repeat_none) else freq.name,
+                                    icon = if (freq == RepeatFrequency.None) null else MikaIcons.Repeat,
+                                    selected = repeat == freq,
                                     onClick = { repeat = freq; showRepeatMenu = false },
                                 )
                             }
@@ -931,20 +964,24 @@ internal fun TransferBalanceSheet(
                             Box {
                                 Row(
                                     modifier = Modifier
+                                        .mikaPressClickable(clipShape = MikaShapes.Pill) { showFromMenu = true }
                                         .clip(MikaShapes.Pill)
                                         .background(c.surface)
-                                        .clickable { showFromMenu = true }
                                         .padding(horizontal = 10.dp, vertical = 5.dp),
                                     verticalAlignment = Alignment.CenterVertically,
                                     horizontalArrangement = Arrangement.spacedBy(6.dp),
                                 ) {
                                     fromCard?.let { WalletCardThumb(it) }
-                                    Text("${fromCard?.name ?: "Select"} ⌄", style = MikaType.Caption, color = c.ink, maxLines = 1)
+                                    Text(fromCard?.name ?: "Select", style = MikaType.Caption, color = c.ink, maxLines = 1)
+                                    Icon(MikaIcons.ChevronDown, contentDescription = null, tint = c.ink3, modifier = Modifier.size(13.dp))
                                 }
-                                DropdownMenu(expanded = showFromMenu, onDismissRequest = { showFromMenu = false }) {
+                                MikaDropdownMenu(expanded = showFromMenu, onDismissRequest = { showFromMenu = false }) {
                                     state.cards.forEach { card ->
-                                        DropdownMenuItem(
-                                            text = { Text("${card.name} (${CurrencyCatalog.format(card.balance, card.currencyCode, includeSymbol = false)})") },
+                                        MikaDropdownItem(
+                                            label = card.name,
+                                            subtitle = CurrencyCatalog.formatClean(card.balance, card.currencyCode, state.baseCurrency),
+                                            icon = MikaIcons.CreditCard,
+                                            selected = card.id == fromId,
                                             onClick = {
                                                 fromId = card.id
                                                 if (toId == card.id) toId = state.cards.firstOrNull { it.id != card.id }?.id ?: card.id
@@ -979,20 +1016,24 @@ internal fun TransferBalanceSheet(
                             Box {
                                 Row(
                                     modifier = Modifier
+                                        .mikaPressClickable(clipShape = MikaShapes.Pill) { showToMenu = true }
                                         .clip(MikaShapes.Pill)
                                         .background(c.surface)
-                                        .clickable { showToMenu = true }
                                         .padding(horizontal = 10.dp, vertical = 5.dp),
                                     verticalAlignment = Alignment.CenterVertically,
                                     horizontalArrangement = Arrangement.spacedBy(6.dp),
                                 ) {
                                     toCard?.let { WalletCardThumb(it) }
-                                    Text("${toCard?.name ?: "Select"} ⌄", style = MikaType.Caption, color = c.ink, maxLines = 1)
+                                    Text(toCard?.name ?: "Select", style = MikaType.Caption, color = c.ink, maxLines = 1)
+                                    Icon(MikaIcons.ChevronDown, contentDescription = null, tint = c.ink3, modifier = Modifier.size(13.dp))
                                 }
-                                DropdownMenu(expanded = showToMenu, onDismissRequest = { showToMenu = false }) {
+                                MikaDropdownMenu(expanded = showToMenu, onDismissRequest = { showToMenu = false }) {
                                     state.cards.forEach { card ->
-                                        DropdownMenuItem(
-                                            text = { Text("${card.name} (${CurrencyCatalog.format(card.balance, card.currencyCode, includeSymbol = false)})") },
+                                        MikaDropdownItem(
+                                            label = card.name,
+                                            subtitle = CurrencyCatalog.formatClean(card.balance, card.currencyCode, state.baseCurrency),
+                                            icon = MikaIcons.CreditCard,
+                                            selected = card.id == toId,
                                             onClick = { toId = card.id; showToMenu = false },
                                         )
                                     }
@@ -1239,25 +1280,192 @@ internal fun CircleSheetIconButton(
 internal fun DashedPillButton(
     label: String,
     active: Boolean = false,
+    trailingIcon: ImageVector? = null,
     onClick: () -> Unit,
 ) {
     val c = MikaTheme.colors
-    Text(
-        text = label,
-        style = MikaType.Caption,
-        color = if (active) c.accent else c.ink2,
+    Row(
         modifier = Modifier
+            .mikaPressClickable(clipShape = MikaShapes.Pill, onClick = onClick)
             .clip(MikaShapes.Pill)
             .background(if (active) c.accentSoft else Color.Transparent)
             .border(1.dp, if (active) c.accent else c.hair, MikaShapes.Pill)
-            .clickable(onClick = onClick)
             .padding(horizontal = 12.dp, vertical = 6.dp),
-    )
+        verticalAlignment = Alignment.CenterVertically,
+        horizontalArrangement = Arrangement.spacedBy(4.dp),
+    ) {
+        Text(
+            text = label,
+            style = MikaType.Caption,
+            color = if (active) c.accent else c.ink2,
+        )
+        if (trailingIcon != null) {
+            Icon(
+                imageVector = trailingIcon,
+                contentDescription = null,
+                tint = if (active) c.accent else c.ink3,
+                modifier = Modifier.size(13.dp),
+            )
+        }
+    }
 }
 
 @Composable
 internal fun SheetHairline() {
     Box(modifier = Modifier.fillMaxWidth().height(0.6.dp).background(MikaTheme.colors.hair))
+}
+
+/** Category Studio modal dialog: create/rename category, choose from 20 vector icons + 10 colors, or delete. */
+@Composable
+internal fun CategoryEditorDialog(
+    initial: FinanceCategoryDef?,
+    onSave: (FinanceCategoryDef, previousName: String?) -> Unit,
+    onDelete: (() -> Unit)? = null,
+    onDismiss: () -> Unit,
+) {
+    val c = MikaTheme.colors
+    var name by remember(initial) { mutableStateOf(initial?.name.orEmpty()) }
+    var iconKey by remember(initial) { mutableStateOf(initial?.iconKey ?: "Tag") }
+    var colorHex by remember(initial) { mutableLongStateOf(initial?.colorHex ?: CATEGORY_COLOR_OPTIONS.first()) }
+    val selectedColor = Color((colorHex and 0xFFFFFFFFL).toInt())
+
+    Dialog(
+        onDismissRequest = onDismiss,
+        properties = DialogProperties(usePlatformDefaultWidth = false),
+    ) {
+        Surface(
+            modifier = Modifier
+                .fillMaxWidth()
+                .padding(horizontal = 18.dp),
+            shape = RoundedCornerShape(24.dp),
+            color = c.surface,
+            border = androidx.compose.foundation.BorderStroke(1.dp, c.hair),
+        ) {
+            Column(
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .padding(18.dp),
+                verticalArrangement = Arrangement.spacedBy(14.dp),
+            ) {
+                Row(
+                    modifier = Modifier.fillMaxWidth(),
+                    horizontalArrangement = Arrangement.SpaceBetween,
+                    verticalAlignment = Alignment.CenterVertically,
+                ) {
+                    CircleSheetIconButton(MikaIcons.Close, onClick = onDismiss)
+                    Text(
+                        text = if (initial == null) "New Category" else "Edit Category",
+                        style = MikaType.Title,
+                        color = c.ink,
+                    )
+                    CircleSheetIconButton(
+                        icon = MikaIcons.Check,
+                        highlighted = name.trim().isNotEmpty(),
+                        onClick = {
+                            val clean = name.trim()
+                            if (clean.isNotEmpty()) {
+                                onSave(FinanceCategoryDef(name = clean, iconKey = iconKey, colorHex = colorHex), initial?.name)
+                            }
+                        },
+                    )
+                }
+
+                Row(
+                    modifier = Modifier.fillMaxWidth(),
+                    verticalAlignment = Alignment.CenterVertically,
+                    horizontalArrangement = Arrangement.spacedBy(12.dp),
+                ) {
+                    Box(
+                        modifier = Modifier
+                            .size(44.dp)
+                            .clip(RoundedCornerShape(13.dp))
+                            .background(selectedColor.copy(alpha = 0.18f))
+                            .border(1.dp, selectedColor.copy(alpha = 0.5f), RoundedCornerShape(13.dp)),
+                        contentAlignment = Alignment.Center,
+                    ) {
+                        Icon(
+                            imageVector = categoryIconForKey(iconKey),
+                            contentDescription = null,
+                            tint = selectedColor,
+                            modifier = Modifier.size(22.dp),
+                        )
+                    }
+                    FinanceInputField(
+                        value = name,
+                        onValueChange = { name = it },
+                        hint = stringResource(R.string.finance_new_category_hint),
+                        modifier = Modifier.weight(1f),
+                    )
+                }
+
+                Text("Color", style = MikaType.Caption, color = c.ink3)
+                Row(
+                    modifier = Modifier.fillMaxWidth(),
+                    horizontalArrangement = Arrangement.SpaceBetween,
+                ) {
+                    CATEGORY_COLOR_OPTIONS.forEach { hex ->
+                        val col = Color((hex and 0xFFFFFFFFL).toInt())
+                        val chosen = colorHex == hex
+                        Box(
+                            modifier = Modifier
+                                .size(26.dp)
+                                .mikaPressClickable(clipShape = CircleShape) { colorHex = hex }
+                                .clip(CircleShape)
+                                .background(col)
+                                .border(
+                                    width = if (chosen) 2.2.dp else 0.8.dp,
+                                    color = if (chosen) c.ink else Color.Transparent,
+                                    shape = CircleShape,
+                                ),
+                        )
+                    }
+                }
+
+                Text("Icon", style = MikaType.Caption, color = c.ink3)
+                LazyVerticalGrid(
+                    columns = GridCells.Fixed(5),
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .heightIn(max = 200.dp),
+                    verticalArrangement = Arrangement.spacedBy(8.dp),
+                    horizontalArrangement = Arrangement.spacedBy(8.dp),
+                ) {
+                    items(CATEGORY_ICON_OPTIONS, key = { it.first }) { (key, vec) ->
+                        val chosen = iconKey == key
+                        Box(
+                            modifier = Modifier
+                                .height(42.dp)
+                                .mikaPressClickable(clipShape = RoundedCornerShape(12.dp)) { iconKey = key }
+                                .clip(RoundedCornerShape(12.dp))
+                                .background(if (chosen) selectedColor.copy(alpha = 0.2f) else c.fill)
+                                .border(
+                                    width = if (chosen) 1.2.dp else 0.8.dp,
+                                    color = if (chosen) selectedColor else c.hair,
+                                    shape = RoundedCornerShape(12.dp),
+                                ),
+                            contentAlignment = Alignment.Center,
+                        ) {
+                            Icon(vec, contentDescription = key, tint = if (chosen) selectedColor else c.ink2, modifier = Modifier.size(19.dp))
+                        }
+                    }
+                }
+
+                if (onDelete != null) {
+                    Box(
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .height(42.dp)
+                            .mikaPressClickable(clipShape = MikaShapes.Pill, onClick = onDelete)
+                            .clip(MikaShapes.Pill)
+                            .background(c.badSoft),
+                        contentAlignment = Alignment.Center,
+                    ) {
+                        Text(stringResource(R.string.delete), style = MikaType.BodyStrong, color = c.bad)
+                    }
+                }
+            }
+        }
+    }
 }
 
 internal fun formatRelativeDay(timestampMs: Long): String {

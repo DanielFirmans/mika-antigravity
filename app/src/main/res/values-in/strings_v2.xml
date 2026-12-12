@@ -390,6 +390,7 @@
     <string name="finance_merchant_hint">Merchant atau catatan</string>
     <string name="finance_money_in">Uang masuk</string>
     <string name="finance_new_category_hint">Nama kategori baru</string>
+    <string name="finance_no_cards_yet">Belum ada kartu atau dompet</string>
     <string name="finance_no_tx_yet">Belum ada transaksi</string>
     <string name="finance_online_chip">Online</string>
     <string name="finance_pending_sub">Tidak dihitung sebelum ditandai selesai.</string>
@@ -669,6 +670,7 @@
     <string name="tk_section_focus_habits">Fokus, Lokasi &amp; Habit</string>
     <string name="tk_section_study_safety">Belajar, Keamanan &amp; Utilitas</string>
     <string name="tool_habit_manage">Kelola habit &amp; jurnal</string>
+    <string name="tool_mika_toolkit">Jalankan fitur bawaan Mika</string>
     <string name="translate_mode_mlkit_desc">Mode kilat offline Google ML Kit (~0,3 detik, 0 kuota)</string>
     <string name="translate_mode_mlkit_short">Kilat (ML Kit Offline)</string>
     <string name="trig_short">Trigger</string>

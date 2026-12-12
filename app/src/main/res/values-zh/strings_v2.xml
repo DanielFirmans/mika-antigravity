@@ -390,6 +390,7 @@
     <string name="finance_merchant_hint">Merchant or note</string>
     <string name="finance_money_in">Money in</string>
     <string name="finance_new_category_hint">New category name</string>
+    <string name="finance_no_cards_yet">还没有卡片或钱包</string>
     <string name="finance_no_tx_yet">No transactions yet</string>
     <string name="finance_online_chip">Online</string>
     <string name="finance_pending_sub">Not counted until you mark it billed.</string>
@@ -669,6 +670,7 @@
     <string name="tk_section_focus_habits">专注、触发与习惯</string>
     <string name="tk_section_study_safety">学习、安全与高级工具</string>
     <string name="tool_habit_manage">管理习惯与日记</string>
+    <string name="tool_mika_toolkit">运行 Mika 内置工具箱</string>
     <string name="translate_mode_mlkit_desc">Google ML Kit 极速离线翻译</string>
     <string name="translate_mode_mlkit_short">极速离线 (ML Kit)</string>
     <string name="trig_short">场景触发</string>

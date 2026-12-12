@@ -390,6 +390,7 @@
     <string name="finance_merchant_hint">Merchant or note</string>
     <string name="finance_money_in">Money in</string>
     <string name="finance_new_category_hint">New category name</string>
+    <string name="finance_no_cards_yet">No cards or wallets yet</string>
     <string name="finance_no_tx_yet">No transactions yet</string>
     <string name="finance_online_chip">Online</string>
     <string name="finance_pending_sub">Not counted until you mark it billed.</string>
@@ -669,6 +670,7 @@
     <string name="tk_section_focus_habits">Focus, Triggers &amp; Habits</string>
     <string name="tk_section_study_safety">Study, Safety &amp; Utilities</string>
     <string name="tool_habit_manage">Manage habits &amp; journal</string>
+    <string name="tool_mika_toolkit">Run Mika built-in toolkit</string>
     <string name="translate_mode_mlkit_desc">Instant offline Google ML Kit (~0.3s, 0 quota)</string>
     <string name="translate_mode_mlkit_short">Kilat (ML Kit Offline)</string>
     <string name="trig_short">Triggers</string>

@@ -2,7 +2,6 @@ package com.wangzan101.mika.toolkit.ui
 
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
-import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.ColumnScope
@@ -23,6 +22,7 @@ import androidx.compose.ui.text.input.VisualTransformation
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.window.Dialog
 import androidx.compose.ui.window.DialogProperties
+import com.wangzan101.mika.ui.components.mikaPressClickable
 import com.wangzan101.mika.ui.theme.MikaShapes
 import com.wangzan101.mika.ui.theme.MikaTheme
 import com.wangzan101.mika.ui.theme.MikaType
@@ -103,10 +103,9 @@ internal fun ToolkitPillChip(
         style = MikaType.Caption.copy(fontWeight = if (selected) FontWeight.SemiBold else FontWeight.Normal),
         color = if (selected) c.accent else c.ink2,
         modifier = modifier
-            .clip(MikaShapes.Pill)
+            .mikaPressClickable(clipShape = MikaShapes.Pill, onClick = onClick)
             .background(if (selected) c.accentSoft else c.fill)
             .border(1.dp, if (selected) c.accent else c.hair, MikaShapes.Pill)
-            .clickable(onClick = onClick)
             .padding(horizontal = 11.dp, vertical = 6.dp),
     )
 }

@@ -3,7 +3,6 @@ package com.wangzan101.mika.deepwork.ui
 import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
-import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -26,6 +25,7 @@ import androidx.compose.ui.graphics.drawscope.Stroke
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
 import com.wangzan101.mika.MikaApp
 import com.wangzan101.mika.R
@@ -40,6 +40,7 @@ import com.wangzan101.mika.ui.components.MikaButton
 import com.wangzan101.mika.ui.components.MikaSwitch
 import com.wangzan101.mika.ui.components.PageScaffold
 import com.wangzan101.mika.ui.components.TileTone
+import com.wangzan101.mika.ui.components.mikaPressClickable
 import com.wangzan101.mika.ui.theme.MikaIcons
 import com.wangzan101.mika.ui.theme.MikaShapes
 import com.wangzan101.mika.ui.theme.MikaSpace
@@ -115,12 +116,12 @@ fun DeepWorkScreen(onBack: () -> Unit) {
                             text = preset.label,
                             style = MikaType.Caption.copy(fontWeight = if (selected) FontWeight.SemiBold else FontWeight.Normal),
                             color = if (selected) c.accent else c.ink2,
+                            textAlign = TextAlign.Center,
                             modifier = Modifier
                                 .weight(1f)
-                                .clip(MikaShapes.Chip)
+                                .mikaPressClickable(clipShape = MikaShapes.Chip) { manager.selectPreset(preset) }
                                 .background(if (selected) c.accentSoft else c.fill)
                                 .border(1.dp, if (selected) c.accent else c.hair, MikaShapes.Chip)
-                                .clickable { manager.selectPreset(preset) }
                                 .padding(vertical = 8.dp, horizontal = 6.dp),
                         )
                     }

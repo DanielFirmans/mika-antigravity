@@ -166,6 +166,7 @@ class ToolLabels(tools: () -> ToolIndex = ::knownTools, legacy: () -> LegacyName
             Verb.EmailRead to R.string.tool_email_read,
             Verb.QuickControl to R.string.tool_quick_control,
             Verb.HabitManage to R.string.tool_habit_manage,
+            Verb.MikaToolkit to R.string.tool_mika_toolkit,
             Verb.ProfileEdit to R.string.tool_profile_edit,
             Verb.DoEach to R.string.tool_do_each,
             Verb.HistoryRead to R.string.tool_history_read,

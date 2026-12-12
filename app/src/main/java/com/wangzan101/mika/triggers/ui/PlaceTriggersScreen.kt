@@ -11,6 +11,8 @@ import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.size
+import androidx.compose.material3.Icon
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.collectAsState
@@ -43,7 +45,9 @@ import com.wangzan101.mika.ui.components.MikaSwitch
 import com.wangzan101.mika.ui.components.PageScaffold
 import com.wangzan101.mika.ui.components.SegmentedControl
 import com.wangzan101.mika.ui.components.TileTone
+import com.wangzan101.mika.ui.components.mikaPressClickable
 import com.wangzan101.mika.ui.theme.MikaIcons
+import com.wangzan101.mika.ui.theme.MikaShapes
 import com.wangzan101.mika.ui.theme.MikaSpace
 import com.wangzan101.mika.ui.theme.MikaTheme
 import com.wangzan101.mika.ui.theme.MikaType
@@ -139,11 +143,14 @@ fun PlaceTriggersScreen(onBack: () -> Unit) {
                                 }
                             })
                             MikaSwitch(checked = rule.enabled, onCheckedChange = { manager.toggleRule(rule.id, it) })
-                            MikaButton(
-                                text = "✕",
-                                onClick = { manager.deleteRule(rule.id) },
-                                kind = ButtonKind.Text,
-                                size = ButtonSize.Small,
+                            Icon(
+                                imageVector = MikaIcons.Trash,
+                                contentDescription = stringResource(R.string.delete),
+                                tint = c.bad,
+                                modifier = Modifier
+                                    .size(20.dp)
+                                    .mikaPressClickable(clipShape = MikaShapes.Pill) { manager.deleteRule(rule.id) }
+                                    .padding(1.dp),
                             )
                         }
                     }

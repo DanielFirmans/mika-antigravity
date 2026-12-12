@@ -1,7 +1,8 @@
 package com.wangzan101.mika.toolkit.ui
 
 import android.widget.Toast
-import androidx.compose.foundation.clickable
+import com.wangzan101.mika.ui.components.mikaPressClickable
+import com.wangzan101.mika.ui.theme.MikaShapes
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
@@ -246,8 +247,9 @@ fun ToolkitHubScreen(
                                 contentDescription = stringResource(R.string.tk_delete),
                                 tint = c.bad,
                                 modifier = Modifier
-                                    .size(18.dp)
-                                    .clickable { routinesMgr.delete(rt.id) },
+                                    .size(20.dp)
+                                    .mikaPressClickable(clipShape = MikaShapes.Pill) { routinesMgr.delete(rt.id) }
+                                    .padding(1.dp),
                             )
                         }
                         MikaButton(
@@ -282,7 +284,7 @@ fun ToolkitHubScreen(
                 onClick = onOpenDeepWork,
             ) { RowChevron() }
             ListRow(
-                icon = MikaIcons.Route,
+                icon = MikaIcons.Wifi,
                 tone = TileTone.Ok,
                 title = stringResource(R.string.trig_title),
                 subtitle = stringResource(R.string.tk_mod_triggers_sub),
@@ -334,7 +336,7 @@ fun ToolkitHubScreen(
         GroupLabel(stringResource(R.string.tk_section_modules))
         GroupCard {
             ListRow(
-                icon = MikaIcons.Message,
+                icon = MikaIcons.Mail,
                 tone = TileTone.Accent,
                 title = stringResource(R.string.tk_mod_email),
                 subtitle = stringResource(R.string.tk_mod_email_sub),
@@ -349,7 +351,7 @@ fun ToolkitHubScreen(
                 onClick = onOpenSnapAct,
             ) { RowChevron() }
             ListRow(
-                icon = MikaIcons.Doc,
+                icon = MikaIcons.Scan,
                 tone = TileTone.Warn,
                 title = stringResource(R.string.tk_mod_scanner),
                 subtitle = stringResource(R.string.tk_mod_scanner_sub),

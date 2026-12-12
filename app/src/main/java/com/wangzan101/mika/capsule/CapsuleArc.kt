@@ -133,10 +133,13 @@ internal fun ArcContent(
         }
     }
     val tap = { item: ArcItem -> if (!shut) pick(item) }
-    val density = LocalDensity.current.density
+    val densityObj = LocalDensity.current
+    val density = densityObj.density
     // 和 [ArcLayout.spots] 同一个按钮半径
     val half = ceil(ArcLayout.BUTTON_DP * density / 2).toInt()
-    val pad = with(LocalDensity.current) { CapsuleShadowRoom.roundToPx() }
+    val pad = with(densityObj) { CapsuleShadowRoom.roundToPx() }
+    val maxLabelPillPx = with(densityObj) { 188.dp.roundToPx() }
+    val labelGapPx = with(densityObj) { LABEL_GAP.roundToPx() }
     val right = frame.side == DockSide.Right
     val close = CustomAccessibilityAction(CardCopy.COLLAPSE) { dismiss(); true }
     // 位置都是按屏幕算好的([ArcFrame.spots]、哪边是屏幕里):从右往左的语言下也不镜像,不然按钮和标签在一行里对调,
@@ -169,20 +172,26 @@ internal fun ArcContent(
             modifier = Modifier.testTag("capsule-arc")
                 .semantics { isTraversalGroup = true }
                 .pointerInput(Unit) { detectTapGestures { dismiss() } },
-        ) { measurables, _ ->
-            // 每个入口(按钮连标签)从按钮靠屏幕边的那一侧朝里排,最宽到 [ArcFrame.reach]
+        ) { measurables, constraints ->
+            // Clamp row and container width within WindowManager bounds so status/result pills never clip buttons offscreen.
+            val maxWindowW = if (constraints.hasBoundedWidth) constraints.maxWidth else frame.reach
             val rows = measurables.mapIndexed { i, m ->
                 val edge = frame.spots[i].x - half
-                m.measure(Constraints(maxWidth = (frame.reach - edge).coerceAtLeast(2 * half)))
+                val avail = (minOf(frame.reach, maxWindowW) - edge - pad).coerceAtLeast(2 * half)
+                val maxRowW = minOf(avail, 2 * half + labelGapPx + maxLabelPillPx).coerceAtLeast(2 * half)
+                m.measure(Constraints(maxWidth = maxRowW))
             }
             // 胶囊让开后留下的那块也在窗口里([ArcFrame.cover])
-            val width = maxOf(rows.indices.maxOf { frame.spots[it].x - half + rows[it].width } + pad, frame.cover.x)
+            val rawWidth = maxOf(rows.indices.maxOf { frame.spots[it].x - half + rows[it].width } + pad, frame.cover.x)
+            val width = rawWidth.coerceAtMost(maxWindowW)
             val height = maxOf(rows.indices.maxOf { frame.spots[it].y + rows[it].height / 2 } + pad, frame.cover.y)
             layout(width, height) {
                 rows.forEachIndexed { i, r ->
                     val s = frame.spots[i]
                     val edge = s.x - half
-                    r.place(if (right) width - edge - r.width else edge, s.y - r.height / 2)
+                    val rawX = if (right) width - edge - r.width else edge
+                    val clampedX = rawX.coerceIn(0, (width - r.width).coerceAtLeast(0))
+                    r.place(clampedX, (s.y - r.height / 2).coerceAtLeast(0))
                 }
             }
         }

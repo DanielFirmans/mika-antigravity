@@ -1,0 +1,1 @@
+Controls Mika's built-in toolkit: Deep Work focus timer, Smart Routines, Scam Shield, Flashcards, Place Triggers, Clipboard Guardian, Notification Digest, Screen Time summary, Live Screen Translator, Obsidian Vault, and Daily Briefing. Note: Private Biometric Vault is off-limits to AI tools; only open its lock screen with mika_open_screen(screen="vault") if asked.

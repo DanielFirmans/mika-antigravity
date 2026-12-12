@@ -1,7 +1,6 @@
 package com.wangzan101.mika.translator.ui
 
 import androidx.compose.foundation.background
-import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -50,6 +49,7 @@ import com.wangzan101.mika.ui.components.MikaSwitch
 import com.wangzan101.mika.ui.components.PageScaffold
 import com.wangzan101.mika.ui.components.SegmentedControl
 import com.wangzan101.mika.ui.components.TileTone
+import com.wangzan101.mika.ui.components.mikaPressClickable
 import com.wangzan101.mika.ui.theme.MikaIcons
 import com.wangzan101.mika.ui.theme.MikaShapes
 import com.wangzan101.mika.ui.theme.MikaSpace
@@ -133,9 +133,8 @@ fun ScreenTranslateScreen(onBack: () -> Unit) {
                             style = MikaType.Label,
                             color = if (selected) MikaTheme.colors.onAccent else MikaTheme.colors.ink,
                             modifier = Modifier
-                                .clip(MikaShapes.Pill)
+                                .mikaPressClickable(clipShape = MikaShapes.Pill) { manager.setDisplayMode(mode) }
                                 .background(if (selected) MikaTheme.colors.accent else MikaTheme.colors.fill)
-                                .clickable { manager.setDisplayMode(mode) }
                                 .padding(horizontal = 12.dp, vertical = 7.dp),
                         )
                     }
@@ -254,9 +253,8 @@ fun ScreenTranslateScreen(onBack: () -> Unit) {
                         style = MikaType.Label,
                         color = if (selected) MikaTheme.colors.onAccent else MikaTheme.colors.ink,
                         modifier = Modifier
-                            .clip(MikaShapes.Pill)
+                            .mikaPressClickable(clipShape = MikaShapes.Pill) { manager.store.setTargetLanguage(lang) }
                             .background(if (selected) MikaTheme.colors.accent else MikaTheme.colors.fill)
-                            .clickable { manager.store.setTargetLanguage(lang) }
                             .padding(horizontal = 12.dp, vertical = 7.dp),
                     )
                 }

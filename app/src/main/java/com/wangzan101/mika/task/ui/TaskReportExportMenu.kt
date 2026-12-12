@@ -15,11 +15,12 @@ import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.AlertDialog
-import androidx.compose.material3.DropdownMenu
-import androidx.compose.material3.DropdownMenuItem
-import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
+import com.wangzan101.mika.ui.components.MikaDropdownDivider
+import com.wangzan101.mika.ui.components.MikaDropdownItem
+import com.wangzan101.mika.ui.components.MikaDropdownMenu
+import com.wangzan101.mika.ui.theme.MikaIcons
 import androidx.compose.runtime.*
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
@@ -121,27 +122,49 @@ internal fun ReportExportMenu(runId: String, report: TaskReport?) {
     val txt = rememberLauncherForActivityResult(CreateDocument(TaskReportExport.Format.Text.mime)) { save(it, TaskReportExport.Format.Text) }
     Box {
         TextButton({ open = true }, enabled = report != null && !saving && !sharing) { Text(stringResource(R.string.report_export), style = MikaType.Caption) }
-        DropdownMenu(open, { open = false }) {
-            DropdownMenuItem(text = { Text(stringResource(R.string.report_copy_markdown)) }, onClick = {
-                open = false
-                report?.let { copy(TaskReportExport.markdown(it)) }
-            }, modifier = Modifier.testTag("report-copy-markdown"))
-            DropdownMenuItem(text = { Text(stringResource(R.string.report_copy_text)) }, onClick = {
-                open = false
-                report?.let { copy(TaskReportExport.text(it)) }
-            }, modifier = Modifier.testTag("report-copy-text"))
-            DropdownMenuItem(text = { Text(stringResource(R.string.report_share)) }, onClick = {
-                open = false
-                choosingShare = true
-            }, modifier = Modifier.testTag("report-share"))
-            HorizontalDivider()
-            listOf("Markdown (.md)", "Word (.docx)", "TXT (.txt)").forEachIndexed { index, label ->
-                DropdownMenuItem(text = { Text(label) }, onClick = {
+        MikaDropdownMenu(open, { open = false }, minWidth = 200.dp) {
+            MikaDropdownItem(
+                label = stringResource(R.string.report_copy_markdown),
+                icon = MikaIcons.Copy,
+                onClick = {
                     open = false
-                    val format = TaskReportExport.Format.entries[index]
-                    val name = "Mika-${runId}.${format.extension}"
-                    when (index) { 0 -> md.launch(name); 1 -> word.launch(name); else -> txt.launch(name) }
-                })
+                    report?.let { copy(TaskReportExport.markdown(it)) }
+                },
+                modifier = Modifier.testTag("report-copy-markdown"),
+            )
+            MikaDropdownItem(
+                label = stringResource(R.string.report_copy_text),
+                icon = MikaIcons.Doc,
+                onClick = {
+                    open = false
+                    report?.let { copy(TaskReportExport.text(it)) }
+                },
+                modifier = Modifier.testTag("report-copy-text"),
+            )
+            MikaDropdownItem(
+                label = stringResource(R.string.report_share),
+                icon = MikaIcons.Share,
+                showDividerBelow = false,
+                onClick = {
+                    open = false
+                    choosingShare = true
+                },
+                modifier = Modifier.testTag("report-share"),
+            )
+            MikaDropdownDivider()
+            val formats = listOf("Markdown (.md)", "Word (.docx)", "TXT (.txt)")
+            formats.forEachIndexed { index, label ->
+                MikaDropdownItem(
+                    label = label,
+                    icon = MikaIcons.Download,
+                    showDividerBelow = index < formats.lastIndex,
+                    onClick = {
+                        open = false
+                        val format = TaskReportExport.Format.entries[index]
+                        val name = "Mika-${runId}.${format.extension}"
+                        when (index) { 0 -> md.launch(name); 1 -> word.launch(name); else -> txt.launch(name) }
+                    },
+                )
             }
         }
     }

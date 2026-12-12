@@ -6,9 +6,14 @@ import com.wangzan101.mika.core.general.DownloadTaskSummary
 
 /** Bridges `:core` [ManageDownload] tool calls into [UniversalDownloadManager]. */
 class AppDownloadPort(private val manager: UniversalDownloadManager) : DownloadPort {
-    override suspend fun enqueue(url: String, fileName: String?, folderOverride: String?): DownloadEnqueueResult {
+    override suspend fun enqueue(
+        url: String,
+        fileName: String?,
+        folderOverride: String?,
+        audioOnly: Boolean,
+    ): DownloadEnqueueResult {
         return runCatching {
-            val item = manager.enqueue(url, preferredName = fileName, subfolder = folderOverride)
+            val item = manager.enqueue(url, preferredName = fileName, subfolder = folderOverride, audioOnly = audioOnly)
             DownloadEnqueueResult(
                 ok = true,
                 id = item.id,

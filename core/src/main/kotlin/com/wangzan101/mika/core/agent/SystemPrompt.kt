@@ -97,6 +97,7 @@ object SystemPrompt {
 internal object CoreSections : PromptSections {
     override fun sections(env: PromptEnv): List<String> = listOfNotNull(
         env.gate(SystemPrompt.read("groups")).takeIf { it.lines().size > 1 },
+        env.gate(SystemPrompt.read("mika-features")).takeIf { it.lines().size > 1 },
         SystemPrompt.read("channels").takeIf { env.screens >= 2 },
         SystemPrompt.read("handover").takeIf { env.openScreens >= 1 },
         SystemPrompt.read("inline-screen").takeIf { env.inlineScreen && env.openScreens >= 1 },

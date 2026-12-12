@@ -30,12 +30,14 @@ import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.verticalScroll
-import androidx.compose.material3.DropdownMenu
-import androidx.compose.material3.DropdownMenuItem
+import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.Icon
 import androidx.compose.material3.LinearProgressIndicator
+import androidx.compose.material3.ModalBottomSheet
 import androidx.compose.material3.Text
+import androidx.compose.material3.rememberModalBottomSheetState
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableFloatStateOf
@@ -44,6 +46,7 @@ import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.setValue
+import androidx.compose.animation.core.animateFloatAsState
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
@@ -58,6 +61,7 @@ import androidx.compose.ui.unit.IntOffset
 import androidx.compose.ui.unit.dp
 import com.wangzan101.mika.MikaApp
 import com.wangzan101.mika.R
+import com.wangzan101.mika.finance.CardKind
 import com.wangzan101.mika.finance.CurrencyCatalog
 import com.wangzan101.mika.finance.FinanceManager
 import com.wangzan101.mika.finance.FinanceOverviewSummary
@@ -70,10 +74,15 @@ import com.wangzan101.mika.finance.WalletCard
 import com.wangzan101.mika.finance.WishlistItem
 import com.wangzan101.mika.ui.components.ButtonKind
 import com.wangzan101.mika.ui.components.ButtonSize
+import com.wangzan101.mika.ui.components.FinanceNumType
 import com.wangzan101.mika.ui.components.GroupCard
 import com.wangzan101.mika.ui.components.GroupLabel
 import com.wangzan101.mika.ui.components.MikaButton
+import com.wangzan101.mika.ui.components.MikaDropdownDivider
+import com.wangzan101.mika.ui.components.MikaDropdownItem
+import com.wangzan101.mika.ui.components.MikaDropdownMenu
 import com.wangzan101.mika.ui.components.MikaSwitch
+import com.wangzan101.mika.ui.components.mikaPressClickable
 import com.wangzan101.mika.ui.theme.MikaIcons
 import com.wangzan101.mika.ui.theme.MikaShapes
 import com.wangzan101.mika.ui.theme.MikaSpace
@@ -86,6 +95,19 @@ import java.util.Calendar
 import java.util.Date
 import java.util.Locale
 import kotlin.math.roundToInt
+
+private enum class WalletSortMode(val label: String) {
+    Custom("Custom Order"),
+    BalanceHigh("Balance High"),
+    BalanceLow("Balance Low"),
+    Name("Name A–Z"),
+}
+
+private enum class AssetSortMode(val label: String) {
+    Value("Highest Value"),
+    PnlPct("PnL %"),
+    Name("Name A–Z"),
+}
 
 /** Main Smart Finance & Portfolio dashboard harmonized with Mika Dark/Light surfaces. */
 @Composable
@@ -134,6 +156,13 @@ fun FinanceScreen(
     var buyWishlistTarget by remember { mutableStateOf<WishlistItem?>(null) }
     var refreshingMarket by remember { mutableStateOf(false) }
 
+    var walletKindFilter by remember { mutableStateOf<CardKind?>(null) }
+    var walletGroupByType by remember { mutableStateOf(false) }
+    var walletSortMode by remember { mutableStateOf(WalletSortMode.Custom) }
+    var showReorderCards by remember { mutableStateOf(false) }
+    var assetGroupFilter by remember { mutableStateOf<String?>(null) }
+    var assetSortMode by remember { mutableStateOf(AssetSortMode.Value) }
+
     val receiptPicker = rememberLauncherForActivityResult(ActivityResultContracts.GetContent()) { uri ->
         if (uri != null) {
             scope.launch {
@@ -145,6 +174,30 @@ fun FinanceScreen(
                 showTxSheet = true
             }
         }
+    }
+
+    val backupPicker = rememberLauncherForActivityResult(ActivityResultContracts.OpenDocument()) { uri ->
+        if (uri != null) {
+            scope.launch {
+                val raw = runCatching {
+                    context.contentResolver.openInputStream(uri)?.bufferedReader()?.use { it.readText() }
+                }.getOrNull()
+                if (raw.isNullOrBlank()) {
+                    Toast.makeText(context, "Could not read selected backup file", Toast.LENGTH_SHORT).show()
+                } else {
+                    val res = manager.importBackup(raw)
+                    Toast.makeText(
+                        context,
+                        "Imported ${res.format}: ${res.cardsAdded} cards, ${res.transactionsAdded} tx, ${res.assetsAdded} assets",
+                        Toast.LENGTH_LONG,
+                    ).show()
+                }
+            }
+        }
+    }
+
+    fun launchBackupPicker() {
+        backupPicker.launch(arrayOf("application/json", "text/csv", "text/comma-separated-values", "text/plain", "*/*"))
     }
 
     val openedCard = remember(state.cards, openedCardId) {
@@ -193,6 +246,7 @@ fun FinanceScreen(
         showTxSheet = true
     }
 
+    CompositionLocalProvider(LocalFinanceCategoryDefs provides state.categoryDefs) {
     if (showWishlistView) {
         WishlistDetailView(
             manager = manager,
@@ -250,12 +304,23 @@ fun FinanceScreen(
                     showPortfolioOnly = showPortfolioOnly,
                     monthLabel = monthLabel,
                     hideBalances = state.hideBalances,
+                    walletKindFilter = walletKindFilter,
+                    walletGroupByType = walletGroupByType,
+                    walletSortMode = walletSortMode,
+                    assetGroupFilter = assetGroupFilter,
+                    assetCategories = state.assetCategories,
+                    assetSortMode = assetSortMode,
                     onBack = onBack,
-                    onTogglePortfolioFilter = {
-                        if (activeTab == FinanceDockTab.Assets) {
-                            showPortfolioOnly = !showPortfolioOnly
-                        }
-                    },
+                    onSetWalletKindFilter = { walletKindFilter = it },
+                    onToggleWalletGroupByType = { walletGroupByType = !walletGroupByType },
+                    onSetWalletSortMode = { walletSortMode = it },
+                    onOpenReorderCards = { showReorderCards = true },
+                    onTogglePortfolioFilter = { showPortfolioOnly = !showPortfolioOnly },
+                    onSetAssetGroupFilter = { assetGroupFilter = it },
+                    onSetAssetSortMode = { assetSortMode = it },
+                    onImportBackup = ::launchBackupPicker,
+                    onRefreshPrices = ::triggerRefreshPrices,
+                    onOpenSettings = { showSettingsSheet = true },
                     onStepMonth = ::stepMonth,
                     onToggleHide = { manager.store.setHideBalances(!state.hideBalances) },
                 )
@@ -281,27 +346,42 @@ fun FinanceScreen(
                         manager = manager,
                         state = state,
                         overview = overview,
+                        kindFilter = walletKindFilter,
+                        groupByType = walletGroupByType,
+                        sortMode = walletSortMode,
                         onToggleHide = { manager.store.setHideBalances(!state.hideBalances) },
                         onOpenCard = { card -> openedCardId = card.id },
                         onAddCard = { creatingCard = true },
+                        onImportBackup = ::launchBackupPicker,
                         onTransfer = { showTransferSheet = true },
                     )
-                    FinanceDockTab.Assets -> FinanceAssetsTab(
-                        state = state,
-                        overview = overview,
-                        showPortfolioOnly = showPortfolioOnly,
-                        refreshing = refreshingMarket,
-                        onSetShowPortfolioOnly = { showPortfolioOnly = it },
-                        onToggleHide = { manager.store.setHideBalances(!state.hideBalances) },
-                        onRefreshPrices = ::triggerRefreshPrices,
-                        onOpenCash = { activeTab = FinanceDockTab.Wallet },
-                        onAddAsset = {
-                            editingAsset = null
-                            assetSheetManualMode = false
-                            showAssetSheet = true
-                        },
-                        onAddCash = { showAddCash = true },
-                        onUpdateAssetValue = { asset ->
+                    FinanceDockTab.Assets -> {
+                        val rates = state.fxRatesToIdr
+                        val displayAssets = remember(state.assets, assetGroupFilter, assetSortMode, rates) {
+                            val filtered = if (assetGroupFilter == null) state.assets
+                            else state.assets.filter { it.categoryGroup.equals(assetGroupFilter, ignoreCase = true) }
+                            when (assetSortMode) {
+                                AssetSortMode.Value -> filtered.sortedByDescending { it.currentValueIdr(rates) }
+                                AssetSortMode.PnlPct -> filtered.sortedByDescending { it.unrealizedPnLPct(rates) }
+                                AssetSortMode.Name -> filtered.sortedBy { it.symbol.lowercase(Locale.ROOT) }
+                            }
+                        }
+                        FinanceAssetsTab(
+                            state = if (displayAssets === state.assets) state else state.copy(assets = displayAssets),
+                            overview = overview,
+                            showPortfolioOnly = showPortfolioOnly,
+                            refreshing = refreshingMarket,
+                            onSetShowPortfolioOnly = { showPortfolioOnly = it },
+                            onToggleHide = { manager.store.setHideBalances(!state.hideBalances) },
+                            onRefreshPrices = ::triggerRefreshPrices,
+                            onOpenCash = { activeTab = FinanceDockTab.Wallet },
+                            onAddAsset = {
+                                editingAsset = null
+                                assetSheetManualMode = false
+                                showAssetSheet = true
+                            },
+                            onAddCash = { showAddCash = true },
+                            onUpdateAssetValue = { asset ->
                             editingAsset = asset
                             assetSheetManualMode = true
                             showAssetSheet = true
@@ -312,7 +392,8 @@ fun FinanceScreen(
                             showAssetSheet = true
                         },
                         onDeleteAsset = { asset -> manager.deleteAsset(asset.id) },
-                    )
+                        )
+                    }
                     FinanceDockTab.Spending -> SpendingTabContent(
                         state = state,
                         overview = overview,
@@ -520,6 +601,24 @@ fun FinanceScreen(
                 }
             },
             onDismiss = { showSettingsSheet = false },
+            onImportBackup = ::launchBackupPicker,
+            onExportJson = {
+                val jsonBackup = manager.exportJsonBackup()
+                context.getSystemService(ClipboardManager::class.java)
+                    ?.setPrimaryClip(ClipData.newPlainText("Mika Finance JSON", jsonBackup))
+                Toast.makeText(context, "JSON backup copied to clipboard", Toast.LENGTH_SHORT).show()
+            },
+        )
+    }
+
+    if (showReorderCards) {
+        ReorderCardsSheet(
+            cards = state.cards,
+            onSaveOrder = { orderedIds ->
+                manager.store.reorderCards(orderedIds)
+                showReorderCards = false
+            },
+            onDismiss = { showReorderCards = false },
         )
     }
 
@@ -543,6 +642,7 @@ fun FinanceScreen(
             onDismiss = { buyWishlistTarget = null },
         )
     }
+    }
 }
 
 @Composable
@@ -551,19 +651,52 @@ private fun FinanceTopBar(
     showPortfolioOnly: Boolean,
     monthLabel: String,
     hideBalances: Boolean,
+    walletKindFilter: CardKind?,
+    walletGroupByType: Boolean,
+    walletSortMode: WalletSortMode,
+    assetGroupFilter: String?,
+    assetCategories: List<String>,
+    assetSortMode: AssetSortMode,
     onBack: () -> Unit,
+    onSetWalletKindFilter: (CardKind?) -> Unit,
+    onToggleWalletGroupByType: () -> Unit,
+    onSetWalletSortMode: (WalletSortMode) -> Unit,
+    onOpenReorderCards: () -> Unit,
     onTogglePortfolioFilter: () -> Unit,
+    onSetAssetGroupFilter: (String?) -> Unit,
+    onSetAssetSortMode: (AssetSortMode) -> Unit,
+    onImportBackup: () -> Unit,
+    onRefreshPrices: () -> Unit,
+    onOpenSettings: () -> Unit,
     onStepMonth: (Int) -> Unit,
     onToggleHide: () -> Unit,
 ) {
     val c = MikaTheme.colors
-    val titleRes = when (activeTab) {
-        FinanceDockTab.Overview -> R.string.finance_tab_overview
-        FinanceDockTab.Wallet -> R.string.finance_tab_cards
-        FinanceDockTab.Assets -> if (showPortfolioOnly) R.string.finance_view_asset else R.string.finance_tab_assets
-        FinanceDockTab.Spending -> R.string.finance_tab_spending
-        FinanceDockTab.Bills -> R.string.finance_tab_bills
+    var headerMenuOpen by remember(activeTab) { mutableStateOf(false) }
+    val titleText = when (activeTab) {
+        FinanceDockTab.Overview -> stringResource(R.string.finance_tab_overview)
+        FinanceDockTab.Wallet -> walletKindFilter?.let {
+            when (it) {
+                CardKind.Credit -> "Credit"
+                CardKind.Debit -> "Debit"
+                CardKind.EWallet -> "E-wallet"
+                CardKind.Cash -> "Cash"
+                CardKind.Savings -> "Savings"
+            }
+        } ?: stringResource(R.string.finance_tab_cards)
+        FinanceDockTab.Assets -> assetGroupFilter
+            ?: if (showPortfolioOnly) stringResource(R.string.finance_view_asset) else stringResource(R.string.finance_tab_assets)
+        FinanceDockTab.Spending -> stringResource(R.string.finance_tab_spending)
+        FinanceDockTab.Bills -> stringResource(R.string.finance_tab_bills)
     }
+    val hasHeaderMenu = activeTab == FinanceDockTab.Overview ||
+        activeTab == FinanceDockTab.Wallet ||
+        activeTab == FinanceDockTab.Assets
+    val chevronRot by animateFloatAsState(
+        targetValue = if (headerMenuOpen) 180f else 0f,
+        label = "header-chevron",
+    )
+
     Row(
         modifier = Modifier.fillMaxWidth(),
         horizontalArrangement = Arrangement.SpaceBetween,
@@ -572,40 +705,134 @@ private fun FinanceTopBar(
         Row(
             verticalAlignment = Alignment.CenterVertically,
             horizontalArrangement = Arrangement.spacedBy(8.dp),
+            modifier = Modifier.weight(1f),
         ) {
             Box(
                 modifier = Modifier
                     .size(36.dp)
+                    .mikaPressClickable(clipShape = CircleShape, onClick = onBack)
                     .clip(CircleShape)
                     .background(c.surface)
-                    .border(0.75.dp, c.hair, CircleShape)
-                    .clickable(onClick = onBack),
+                    .border(0.75.dp, c.hair, CircleShape),
                 contentAlignment = Alignment.Center,
             ) {
                 Icon(MikaIcons.Back, contentDescription = null, tint = c.ink, modifier = Modifier.size(18.dp))
             }
-            Row(
-                modifier = Modifier
-                    .clip(RoundedCornerShape(10.dp))
-                    .clickable(enabled = activeTab == FinanceDockTab.Assets, onClick = onTogglePortfolioFilter)
-                    .padding(horizontal = 4.dp, vertical = 2.dp),
-                verticalAlignment = Alignment.CenterVertically,
-                horizontalArrangement = Arrangement.spacedBy(4.dp),
-            ) {
-                Text(
-                    text = stringResource(titleRes),
-                    style = MikaType.LargeTitle.copy(fontWeight = FontWeight.Bold),
-                    color = c.ink,
-                    maxLines = 1,
-                    overflow = TextOverflow.Ellipsis,
-                )
-                if (activeTab == FinanceDockTab.Assets) {
-                    Icon(
-                        MikaIcons.Chevron,
-                        contentDescription = null,
-                        tint = c.ink2,
-                        modifier = Modifier.size(16.dp).rotate(90f),
+            Box {
+                Row(
+                    modifier = Modifier
+                        .mikaPressClickable(enabled = hasHeaderMenu, clipShape = RoundedCornerShape(10.dp)) {
+                            headerMenuOpen = true
+                        }
+                        .clip(RoundedCornerShape(10.dp))
+                        .padding(horizontal = 4.dp, vertical = 2.dp),
+                    verticalAlignment = Alignment.CenterVertically,
+                    horizontalArrangement = Arrangement.spacedBy(5.dp),
+                ) {
+                    Text(
+                        text = titleText,
+                        style = MikaType.LargeTitle.copy(fontWeight = FontWeight.Bold),
+                        color = c.ink,
+                        maxLines = 1,
+                        overflow = TextOverflow.Ellipsis,
                     )
+                    if (hasHeaderMenu) {
+                        Icon(
+                            MikaIcons.ChevronDown,
+                            contentDescription = null,
+                            tint = c.ink2,
+                            modifier = Modifier.size(16.dp).rotate(chevronRot),
+                        )
+                    }
+                }
+                if (hasHeaderMenu) {
+                    MikaDropdownMenu(expanded = headerMenuOpen, onDismissRequest = { headerMenuOpen = false }) {
+                        when (activeTab) {
+                            FinanceDockTab.Wallet -> {
+                                MikaDropdownItem("All Cards", icon = MikaIcons.Layers, selected = walletKindFilter == null) {
+                                    onSetWalletKindFilter(null); headerMenuOpen = false
+                                }
+                                MikaDropdownItem("Credit", icon = MikaIcons.CreditCard, selected = walletKindFilter == CardKind.Credit) {
+                                    onSetWalletKindFilter(CardKind.Credit); headerMenuOpen = false
+                                }
+                                MikaDropdownItem("Debit", icon = MikaIcons.CreditCard, selected = walletKindFilter == CardKind.Debit) {
+                                    onSetWalletKindFilter(CardKind.Debit); headerMenuOpen = false
+                                }
+                                MikaDropdownItem("E-wallet", icon = MikaIcons.Wallet, selected = walletKindFilter == CardKind.EWallet) {
+                                    onSetWalletKindFilter(CardKind.EWallet); headerMenuOpen = false
+                                }
+                                MikaDropdownItem("Cash & Savings", icon = MikaIcons.Coins, selected = walletKindFilter == CardKind.Cash) {
+                                    onSetWalletKindFilter(CardKind.Cash); headerMenuOpen = false
+                                }
+                                MikaDropdownDivider()
+                                MikaDropdownItem("Group by Type", icon = MikaIcons.Apps, selected = walletGroupByType) {
+                                    onToggleWalletGroupByType(); headerMenuOpen = false
+                                }
+                                WalletSortMode.entries.forEach { mode ->
+                                    MikaDropdownItem(
+                                        label = "Sort: ${mode.label}",
+                                        icon = MikaIcons.SortArrows,
+                                        selected = walletSortMode == mode,
+                                    ) {
+                                        onSetWalletSortMode(mode); headerMenuOpen = false
+                                    }
+                                }
+                                MikaDropdownDivider()
+                                MikaDropdownItem("Reorder Cards", icon = MikaIcons.Reorder) {
+                                    headerMenuOpen = false; onOpenReorderCards()
+                                }
+                            }
+                            FinanceDockTab.Overview -> {
+                                MikaDropdownItem("Import Backup (Worthful / JSON / CSV)", icon = MikaIcons.Upload) {
+                                    headerMenuOpen = false; onImportBackup()
+                                }
+                                MikaDropdownItem("Refresh Live Prices", icon = MikaIcons.Refresh) {
+                                    headerMenuOpen = false; onRefreshPrices()
+                                }
+                                MikaDropdownItem(
+                                    label = if (hideBalances) "Show Balances" else "Hide Balances",
+                                    icon = if (hideBalances) MikaIcons.Eye else MikaIcons.EyeOff,
+                                ) {
+                                    headerMenuOpen = false; onToggleHide()
+                                }
+                                MikaDropdownDivider()
+                                MikaDropdownItem("Finance Settings", icon = MikaIcons.Gear) {
+                                    headerMenuOpen = false; onOpenSettings()
+                                }
+                            }
+                            FinanceDockTab.Assets -> {
+                                MikaDropdownItem(
+                                    label = if (showPortfolioOnly) "Show All Assets & Cash" else "Focus Portfolio Only",
+                                    icon = MikaIcons.TrendingUp,
+                                    selected = showPortfolioOnly,
+                                ) {
+                                    headerMenuOpen = false; onTogglePortfolioFilter()
+                                }
+                                if (assetCategories.isNotEmpty()) {
+                                    MikaDropdownDivider()
+                                    MikaDropdownItem("All Asset Groups", icon = MikaIcons.Layers, selected = assetGroupFilter == null) {
+                                        headerMenuOpen = false; onSetAssetGroupFilter(null)
+                                    }
+                                    assetCategories.forEach { grp ->
+                                        MikaDropdownItem(grp, icon = MikaIcons.Tag, selected = assetGroupFilter == grp) {
+                                            headerMenuOpen = false; onSetAssetGroupFilter(grp)
+                                        }
+                                    }
+                                }
+                                MikaDropdownDivider()
+                                AssetSortMode.entries.forEach { mode ->
+                                    MikaDropdownItem("Sort: ${mode.label}", icon = MikaIcons.SortArrows, selected = assetSortMode == mode) {
+                                        headerMenuOpen = false; onSetAssetSortMode(mode)
+                                    }
+                                }
+                                MikaDropdownDivider()
+                                MikaDropdownItem("Refresh Live Prices", icon = MikaIcons.Refresh) {
+                                    headerMenuOpen = false; onRefreshPrices()
+                                }
+                            }
+                            else -> Unit
+                        }
+                    }
                 }
             }
         }
@@ -667,14 +894,36 @@ private fun WalletTabContent(
     manager: FinanceManager,
     state: FinancePersistedState,
     overview: FinanceOverviewSummary,
+    kindFilter: CardKind?,
+    groupByType: Boolean,
+    sortMode: WalletSortMode,
     onToggleHide: () -> Unit,
     onOpenCard: (WalletCard) -> Unit,
     onAddCard: () -> Unit,
+    onImportBackup: () -> Unit,
     onTransfer: () -> Unit,
 ) {
     val c = MikaTheme.colors
     val hide = state.hideBalances
-    fun fmt(v: Double) = if (hide) "••••" else CurrencyCatalog.format(v, overview.baseCurrency)
+    fun fmt(v: Double) = if (hide) "••••" else CurrencyCatalog.formatClean(v, overview.baseCurrency, overview.baseCurrency)
+
+    val displayCards = remember(state.cards, kindFilter, sortMode, state.fxRatesToIdr, overview.baseCurrency) {
+        val baseFiltered = when (kindFilter) {
+            null -> state.cards
+            CardKind.Cash -> state.cards.filter { it.kind == CardKind.Cash || it.kind == CardKind.Savings }
+            else -> state.cards.filter { it.kind == kindFilter }
+        }
+        when (sortMode) {
+            WalletSortMode.Custom -> baseFiltered
+            WalletSortMode.BalanceHigh -> baseFiltered.sortedByDescending {
+                CurrencyCatalog.convert(it.balance, it.currencyCode, overview.baseCurrency, state.fxRatesToIdr)
+            }
+            WalletSortMode.BalanceLow -> baseFiltered.sortedBy {
+                CurrencyCatalog.convert(it.balance, it.currencyCode, overview.baseCurrency, state.fxRatesToIdr)
+            }
+            WalletSortMode.Name -> baseFiltered.sortedBy { it.name.lowercase(Locale.ROOT) }
+        }
+    }
 
     Column(verticalArrangement = Arrangement.spacedBy(12.dp)) {
         Box(
@@ -699,62 +948,109 @@ private fun WalletTabContent(
                         modifier = Modifier.size(18.dp).clickable(onClick = onToggleHide),
                     )
                 }
-                Text(fmt(overview.totalCashBalanceBase), style = MikaType.Display, color = c.ink)
+                Text(fmt(overview.totalCashBalanceBase), style = FinanceNumType.Hero, color = c.ink)
+                Box(modifier = Modifier.fillMaxWidth().height(0.6.dp).background(c.hair))
                 Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween) {
                     Text(stringResource(R.string.finance_start_of_month), style = MikaType.Caption, color = c.ink3)
-                    Text(fmt(overview.startOfMonthBase), style = MikaType.Label, color = c.ink)
+                    Text(fmt(overview.startOfMonthBase), style = FinanceNumType.Body, color = c.ink)
                 }
                 Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween) {
                     Text(stringResource(R.string.finance_money_in), style = MikaType.Caption, color = c.ink3)
-                    Text(fmt(overview.moneyInBase), style = MikaType.Label, color = c.ok)
+                    Text(fmt(overview.moneyInBase), style = FinanceNumType.Body, color = c.ok)
                 }
                 Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween) {
                     Text("${stringResource(R.string.finance_used_this_month)} (${overview.usedPctOfAvailable}%)", style = MikaType.Caption, color = c.ink3)
-                    Text(fmt(overview.spentThisMonthBase), style = MikaType.Label, color = c.ink)
+                    Text(fmt(overview.spentThisMonthBase), style = FinanceNumType.Body, color = c.ink)
                 }
             }
         }
 
+        // Sleek full-width Worthful-style Transfer action bar (+ Add Card lives in bottom + menu)
         Row(
-            modifier = Modifier.fillMaxWidth(),
-            horizontalArrangement = Arrangement.spacedBy(10.dp),
+            modifier = Modifier
+                .fillMaxWidth()
+                .mikaPressClickable(clipShape = RoundedCornerShape(16.dp), onClick = onTransfer)
+                .clip(RoundedCornerShape(16.dp))
+                .background(c.surface)
+                .border(0.75.dp, c.hair, RoundedCornerShape(16.dp))
+                .padding(horizontal = 16.dp, vertical = 13.dp),
+            horizontalArrangement = Arrangement.SpaceBetween,
+            verticalAlignment = Alignment.CenterVertically,
         ) {
-            MikaButton(
-                text = stringResource(R.string.finance_transfer_short),
-                onClick = onTransfer,
-                kind = ButtonKind.Tonal,
-                modifier = Modifier.weight(1f),
-            )
-            MikaButton(
-                text = "+ " + stringResource(R.string.finance_add_card),
-                onClick = onAddCard,
-                kind = ButtonKind.Secondary,
-                modifier = Modifier.weight(1f),
-            )
+            Row(
+                verticalAlignment = Alignment.CenterVertically,
+                horizontalArrangement = Arrangement.spacedBy(10.dp),
+            ) {
+                Icon(MikaIcons.SwapVert, contentDescription = null, tint = c.accent, modifier = Modifier.size(18.dp))
+                Text(stringResource(R.string.finance_transfer_short), style = MikaType.BodyStrong, color = c.ink)
+            }
+            Icon(MikaIcons.ChevronRight, contentDescription = null, tint = c.ink3, modifier = Modifier.size(16.dp))
         }
 
         if (state.pendingReviews.isNotEmpty()) {
             PendingReviewsCard(manager = manager, state = state, hide = hide)
         }
 
-        // Apple-Wallet style overlapping card stack
+        // Apple-Wallet style overlapping card stack (or clean empty state)
         val overlapDp = 150.dp
         val fullCardHeightDp = 220.dp
-        if (state.cards.isNotEmpty()) {
+        if (state.cards.isEmpty()) {
+            Column(
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .clip(RoundedCornerShape(22.dp))
+                    .background(c.surface)
+                    .border(0.75.dp, c.hair, RoundedCornerShape(22.dp))
+                    .padding(20.dp),
+                verticalArrangement = Arrangement.spacedBy(10.dp),
+                horizontalAlignment = Alignment.CenterHorizontally,
+            ) {
+                Icon(MikaIcons.CreditCard, contentDescription = null, tint = c.ink3, modifier = Modifier.size(28.dp))
+                Text(stringResource(R.string.finance_no_cards_yet), style = MikaType.BodyStrong, color = c.ink)
+                Text("Add a card from our High-Tier Global Gallery or restore from a Worthful / JSON / CSV backup.", style = MikaType.Caption, color = c.ink3)
+                Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                    MikaButton(text = "+ " + stringResource(R.string.finance_add_card), onClick = onAddCard, modifier = Modifier.weight(1f))
+                    MikaButton(text = "Import Backup", onClick = onImportBackup, kind = ButtonKind.Secondary, modifier = Modifier.weight(1f))
+                }
+            }
+        } else if (groupByType) {
+            displayCards.groupBy { it.kind }.forEach { (k, groupCards) ->
+                Text(k.name, style = MikaType.Label, color = c.ink3, modifier = Modifier.padding(horizontal = 4.dp, vertical = 2.dp))
+                Box(
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .height(fullCardHeightDp + overlapDp * (groupCards.size - 1)),
+                ) {
+                    groupCards.forEachIndexed { idx, card ->
+                        WalletCardGraphic(
+                            card = card,
+                            hideBalances = hide,
+                            showTopRightBalancePill = true,
+                            baseCurrency = state.baseCurrency,
+                            modifier = Modifier
+                                .fillMaxWidth()
+                                .offset(y = overlapDp * idx)
+                                .mikaPressClickable(clipShape = RoundedCornerShape(18.dp)) { onOpenCard(card) },
+                        )
+                    }
+                }
+            }
+        } else if (displayCards.isNotEmpty()) {
             Box(
                 modifier = Modifier
                     .fillMaxWidth()
-                    .height(fullCardHeightDp + overlapDp * (state.cards.size - 1)),
+                    .height(fullCardHeightDp + overlapDp * (displayCards.size - 1)),
             ) {
-                state.cards.forEachIndexed { idx, card ->
+                displayCards.forEachIndexed { idx, card ->
                     WalletCardGraphic(
                         card = card,
                         hideBalances = hide,
                         showTopRightBalancePill = true,
+                        baseCurrency = state.baseCurrency,
                         modifier = Modifier
                             .fillMaxWidth()
                             .offset(y = overlapDp * idx)
-                            .clickable { onOpenCard(card) },
+                            .mikaPressClickable(clipShape = RoundedCornerShape(18.dp)) { onOpenCard(card) },
                     )
                 }
             }
@@ -888,57 +1184,58 @@ private fun CardDetailView(
                     Box(
                         modifier = Modifier
                             .size(34.dp)
+                            .mikaPressClickable(clipShape = CircleShape) { menuOpen = true }
                             .clip(CircleShape)
                             .background(c.surface)
-                            .border(0.75.dp, c.hair, CircleShape)
-                            .clickable { menuOpen = true },
+                            .border(0.75.dp, c.hair, CircleShape),
                         contentAlignment = Alignment.Center,
                     ) {
                         Icon(MikaIcons.More, contentDescription = null, tint = c.ink, modifier = Modifier.size(18.dp))
                     }
-                    DropdownMenu(expanded = menuOpen, onDismissRequest = { menuOpen = false }) {
-                        DropdownMenuItem(text = { Text("Card Details") }, onClick = {
+                    MikaDropdownMenu(expanded = menuOpen, onDismissRequest = { menuOpen = false }) {
+                        MikaDropdownItem("Card Details", icon = MikaIcons.Info) {
                             menuOpen = false
                             infoDialog = "Card: ${card.name}\nType: ${card.kind.name}\nBase: ${card.currencyCode}\nCurrencies: ${(listOf(card.currencyCode) + card.additionalCurrencies).distinct().joinToString(", ")}"
-                        })
-                        DropdownMenuItem(text = { Text("Balance Forecast") }, onClick = {
+                        }
+                        MikaDropdownItem("Balance Forecast", icon = MikaIcons.Spark) {
                             menuOpen = false
                             val ov = manager.computeOverview(year, monthZeroBased)
-                            infoDialog = "Current total balance: ${CurrencyCatalog.format(card.balance, card.currencyCode)}\nEnd-of-month wallet forecast: ${CurrencyCatalog.format(ov.balanceForecastBase, ov.baseCurrency)}"
-                        })
-                        DropdownMenuItem(text = { Text("Add currency...") }, onClick = {
+                            infoDialog = "Current balance: ${CurrencyCatalog.formatClean(card.balance, card.currencyCode, card.currencyCode, showBaseSymbol = true)}\nEnd-of-month forecast: ${CurrencyCatalog.formatClean(ov.balanceForecastBase, ov.baseCurrency, ov.baseCurrency, showBaseSymbol = true)}"
+                        }
+                        MikaDropdownItem("Add Currency", icon = MikaIcons.Globe) {
                             menuOpen = false
                             showCurrencyPicker = true
-                        })
-                        DropdownMenuItem(text = { Text("Interest & Fees") }, onClick = {
+                        }
+                        MikaDropdownItem("Interest & Fees", icon = MikaIcons.Coins) {
                             menuOpen = false
-                            infoDialog = "Interest Rate: ${card.interestRatePct ?: 0.0}%\nAnnual Fee: ${CurrencyCatalog.format(card.annualFee ?: 0.0, card.currencyCode)}"
-                        })
-                        DropdownMenuItem(text = { Text("Import Statement (CSV)") }, onClick = {
+                            infoDialog = "Interest Rate: ${card.interestRatePct ?: 0.0}%\nAnnual Fee: ${CurrencyCatalog.formatClean(card.annualFee ?: 0.0, card.currencyCode, card.currencyCode, showBaseSymbol = true)}"
+                        }
+                        MikaDropdownItem("Import Statement (CSV)", icon = MikaIcons.Upload) {
                             menuOpen = false
                             onImportCsv()
-                        })
-                        DropdownMenuItem(text = { Text("Edit Card") }, onClick = {
+                        }
+                        MikaDropdownDivider()
+                        MikaDropdownItem("Edit Card", icon = MikaIcons.Edit) {
                             menuOpen = false
                             onEditCard()
-                        })
-                        DropdownMenuItem(text = { Text("Delete Card", color = c.bad) }, onClick = {
+                        }
+                        MikaDropdownItem("Delete Card", icon = MikaIcons.Trash, destructive = true) {
                             menuOpen = false
                             onDeleteCard()
-                        })
+                        }
                     }
                 }
             }
         }
 
-        WalletCardGraphic(card = card, hideBalances = state.hideBalances)
+        WalletCardGraphic(card = card, hideBalances = state.hideBalances, baseCurrency = state.baseCurrency)
 
         GroupCard {
             Column(modifier = Modifier.fillMaxWidth().padding(MikaSpace.S16), verticalArrangement = Arrangement.spacedBy(8.dp)) {
                 Text(stringResource(R.string.finance_balance_label), style = MikaType.Caption, color = c.ink2)
                 Text(
-                    text = if (state.hideBalances) "••••" else CurrencyCatalog.format(card.balance, card.currencyCode, includeSymbol = false),
-                    style = MikaType.Display,
+                    text = if (state.hideBalances) "••••" else CurrencyCatalog.formatClean(card.balance, card.currencyCode, card.currencyCode),
+                    style = FinanceNumType.Hero,
                     color = c.ink,
                 )
                 val avail = (stats.startOfMonth + stats.moneyIn).coerceAtLeast(1.0)
@@ -951,22 +1248,22 @@ private fun CardDetailView(
                 )
                 Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween) {
                     Text(stringResource(R.string.finance_start_of_month), style = MikaType.Caption, color = c.ink3)
-                    Text(CurrencyCatalog.format(stats.startOfMonth, card.currencyCode, includeSymbol = false), style = MikaType.Label, color = c.ink)
+                    Text(CurrencyCatalog.formatClean(stats.startOfMonth, card.currencyCode, card.currencyCode), style = FinanceNumType.Body, color = c.ink)
                 }
                 Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween) {
                     Text(stringResource(R.string.finance_money_in), style = MikaType.Caption, color = c.ink3)
-                    Text(CurrencyCatalog.format(stats.moneyIn, card.currencyCode, includeSymbol = false), style = MikaType.Label, color = c.ok)
+                    Text(CurrencyCatalog.formatClean(stats.moneyIn, card.currencyCode, card.currencyCode), style = FinanceNumType.Body, color = c.ok)
                 }
                 Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween) {
                     Text(stringResource(R.string.finance_used_this_month), style = MikaType.Caption, color = c.ink3)
-                    Text(CurrencyCatalog.format(stats.usedThisMonth, card.currencyCode, includeSymbol = false), style = MikaType.Label, color = c.ink)
+                    Text(CurrencyCatalog.formatClean(stats.usedThisMonth, card.currencyCode, card.currencyCode), style = FinanceNumType.Body, color = c.ink)
                 }
             }
         }
 
         Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(10.dp)) {
             MikaButton(
-                text = "→ " + stringResource(R.string.finance_transfer_short),
+                text = stringResource(R.string.finance_transfer_short),
                 onClick = onTransfer,
                 kind = ButtonKind.Secondary,
                 modifier = Modifier.weight(1f),
@@ -1256,15 +1553,107 @@ internal fun SwipeableTransactionRow(
             }
             Spacer(Modifier.width(4.dp))
             Text(
-                text = if (hideBalances) "••••" else CurrencyCatalog.format(
+                text = if (hideBalances) "••••" else CurrencyCatalog.formatClean(
                     amount = if (tx.type == TxType.Transfer) tx.amount else if (isPositive) tx.amount else -tx.amount,
                     code = tx.currencyCode,
-                    includeSymbol = false,
+                    baseCurrency = tx.currencyCode,
                     signed = tx.type != TxType.Transfer,
                 ),
-                style = MikaType.BodyStrong,
+                style = FinanceNumType.Body,
                 color = if (tx.type == TxType.Transfer) c.ink else if (isPositive) c.ok else c.bad,
             )
+        }
+    }
+}
+
+@OptIn(ExperimentalMaterial3Api::class)
+@Composable
+private fun ReorderCardsSheet(
+    cards: List<WalletCard>,
+    onSaveOrder: (List<String>) -> Unit,
+    onDismiss: () -> Unit,
+) {
+    val c = MikaTheme.colors
+    var ordered by remember(cards) { mutableStateOf(cards) }
+    val sheetState = rememberModalBottomSheetState(skipPartiallyExpanded = true)
+
+    ModalBottomSheet(
+        onDismissRequest = onDismiss,
+        sheetState = sheetState,
+        containerColor = c.surface,
+        shape = MikaShapes.SheetTop,
+    ) {
+        Column(
+            modifier = Modifier
+                .fillMaxWidth()
+                .navigationBarsPadding()
+                .padding(horizontal = 16.dp, vertical = 10.dp),
+            verticalArrangement = Arrangement.spacedBy(10.dp),
+        ) {
+            Row(
+                modifier = Modifier.fillMaxWidth(),
+                horizontalArrangement = Arrangement.SpaceBetween,
+                verticalAlignment = Alignment.CenterVertically,
+            ) {
+                CircleSheetIconButton(MikaIcons.Close, onClick = onDismiss)
+                Text("Reorder Cards", style = MikaType.Title, color = c.ink)
+                CircleSheetIconButton(
+                    icon = MikaIcons.Check,
+                    highlighted = true,
+                    onClick = { onSaveOrder(ordered.map { it.id }) },
+                )
+            }
+            ordered.forEachIndexed { idx, card ->
+                Row(
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .clip(RoundedCornerShape(14.dp))
+                        .background(c.fill)
+                        .border(0.75.dp, c.hair, RoundedCornerShape(14.dp))
+                        .padding(horizontal = 12.dp, vertical = 10.dp),
+                    verticalAlignment = Alignment.CenterVertically,
+                    horizontalArrangement = Arrangement.spacedBy(10.dp),
+                ) {
+                    WalletCardThumb(card)
+                    Column(modifier = Modifier.weight(1f)) {
+                        Text(card.name, style = MikaType.BodyStrong, color = c.ink, maxLines = 1, overflow = TextOverflow.Ellipsis)
+                        Text("${card.kind.name} · ${card.currencyCode}", style = MikaType.Caption, color = c.ink3)
+                    }
+                    Row(horizontalArrangement = Arrangement.spacedBy(4.dp)) {
+                        Box(
+                            modifier = Modifier
+                                .size(30.dp)
+                                .clip(CircleShape)
+                                .background(c.surface)
+                                .clickable(enabled = idx > 0) {
+                                    val mutable = ordered.toMutableList()
+                                    val moved = mutable.removeAt(idx)
+                                    mutable.add(idx - 1, moved)
+                                    ordered = mutable
+                                },
+                            contentAlignment = Alignment.Center,
+                        ) {
+                            Icon(MikaIcons.ChevronUp, contentDescription = null, tint = if (idx > 0) c.ink else c.ink3.copy(alpha = 0.35f), modifier = Modifier.size(16.dp))
+                        }
+                        Box(
+                            modifier = Modifier
+                                .size(30.dp)
+                                .clip(CircleShape)
+                                .background(c.surface)
+                                .clickable(enabled = idx < ordered.lastIndex) {
+                                    val mutable = ordered.toMutableList()
+                                    val moved = mutable.removeAt(idx)
+                                    mutable.add(idx + 1, moved)
+                                    ordered = mutable
+                                },
+                            contentAlignment = Alignment.Center,
+                        ) {
+                            Icon(MikaIcons.ChevronDown, contentDescription = null, tint = if (idx < ordered.lastIndex) c.ink else c.ink3.copy(alpha = 0.35f), modifier = Modifier.size(16.dp))
+                        }
+                    }
+                }
+            }
+            Spacer(Modifier.height(8.dp))
         }
     }
 }

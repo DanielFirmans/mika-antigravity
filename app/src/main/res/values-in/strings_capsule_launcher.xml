@@ -1,6 +1,6 @@
 <?xml version="1.0" encoding="utf-8"?>
 <resources>
-    <string name="capsule_arc_ask_screen">Tanya tentang layar ini</string>
+    <string name="capsule_arc_ask_screen">Ask</string>
     <string name="capsule_arc_talk">Bicara</string>
     <string name="capsule_arc_type">Ketik</string>
     <string name="capsule_arc_hide">Sembunyikan</string>

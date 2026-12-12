@@ -1668,4 +1668,26 @@ private fun com.wangzan101.mika.core.self.SelfScreen.route(): Route = when (this
     com.wangzan101.mika.core.self.SelfScreen.Usage -> Route.Usage
     com.wangzan101.mika.core.self.SelfScreen.Screens -> Route.Screens
     com.wangzan101.mika.core.self.SelfScreen.About -> Route.About
+    com.wangzan101.mika.core.self.SelfScreen.Finance -> Route.Finance
+    com.wangzan101.mika.core.self.SelfScreen.Downloads -> Route.Downloads
+    com.wangzan101.mika.core.self.SelfScreen.Reminders -> Route.Reminders
+    com.wangzan101.mika.core.self.SelfScreen.ScreenTranslate -> Route.ScreenTranslate
+    com.wangzan101.mika.core.self.SelfScreen.Toolkit -> Route.Toolkit
+    com.wangzan101.mika.core.self.SelfScreen.Email -> Route.Email
+    com.wangzan101.mika.core.self.SelfScreen.SnapAct -> Route.SnapAct
+    com.wangzan101.mika.core.self.SelfScreen.Scanner -> Route.Scanner
+    com.wangzan101.mika.core.self.SelfScreen.ContactDrafter -> Route.ContactDrafter
+    com.wangzan101.mika.core.self.SelfScreen.ScreenTime -> Route.ScreenTime
+    com.wangzan101.mika.core.self.SelfScreen.NotifDigest -> Route.NotifDigest
+    com.wangzan101.mika.core.self.SelfScreen.DeepWork -> Route.DeepWork
+    com.wangzan101.mika.core.self.SelfScreen.PlaceTriggers -> Route.PlaceTriggers
+    com.wangzan101.mika.core.self.SelfScreen.Habits -> Route.Habits
+    com.wangzan101.mika.core.self.SelfScreen.Vault -> Route.Vault
+    com.wangzan101.mika.core.self.SelfScreen.ScamShield -> Route.ScamShield
+    com.wangzan101.mika.core.self.SelfScreen.Flashcards -> Route.Flashcards
+    com.wangzan101.mika.core.self.SelfScreen.Obsidian -> Route.Obsidian
+    com.wangzan101.mika.core.self.SelfScreen.Meeting -> Route.Meeting
+    com.wangzan101.mika.core.self.SelfScreen.Briefing -> Route.Briefing
+    com.wangzan101.mika.core.self.SelfScreen.LocalAi -> Route.LocalAi
+    com.wangzan101.mika.core.self.SelfScreen.ShizukuTools -> Route.ShizukuTools
 }

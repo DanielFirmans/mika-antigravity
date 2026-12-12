@@ -24,77 +24,31 @@ class FinanceStore(
 
     private fun loadInitial(): FinancePersistedState {
         if (!file.isFile) {
-            val seed = seedStarterState()
+            val seed = FinancePersistedState()
             writeState(seed)
             return seed
         }
         val loaded = runCatching {
             json.decodeFromString(FinancePersistedState.serializer(), file.readText())
         }.getOrDefault(FinancePersistedState())
-        if (loaded.assets.isEmpty() && loaded.assetCategories == LEGACY_DEFAULT_ASSET_CATEGORIES) {
-            val cleaned = loaded.copy(assetCategories = emptyList())
-            writeState(cleaned)
-            return cleaned
+        var next = loaded
+        var changed = false
+        if (next.transactions.isEmpty() && next.cards.isNotEmpty() &&
+            next.cards.all { it.id in LEGACY_DEFAULT_STARTER_CARD_IDS && it.balance == 0.0 && it.customImagePath.isBlank() }
+        ) {
+            next = next.copy(cards = emptyList())
+            changed = true
         }
-        return loaded
-    }
-
-    private fun seedStarterState(): FinancePersistedState {
-        val starterCards = listOf(
-            WalletCard(
-                id = "card_uob",
-                name = "UOB Preferred Cash",
-                kind = CardKind.Debit,
-                currencyCode = "IDR",
-                balance = 0.0,
-                skinPreset = CardSkinPreset.UobBlue,
-            ),
-            WalletCard(
-                id = "card_chase_debit",
-                name = "Chase Pay Debit",
-                kind = CardKind.Debit,
-                currencyCode = "USD",
-                additionalCurrencies = listOf("IDR"),
-                balance = 0.0,
-                skinPreset = CardSkinPreset.ChaseDebit,
-            ),
-            WalletCard(
-                id = "card_dbs",
-                name = "DBS Multi-Currency",
-                kind = CardKind.Debit,
-                currencyCode = "SGD",
-                additionalCurrencies = listOf("IDR", "USD"),
-                balance = 0.0,
-                skinPreset = CardSkinPreset.DbsPlatinum,
-            ),
-            WalletCard(
-                id = "card_sapphire",
-                name = "Sapphire Reserve",
-                kind = CardKind.Credit,
-                currencyCode = "IDR",
-                balance = 0.0,
-                creditLimit = 50_000_000.0,
-                skinPreset = CardSkinPreset.SapphireReserve,
-            ),
-            WalletCard(
-                id = "card_xpresi",
-                name = "Xpresi Debit",
-                kind = CardKind.Debit,
-                currencyCode = "IDR",
-                balance = 0.0,
-                skinPreset = CardSkinPreset.XpresiDebit,
-            ),
-            WalletCard(
-                id = "card_bilibili",
-                name = "Bilibili UnionPay BOC",
-                kind = CardKind.Debit,
-                currencyCode = "CNY",
-                additionalCurrencies = listOf("IDR"),
-                balance = 0.0,
-                skinPreset = CardSkinPreset.BilibiliBoc,
-            ),
-        )
-        return FinancePersistedState(cards = starterCards)
+        if (next.transactions.isEmpty() && next.categories == LEGACY_DEFAULT_CATEGORIES) {
+            next = next.copy(categories = emptyList())
+            changed = true
+        }
+        if (next.assets.isEmpty() && next.assetCategories == LEGACY_DEFAULT_ASSET_CATEGORIES) {
+            next = next.copy(assetCategories = emptyList())
+            changed = true
+        }
+        if (changed) writeState(next)
+        return next
     }
 
     fun current(): FinancePersistedState = _state.value
@@ -118,10 +72,69 @@ class FinanceStore(
 
     fun setBankNotifCapture(enabled: Boolean) = update { it.copy(bankNotifCaptureEnabled = enabled) }
 
-    fun addCategory(name: String) = update { cur ->
+    fun addCategory(
+        name: String,
+        iconKey: String = "Tag",
+        colorHex: Long = 0xFF34C759L,
+    ) {
         val clean = name.trim()
-        if (clean.isEmpty() || clean in cur.categories) cur
-        else cur.copy(categories = cur.categories + clean)
+        if (clean.isEmpty()) return
+        upsertCategoryDef(FinanceCategoryDef(name = clean, iconKey = iconKey, colorHex = colorHex))
+    }
+
+    fun upsertCategoryDef(def: FinanceCategoryDef, previousName: String? = null) = update { cur ->
+        val clean = def.name.trim()
+        if (clean.isEmpty()) return@update cur
+        val normalizedDef = def.copy(name = clean)
+        val oldKey = previousName?.trim()?.takeIf { it.isNotEmpty() }
+
+        val updatedNames = if (oldKey != null && !oldKey.equals(clean, ignoreCase = true)) {
+            cur.categories.map { if (it.equals(oldKey, ignoreCase = true)) clean else it }
+                .distinctBy { it.lowercase(java.util.Locale.ROOT) }
+        } else if (cur.categories.any { it.equals(clean, ignoreCase = true) }) {
+            cur.categories
+        } else {
+            cur.categories + clean
+        }
+
+        val baseDefs = cur.categoryDefs.filterNot {
+            it.name.equals(clean, ignoreCase = true) ||
+                (oldKey != null && it.name.equals(oldKey, ignoreCase = true))
+        }
+        val nextDefs = baseDefs + normalizedDef
+
+        val renamedTxs = if (oldKey != null && !oldKey.equals(clean, ignoreCase = true)) {
+            cur.transactions.map { if (it.category.equals(oldKey, ignoreCase = true)) it.copy(category = clean) else it }
+        } else cur.transactions
+        val renamedRules = if (oldKey != null && !oldKey.equals(clean, ignoreCase = true)) {
+            cur.recurringRules.map { if (it.category.equals(oldKey, ignoreCase = true)) it.copy(category = clean) else it }
+        } else cur.recurringRules
+
+        cur.copy(
+            categories = updatedNames,
+            categoryDefs = nextDefs,
+            transactions = renamedTxs,
+            recurringRules = renamedRules,
+        )
+    }
+
+    fun deleteCategory(name: String) = update { cur ->
+        val clean = name.trim()
+        cur.copy(
+            categories = cur.categories.filterNot { it.equals(clean, ignoreCase = true) },
+            categoryDefs = cur.categoryDefs.filterNot { it.name.equals(clean, ignoreCase = true) },
+        )
+    }
+
+    fun reorderCards(orderedIds: List<String>) = update { cur ->
+        val byId = cur.cards.associateBy { it.id }
+        val ordered = orderedIds.mapNotNull { byId[it] }
+        val remaining = cur.cards.filter { it.id !in orderedIds }
+        cur.copy(cards = ordered + remaining)
+    }
+
+    fun setBudgetsByCategory(budgets: Map<String, Double>) = update { cur ->
+        cur.copy(budgetsByCategory = budgets)
     }
 
     fun addAssetCategory(name: String) = update { cur ->
@@ -244,6 +257,26 @@ class FinanceStore(
 
     companion object {
         private const val FILE_NAME = "smart-finance.json"
+        private val LEGACY_DEFAULT_STARTER_CARD_IDS = setOf(
+            "card_uob",
+            "card_chase_debit",
+            "card_dbs",
+            "card_sapphire",
+            "card_xpresi",
+            "card_bilibili",
+        )
+        private val LEGACY_DEFAULT_CATEGORIES = listOf(
+            "Jajan",
+            "Makan",
+            "Transport",
+            "Utility",
+            "Belanja",
+            "Tagihan",
+            "Gaji",
+            "Investasi",
+            "Kesehatan",
+            "Hiburan",
+        )
         private val LEGACY_DEFAULT_ASSET_CATEGORIES = listOf("Portofolio", "Cash", "Crypto", "Emas", "Saham", "Reksadana")
     }
 }

@@ -250,6 +250,12 @@ class CapsuleLauncherTest {
         assertEquals("看结果 · 没办成", CapsuleLauncher.statusLabel(ArcItem.Status(CapsuleKind.Failed, "")))
     }
 
+    @Test fun oneLineTitleStripsInternalScreenToken() {
+        assertEquals("aplikasi nya apa aja", CapsuleLauncher.oneLineTitle("[[screen:sa64c39a618cb]] aplikasi nya apa aja"))
+        assertEquals("cek pesan", CapsuleLauncher.oneLineTitle("  [[screen:abc_123]]\n cek   pesan  "))
+        assertEquals(null, CapsuleLauncher.oneLineTitle("[[screen:abc_123]]   "))
+    }
+
     @Test fun targetIsFreshWhileATaskIsActive() {
         val run = CapsuleRun(key = "r1", conversationId = "c1", state = TaskState.Idle)
         val running = CardRun(run, CapsuleKind.Running, "正在做")

@@ -30,8 +30,6 @@ import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.text.BasicTextField
 import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.foundation.verticalScroll
-import androidx.compose.material3.DropdownMenu
-import androidx.compose.material3.DropdownMenuItem
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.Icon
 import androidx.compose.material3.ModalBottomSheet
@@ -81,8 +79,12 @@ import com.wangzan101.mika.finance.WalletCard
 import com.wangzan101.mika.ui.components.ButtonKind
 import com.wangzan101.mika.ui.components.ButtonSize
 import com.wangzan101.mika.ui.components.MikaButton
+import com.wangzan101.mika.ui.components.MikaDropdownDivider
+import com.wangzan101.mika.ui.components.MikaDropdownItem
+import com.wangzan101.mika.ui.components.MikaDropdownMenu
 import com.wangzan101.mika.ui.components.MikaSwitch
 import com.wangzan101.mika.ui.components.SegmentedControl
+import com.wangzan101.mika.ui.components.mikaPressClickable
 import com.wangzan101.mika.ui.theme.MikaIcons
 import com.wangzan101.mika.ui.theme.MikaShapes
 import com.wangzan101.mika.ui.theme.MikaTheme
@@ -110,7 +112,7 @@ internal fun TransactionEditorDialog(
     var currencyCode by remember {
         mutableStateOf(cards.firstOrNull { it.id == selectedCardId }?.currencyCode ?: "IDR")
     }
-    var category by remember { mutableStateOf(categories.firstOrNull() ?: "Jajan") }
+    var category by remember { mutableStateOf(categories.firstOrNull().orEmpty()) }
     var isOnline by remember { mutableStateOf(false) }
     var repeat by remember { mutableStateOf(RepeatFrequency.None) }
     var pending by remember { mutableStateOf(false) }
@@ -532,7 +534,7 @@ internal fun CardEditorSheet(
     var creditCurrBalExpr by remember {
         mutableStateOf(existing?.balance?.takeIf { existing.kind == CardKind.Credit && it != 0.0 }?.let { FinanceCalculator.doubleToInputString(it) } ?: "0")
     }
-    var skinPreset by remember { mutableStateOf(existing?.skinPreset ?: CardSkinPreset.GradientObsidian) }
+    var skinPreset by remember { mutableStateOf(existing?.skinPreset ?: CardSkinPreset.BcaSolitaire) }
     var customImagePath by remember { mutableStateOf(existing?.customImagePath) }
     var billingDay by remember { mutableIntStateOf(existing?.billingDay ?: 1) }
     var interestExpr by remember { mutableStateOf(existing?.interestRatePct?.let { FinanceCalculator.doubleToInputString(it) }.orEmpty()) }
@@ -540,7 +542,7 @@ internal fun CardEditorSheet(
     var notesText by remember { mutableStateOf(existing?.notes.orEmpty()) }
 
     var showSkinDropdown by remember { mutableStateOf(false) }
-    var showDesignStrip by remember { mutableStateOf(false) }
+    var showDesignGallery by remember { mutableStateOf(false) }
     var showCurrencyPicker by remember { mutableStateOf(false) }
     var showDueMenu by remember { mutableStateOf(false) }
     var showInterestRow by remember { mutableStateOf((existing?.interestRatePct ?: 0.0) > 0.0) }
@@ -665,12 +667,13 @@ internal fun CardEditorSheet(
                     verticalAlignment = Alignment.CenterVertically,
                 ) {
                     Box {
+                        val activeSkinSpec = highTierCardSpec(skinPreset)
                         Row(
                             modifier = Modifier
+                                .mikaPressClickable(clipShape = MikaShapes.Pill) { showSkinDropdown = true }
                                 .clip(MikaShapes.Pill)
                                 .background(c.fill)
                                 .border(0.8.dp, c.hair, MikaShapes.Pill)
-                                .clickable { showSkinDropdown = true }
                                 .padding(horizontal = 12.dp, vertical = 7.dp),
                             verticalAlignment = Alignment.CenterVertically,
                             horizontalArrangement = Arrangement.spacedBy(6.dp),
@@ -681,13 +684,23 @@ internal fun CardEditorSheet(
                                     .clip(CircleShape)
                                     .background(brushForPreset(skinPreset)),
                             )
-                            Text("${skinPreset.name} ⌄", style = MikaType.Caption, color = c.ink)
+                            Text(activeSkinSpec?.title ?: skinPreset.name, style = MikaType.Caption, color = c.ink)
+                            Icon(MikaIcons.ChevronDown, contentDescription = null, tint = c.ink3, modifier = Modifier.size(13.dp))
                         }
-                        DropdownMenu(expanded = showSkinDropdown, onDismissRequest = { showSkinDropdown = false }) {
-                            CardSkinPreset.entries.filter { it != CardSkinPreset.CustomImage }.forEach { preset ->
-                                DropdownMenuItem(
-                                    text = { Text(preset.name) },
-                                    onClick = { skinPreset = preset; showSkinDropdown = false },
+                        MikaDropdownMenu(expanded = showSkinDropdown, onDismissRequest = { showSkinDropdown = false }) {
+                            MikaDropdownItem(
+                                label = "Browse All High-Tier Designs (${HIGH_TIER_CARD_CATALOG.size})",
+                                icon = MikaIcons.CreditCard,
+                                selected = true,
+                                onClick = { showSkinDropdown = false; showDesignGallery = true },
+                            )
+                            MikaDropdownDivider()
+                            HIGH_TIER_CARD_CATALOG.take(8).forEach { spec ->
+                                MikaDropdownItem(
+                                    label = spec.title,
+                                    subtitle = "${spec.region.label} · ${spec.defaultCurrency}",
+                                    selected = skinPreset == spec.preset,
+                                    onClick = { skinPreset = spec.preset; showSkinDropdown = false },
                                 )
                             }
                         }
@@ -696,23 +709,23 @@ internal fun CardEditorSheet(
                     Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                         Row(
                             modifier = Modifier
+                                .mikaPressClickable(clipShape = MikaShapes.Pill) { showDesignGallery = true }
                                 .clip(MikaShapes.Pill)
-                                .background(if (showDesignStrip) c.accentSoft else c.fill)
-                                .border(0.8.dp, if (showDesignStrip) c.accent else c.hair, MikaShapes.Pill)
-                                .clickable { showDesignStrip = !showDesignStrip }
+                                .background(if (showDesignGallery) c.accentSoft else c.fill)
+                                .border(0.8.dp, if (showDesignGallery) c.accent else c.hair, MikaShapes.Pill)
                                 .padding(horizontal = 12.dp, vertical = 7.dp),
                             verticalAlignment = Alignment.CenterVertically,
                             horizontalArrangement = Arrangement.spacedBy(6.dp),
                         ) {
-                            Icon(MikaIcons.CreditCard, contentDescription = null, tint = c.ink2, modifier = Modifier.size(14.dp))
+                            Icon(MikaIcons.CreditCard, contentDescription = null, tint = c.accent, modifier = Modifier.size(14.dp))
                             Text(stringResource(R.string.finance_card_designs), style = MikaType.Caption, color = c.ink)
                         }
                         Row(
                             modifier = Modifier
+                                .mikaPressClickable(clipShape = MikaShapes.Pill) { galleryPicker.launch("image/*") }
                                 .clip(MikaShapes.Pill)
                                 .background(c.fill)
                                 .border(0.8.dp, c.hair, MikaShapes.Pill)
-                                .clickable { galleryPicker.launch("image/*") }
                                 .padding(horizontal = 12.dp, vertical = 7.dp),
                             verticalAlignment = Alignment.CenterVertically,
                             horizontalArrangement = Arrangement.spacedBy(6.dp),
@@ -723,31 +736,24 @@ internal fun CardEditorSheet(
                     }
                 }
 
-                if (showDesignStrip) {
-                    Row(
-                        modifier = Modifier
-                            .fillMaxWidth()
-                            .horizontalScroll(rememberScrollState()),
-                        horizontalArrangement = Arrangement.spacedBy(8.dp),
-                    ) {
-                        CardSkinPreset.entries.filter { it != CardSkinPreset.CustomImage }.forEach { preset ->
-                            val on = skinPreset == preset
-                            val res = drawableForPreset(preset)
-                            Box(
-                                modifier = Modifier
-                                    .size(width = 62.dp, height = 40.dp)
-                                    .clip(RoundedCornerShape(8.dp))
-                                    .border(if (on) 2.dp else 1.dp, if (on) c.accent else c.hair, RoundedCornerShape(8.dp))
-                                    .clickable { skinPreset = preset },
-                            ) {
-                                if (res != null) {
-                                    Image(painterResource(res), null, contentScale = ContentScale.Crop, modifier = Modifier.fillMaxWidth())
-                                } else {
-                                    Box(modifier = Modifier.fillMaxWidth().height(40.dp).background(brushForPreset(preset)))
-                                }
+                if (showDesignGallery) {
+                    CardDesignPickerSheet(
+                        selectedPreset = skinPreset,
+                        onPickSpec = { spec ->
+                            skinPreset = spec.preset
+                            if (existing == null && bankText.isBlank() && productText.isBlank()) {
+                                bankText = spec.title
+                                kind = spec.defaultKind
+                                currency = spec.defaultCurrency
                             }
-                        }
-                    }
+                            showDesignGallery = false
+                        },
+                        onImportCustomPhoto = {
+                            showDesignGallery = false
+                            galleryPicker.launch("image/*")
+                        },
+                        onDismiss = { showDesignGallery = false },
+                    )
                 }
 
                 // Bank + Product Name Card
@@ -829,7 +835,8 @@ internal fun CardEditorSheet(
                                     .background(c.surface)
                                     .padding(horizontal = 6.dp, vertical = 2.dp),
                             )
-                            Text("${curSpec.name} ${curSpec.code} ⌄", style = MikaType.Caption, color = c.ink)
+                            Text("${curSpec.name} ${curSpec.code}", style = MikaType.Caption, color = c.ink)
+                            Icon(MikaIcons.ChevronDown, contentDescription = null, tint = c.ink3, modifier = Modifier.size(13.dp))
                         }
                     }
                     SheetHairline()
@@ -887,10 +894,15 @@ internal fun CardEditorSheet(
                 ) {
                     if (kind == CardKind.Credit) {
                         Box {
-                            DashedPillButton("Due day · $billingDay ⌄", active = true) { showDueMenu = true }
-                            DropdownMenu(expanded = showDueMenu, onDismissRequest = { showDueMenu = false }) {
+                            DashedPillButton("Due day · $billingDay", active = true, trailingIcon = MikaIcons.ChevronDown) { showDueMenu = true }
+                            MikaDropdownMenu(expanded = showDueMenu, onDismissRequest = { showDueMenu = false }) {
                                 listOf(1, 5, 10, 15, 20, 25, 28).forEach { d ->
-                                    DropdownMenuItem(text = { Text("Day $d") }, onClick = { billingDay = d; showDueMenu = false })
+                                    MikaDropdownItem(
+                                        label = "Day $d",
+                                        icon = MikaIcons.Calendar,
+                                        selected = billingDay == d,
+                                        onClick = { billingDay = d; showDueMenu = false },
+                                    )
                                 }
                             }
                         }

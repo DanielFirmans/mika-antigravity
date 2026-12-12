@@ -30,10 +30,11 @@ import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.CircularProgressIndicator
-import androidx.compose.material3.DropdownMenu
-import androidx.compose.material3.DropdownMenuItem
 import androidx.compose.material3.Icon
 import androidx.compose.material3.Text
+import com.wangzan101.mika.ui.components.MikaDropdownItem
+import com.wangzan101.mika.ui.components.MikaDropdownMenu
+import com.wangzan101.mika.ui.components.mikaPressClickable
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
@@ -447,25 +448,34 @@ private fun LiveTranslateControlCard(
             }
 
             Box {
-                Text(
-                    text = displayModeShortLabel(cfg.displayMode),
-                    style = MikaType.Micro,
-                    color = c.ink,
+                Row(
                     modifier = Modifier
-                        .clip(MikaShapes.Pill)
+                        .mikaPressClickable(clipShape = MikaShapes.Pill) { modeMenuOpen = true }
                         .background(c.fill)
-                        .clickable { modeMenuOpen = true }
                         .padding(horizontal = 8.dp, vertical = 5.dp),
-                )
-                DropdownMenu(expanded = modeMenuOpen, onDismissRequest = { modeMenuOpen = false }) {
-                    TranslateDisplayMode.entries.forEach { mode ->
-                        DropdownMenuItem(
-                            text = {
-                                Text(
-                                    text = stringResource(displayModeTitleRes(mode)),
-                                    color = if (cfg.displayMode == mode) c.accent else c.ink,
-                                )
-                            },
+                    verticalAlignment = Alignment.CenterVertically,
+                    horizontalArrangement = Arrangement.spacedBy(3.dp),
+                ) {
+                    Text(
+                        text = displayModeShortLabel(cfg.displayMode),
+                        style = MikaType.Micro,
+                        color = c.ink,
+                    )
+                    Icon(
+                        imageVector = MikaIcons.ChevronDown,
+                        contentDescription = null,
+                        tint = c.ink3,
+                        modifier = Modifier.size(11.dp),
+                    )
+                }
+                MikaDropdownMenu(expanded = modeMenuOpen, onDismissRequest = { modeMenuOpen = false }, minWidth = 200.dp) {
+                    val modes = TranslateDisplayMode.entries
+                    modes.forEachIndexed { idx, mode ->
+                        MikaDropdownItem(
+                            label = stringResource(displayModeTitleRes(mode)),
+                            icon = displayModeVectorIcon(mode),
+                            selected = cfg.displayMode == mode,
+                            showDividerBelow = idx < modes.lastIndex,
                             onClick = {
                                 modeMenuOpen = false
                                 manager.setDisplayMode(mode)
@@ -618,4 +628,13 @@ private fun displayModeTitleRes(mode: TranslateDisplayMode): Int = when (mode) {
     TranslateDisplayMode.FixedRegionLive -> R.string.translate_mode_fixed_live
     TranslateDisplayMode.ComicManga -> R.string.translate_mode_comic
     TranslateDisplayMode.FloatingPanel -> R.string.translate_mode_panel
+}
+
+private fun displayModeVectorIcon(mode: TranslateDisplayMode) = when (mode) {
+    TranslateDisplayMode.LiveAuto -> MikaIcons.Ripple
+    TranslateDisplayMode.FullScreenInPlace -> MikaIcons.Layers
+    TranslateDisplayMode.AreaSelect -> MikaIcons.Scan
+    TranslateDisplayMode.FixedRegionLive -> MikaIcons.Pin
+    TranslateDisplayMode.ComicManga -> MikaIcons.Chats
+    TranslateDisplayMode.FloatingPanel -> MikaIcons.Screens
 }

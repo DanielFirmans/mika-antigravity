@@ -373,6 +373,124 @@ object MikaIcons {
         "M4.5 11.5 V5.5 a1 1 0 0 1 1 -1 h6 l7 7 a1.5 1.5 0 0 1 0 2.1 l-4.9 4.9 a1.5 1.5 0 0 1 -2.1 0 z",
         "M8.5 8.5 a0.9 0.9 0 1 0 0 .01",
     )
+    /** Directional & UI control chevrons (vector-crisp replacement for raw Unicode arrows). */
+    val ChevronDown = stroke("chevron-down", "M6 9 l6 6 l6 -6", width = 2f)
+    val ChevronUp = stroke("chevron-up", "M6 15 l6 -6 l6 6", width = 2f)
+    val ChevronLeft = stroke("chevron-left", "M15 6 l-6 6 l6 6", width = 2f)
+    val ChevronRight = stroke("chevron-right", "M9 6 l6 6 l-6 6", width = 2f)
+    val SortArrows = stroke("sort-arrows", "M7 4 v16 M4 7 l3 -3 l3 3", "M17 20 V4 M14 17 l3 3 l3 -3")
+    val Layers = stroke("layers", "M12 3 l9 4.5 l-9 4.5 l-9 -4.5 z", "M3 12 l9 4.5 l9 -4.5", "M3 16.5 l9 4.5 l9 -4.5")
+    val Reorder = stroke("reorder", "M5 8 h14 M5 12 h14 M5 16 h14")
+    val Repeat = stroke(
+        "repeat",
+        "M17 2 l4 4 l-4 4",
+        "M3 11 V9 a4 4 0 0 1 4 -4 h14",
+        "M7 22 l-4 -4 l4 -4",
+        "M21 13 v2 a4 4 0 0 1 -4 4 H3",
+    )
+    val Speedometer = stroke(
+        "speedometer",
+        "M4.5 17 a8 8 0 1 1 15 0",
+        "M12 14.5 l4 -4",
+        "M10.8 14.5 a1.2 1.2 0 1 0 2.4 0 a1.2 1.2 0 1 0 -2.4 0",
+    )
+    val Upload = stroke("upload", "M12 16 V4", "M7 9 l5 -5 l5 5", "M5 19.5 h14")
+    val Sliders = stroke("sliders", "M4 7 h16 M4 17 h16 M9 4.5 v5 M15 14.5 v5")
+    /** Feature & Custom Category icons. */
+    val Coffee = stroke(
+        "coffee",
+        "M5 9 h11 v5.5 a4.5 4.5 0 0 1 -4.5 4.5 h-2 a4.5 4.5 0 0 1 -4.5 -4.5 z",
+        "M16 10.5 h2 a2.2 2.2 0 0 1 0 4.4 h-2",
+        "M8 4.5 v2 M12 4.5 v2",
+    )
+    val Car = stroke(
+        "car",
+        "M5 11 l2 -4.5 h10 l2 4.5",
+        "M4 11 h16 v5.5 h-16 z",
+        "M7.5 16.5 a1.5 1.5 0 1 0 0 .01 M16.5 16.5 a1.5 1.5 0 1 0 0 .01",
+    )
+    val ShoppingBag = stroke(
+        "shopping-bag",
+        "M5 8.5 h14 l1 11.5 H4 z",
+        "M8.5 8.5 V7 a3.5 3.5 0 0 1 7 0 v1.5",
+    )
+    val HeartPulse = stroke(
+        "heart-pulse",
+        "M3.5 12 h3.5 l2 -4.5 l3.5 9 l2.5 -4.5 H20.5",
+    )
+    val Gamepad = stroke(
+        "gamepad",
+        "M6 8 h12 a3.5 3.5 0 0 1 3.5 3.5 v2.5 a3 3 0 0 1 -5 2.2 l-1.5 -1.4 h-6 l-1.5 1.4 a3 3 0 0 1 -5 -2.2 V11.5 A3.5 3.5 0 0 1 6 8 z",
+        "M8 11.5 v3 M6.5 13 h3 M15.5 11.8 h.01 M17.5 13.8 h.01",
+    )
+    val TrendingUp = stroke("trending-up", "M3.5 17 l6 -6 l4 4 l7 -7", "M15.5 8 h5 v5")
+    val Coins = stroke(
+        "coins",
+        "M4 8 c0 -2 3.5 -3 7 -3 s7 1 7 3 s-3.5 3 -7 3 s-7 -1 -7 -3 z",
+        "M4 8 v4.5 c0 2 3.5 3 7 3 s7 -1 7 -3 V8",
+        "M4 12.5 v4.5 c0 2 3.5 3 7 3 s7 -1 7 -3 v-4.5",
+    )
+    val Gift = stroke(
+        "gift",
+        "M4.5 9.5 h15 v3 h-15 z",
+        "M6 12.5 v7 h12 v-7",
+        "M12 9.5 v10",
+        "M12 9.5 c-2 0 -4 -1.2 -4 -2.8 a2 2 0 0 1 4 0 c0 1.6 0 2.8 0 2.8 z",
+        "M12 9.5 c2 0 4 -1.2 4 -2.8 a2 2 0 0 0 -4 0",
+    )
+    val GraduationCap = stroke(
+        "graduation-cap",
+        "M2.5 10 l9.5 -4.5 l9.5 4.5 l-9.5 4.5 z",
+        "M6.5 12 v4.5 c0 1.8 2.5 3 5.5 3 s5.5 -1.2 5.5 -3 V12",
+        "M21 10.5 v5",
+    )
+    val Plane = stroke(
+        "plane",
+        "M12 3 v17 M4 13 l8 -3 l8 3 M8 19 l4 -1.5 l4 1.5",
+    )
+    val Wifi = stroke(
+        "wifi",
+        "M4.5 9.5 a11 11 0 0 1 15 0",
+        "M7.5 13 a7 7 0 0 1 9 0",
+        "M10.5 16.5 a2.5 2.5 0 0 1 3 0",
+        "M12 19.5 h.01",
+    )
+    val Wallet = stroke(
+        "wallet",
+        "M4 7.5 a2 2 0 0 1 2 -2 h12 a1.5 1.5 0 0 1 1.5 1.5 v2.5 H16 a2.5 2.5 0 0 0 0 5 h3.5 v3 a2 2 0 0 1 -2 2 H6 a2 2 0 0 1 -2 -2 z",
+        "M16.5 12 h.01",
+    )
+    val Music = stroke("music", "M9 17 V6 l10 -2 v11", "M5.5 17 a2 2 0 1 0 3.5 0", "M15.5 15 a2 2 0 1 0 3.5 0")
+    val Film = stroke(
+        "film",
+        "M4 5.5 h16 a1.5 1.5 0 0 1 1.5 1.5 v10 a1.5 1.5 0 0 1 -1.5 1.5 H4 a1.5 1.5 0 0 1 -1.5 -1.5 V7 A1.5 1.5 0 0 1 4 5.5 z",
+        "M7.5 5.5 v13 M16.5 5.5 v13 M2.5 12 h5 M16.5 12 h5",
+    )
+    val Flame = stroke(
+        "flame",
+        "M12 3.5 c2.5 2.5 5 5.5 5 9 a5 5 0 0 1 -10 0 c0 -2.2 1.2 -4.2 2.5 -5.8 c.3 1.3 1.2 2.1 2.2 2.1 c-1 -1.8 -.7 -3.8 .3 -5.3 z",
+    )
+    val Palette = stroke(
+        "palette",
+        "M12 3.5 a8.5 8.5 0 1 0 0 17 h1.2 a2 2 0 0 0 1.8 -2.8 c-.4 -.9 .2 -1.9 1.2 -1.9 H18 a2.5 2.5 0 0 0 2.5 -2.5 c0 -5.4 -3.8 -9.8 -8.5 -9.8 z",
+        "M8 10 h.01 M11.5 7.5 h.01 M15.5 10 h.01 M9 14.5 h.01",
+    )
+    val Bank = stroke(
+        "bank",
+        "M3.5 9.5 L12 4 l8.5 5.5 z",
+        "M5.5 12 v5.5 M9.8 12 v5.5 M14.2 12 v5.5 M18.5 12 v5.5 M3.5 19.5 h17",
+    )
+    val Mail = stroke(
+        "mail",
+        "M4.5 6 h15 a1.5 1.5 0 0 1 1.5 1.5 v9 a1.5 1.5 0 0 1 -1.5 1.5 h-15 A1.5 1.5 0 0 1 3 16.5 v-9 A1.5 1.5 0 0 1 4.5 6 z",
+        "M3.5 7 l8.5 6 l8.5 -6",
+    )
+    val Scan = stroke(
+        "scan",
+        "M4 8 V5.5 A1.5 1.5 0 0 1 5.5 4 H8 M16 4 h2.5 A1.5 1.5 0 0 1 20 5.5 V8",
+        "M20 16 v2.5 a1.5 1.5 0 0 1 -1.5 1.5 H16 M8 20 H5.5 A1.5 1.5 0 0 1 4 18.5 V16",
+        "M6 12 h12",
+    )
     /** 实心:感叹号。 */
     val Exclaim = filled(
         "exclaim", "M12 4.5 a1.5 1.5 0 0 1 1.5 1.5 v7.5 a1.5 1.5 0 0 1 -3 0 V6 A1.5 1.5 0 0 1 12 4.5 z",

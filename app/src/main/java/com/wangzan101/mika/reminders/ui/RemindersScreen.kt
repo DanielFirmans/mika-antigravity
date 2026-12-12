@@ -5,14 +5,15 @@ import android.app.TimePickerDialog
 import androidx.activity.compose.BackHandler
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
-import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.ExperimentalLayoutApi
 import androidx.compose.foundation.layout.FlowRow
+import androidx.compose.foundation.layout.IntrinsicSize
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.fillMaxHeight
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
@@ -53,6 +54,7 @@ import com.wangzan101.mika.reminders.ReminderRepeat
 import com.wangzan101.mika.ui.components.ActionSheet
 import com.wangzan101.mika.ui.components.BarIconButton
 import com.wangzan101.mika.ui.components.ButtonKind
+import com.wangzan101.mika.ui.components.mikaPressClickable
 import com.wangzan101.mika.ui.components.ButtonSize
 import com.wangzan101.mika.ui.components.EmptyNote
 import com.wangzan101.mika.ui.components.GroupCard
@@ -378,14 +380,14 @@ private fun ReminderEditorDialog(
                 }
 
                 Text(stringResource(R.string.reminders_mode_label), style = MikaType.Label, color = c.ink3)
-                Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                Row(Modifier.fillMaxWidth().height(IntrinsicSize.Max), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                     ModeCard(
                         selected = priority == ReminderPriority.Notification,
                         icon = MikaIcons.Bell,
                         title = stringResource(R.string.reminders_mode_notif_short),
                         sub = stringResource(R.string.reminders_mode_notif_desc),
                         onClick = { priority = ReminderPriority.Notification },
-                        modifier = Modifier.weight(1f),
+                        modifier = Modifier.weight(1f).fillMaxHeight(),
                     )
                     ModeCard(
                         selected = priority == ReminderPriority.FullScreenAlarm,
@@ -393,7 +395,7 @@ private fun ReminderEditorDialog(
                         title = stringResource(R.string.reminders_mode_alarm_short),
                         sub = stringResource(R.string.reminders_mode_alarm_desc),
                         onClick = { priority = ReminderPriority.FullScreenAlarm },
-                        modifier = Modifier.weight(1f),
+                        modifier = Modifier.weight(1f).fillMaxHeight(),
                     )
                 }
 
@@ -403,10 +405,9 @@ private fun ReminderEditorDialog(
                         val active = repeat == rep
                         Box(
                             Modifier
-                                .clip(RoundedCornerShape(10.dp))
+                                .mikaPressClickable(clipShape = RoundedCornerShape(10.dp)) { repeat = rep }
                                 .background(if (active) c.accentSoft else c.fill)
                                 .border(1.dp, if (active) c.accent else c.hair, RoundedCornerShape(10.dp))
-                                .clickable { repeat = rep }
                                 .padding(horizontal = 10.dp, vertical = 6.dp),
                         ) {
                             Text(
@@ -440,9 +441,8 @@ private fun PickerChip(label: String, icon: androidx.compose.ui.graphics.vector.
     val c = MikaTheme.colors
     Row(
         modifier
-            .clip(RoundedCornerShape(12.dp))
+            .mikaPressClickable(clipShape = RoundedCornerShape(12.dp), onClick = onClick)
             .background(c.fill)
-            .clickable(onClick = onClick)
             .padding(horizontal = 10.dp, vertical = 10.dp),
         verticalAlignment = Alignment.CenterVertically,
         horizontalArrangement = Arrangement.spacedBy(6.dp),
@@ -457,9 +457,8 @@ private fun QuickChip(label: String, onClick: () -> Unit) {
     val c = MikaTheme.colors
     Box(
         Modifier
-            .clip(RoundedCornerShape(10.dp))
+            .mikaPressClickable(clipShape = RoundedCornerShape(10.dp), onClick = onClick)
             .background(c.fill)
-            .clickable(onClick = onClick)
             .padding(horizontal = 10.dp, vertical = 6.dp),
     ) {
         Text(label, style = MikaType.Hint, color = c.ink2)
@@ -478,10 +477,9 @@ private fun ModeCard(
     val c = MikaTheme.colors
     Column(
         modifier
-            .clip(RoundedCornerShape(12.dp))
+            .mikaPressClickable(clipShape = RoundedCornerShape(12.dp), onClick = onClick)
             .background(if (selected) c.accentSoft else c.fill)
             .border(1.dp, if (selected) c.accent else c.hair, RoundedCornerShape(12.dp))
-            .clickable(onClick = onClick)
             .padding(10.dp),
         verticalArrangement = Arrangement.spacedBy(4.dp),
     ) {

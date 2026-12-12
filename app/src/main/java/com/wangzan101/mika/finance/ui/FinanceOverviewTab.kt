@@ -6,6 +6,7 @@ import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.IntrinsicSize
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxHeight
@@ -41,11 +42,16 @@ import com.wangzan101.mika.finance.FinancePersistedState
 import com.wangzan101.mika.finance.WishlistItem
 import com.wangzan101.mika.ui.components.ButtonKind
 import com.wangzan101.mika.ui.components.ButtonSize
+import com.wangzan101.mika.ui.components.FinanceNumType
 import com.wangzan101.mika.ui.components.MikaButton
+import com.wangzan101.mika.ui.components.MikaDropdownItem
+import com.wangzan101.mika.ui.components.MikaDropdownMenu
+import com.wangzan101.mika.ui.components.mikaPressClickable
 import com.wangzan101.mika.ui.theme.MikaIcons
 import com.wangzan101.mika.ui.theme.MikaShapes
 import com.wangzan101.mika.ui.theme.MikaTheme
 import com.wangzan101.mika.ui.theme.MikaType
+import androidx.compose.ui.graphics.vector.ImageVector
 import java.util.Calendar
 import java.util.Locale
 
@@ -82,10 +88,11 @@ internal fun FinanceOverviewTab(
 ) {
     val c = MikaTheme.colors
     val hide = state.hideBalances
-    fun fmt(v: Double) = if (hide) "••••" else CurrencyCatalog.format(v, overview.baseCurrency)
-    fun fmtCompact(v: Double) = if (hide) "••••" else if (overview.baseCurrency == "IDR") CurrencyCatalog.formatCompactIdr(v) else fmt(v)
+    fun fmt(v: Double) = if (hide) "••••" else CurrencyCatalog.formatClean(v, overview.baseCurrency, overview.baseCurrency)
+    fun fmtCompact(v: Double) = if (hide) "••••" else if (overview.baseCurrency == "IDR" && kotlin.math.abs(v) >= 10_000.0) CurrencyCatalog.formatCompactIdr(v) else fmt(v)
 
     var filter by remember { mutableStateOf(OverviewScopeFilter.ComingUp) }
+    var showFilterMenu by remember { mutableStateOf(false) }
 
     Column(verticalArrangement = Arrangement.spacedBy(12.dp)) {
         // Two-tone split Hero Card: Left to spend • X days left
@@ -123,12 +130,12 @@ internal fun FinanceOverviewTab(
                 )
                 Text(
                     text = fmtCompact(overview.leftToSpendBase),
-                    style = MikaType.Display.copy(fontSize = 34.sp, fontWeight = FontWeight.Bold),
+                    style = FinanceNumType.Hero,
                     color = if (overview.leftToSpendBase < 0.0) c.bad else if (remFrac > 0.28f) Color(0xFF101318) else Color.White,
                 )
                 Text(
                     text = "${fmtCompact(overview.spentThisMonthBase)} spent · ${fmtCompact(overview.monthlyBudgetBase)} budget",
-                    style = MikaType.Caption,
+                    style = FinanceNumType.Caption,
                     color = if (remFrac > 0.55f) Color(0xFF3E4452) else Color(0xFFCDD3DF),
                 )
             }
@@ -140,27 +147,48 @@ internal fun FinanceOverviewTab(
             horizontalArrangement = Arrangement.SpaceBetween,
             verticalAlignment = Alignment.CenterVertically,
         ) {
-            Text(
-                text = "${stringResource(filter.labelRes)} ⌄",
-                style = MikaType.Label,
-                color = c.ink,
-                modifier = Modifier
-                    .clip(MikaShapes.Pill)
-                    .background(c.surface)
-                    .border(0.8.dp, c.hair, MikaShapes.Pill)
-                    .clickable {
-                        val all = OverviewScopeFilter.entries
-                        filter = all[(all.indexOf(filter) + 1) % all.size]
+            Box {
+                Row(
+                    modifier = Modifier
+                        .mikaPressClickable(clipShape = MikaShapes.Pill) { showFilterMenu = true }
+                        .clip(MikaShapes.Pill)
+                        .background(c.surface)
+                        .border(0.8.dp, c.hair, MikaShapes.Pill)
+                        .padding(horizontal = 15.dp, vertical = 9.dp),
+                    verticalAlignment = Alignment.CenterVertically,
+                    horizontalArrangement = Arrangement.spacedBy(6.dp),
+                ) {
+                    Text(
+                        text = stringResource(filter.labelRes),
+                        style = MikaType.Label,
+                        color = c.ink,
+                        maxLines = 1,
+                    )
+                    Icon(
+                        imageVector = MikaIcons.ChevronDown,
+                        contentDescription = null,
+                        tint = c.ink3,
+                        modifier = Modifier.size(14.dp),
+                    )
+                }
+                MikaDropdownMenu(expanded = showFilterMenu, onDismissRequest = { showFilterMenu = false }) {
+                    OverviewScopeFilter.entries.forEach { opt ->
+                        MikaDropdownItem(
+                            label = stringResource(opt.labelRes),
+                            icon = MikaIcons.Calendar,
+                            selected = filter == opt,
+                            onClick = { filter = opt; showFilterMenu = false },
+                        )
                     }
-                    .padding(horizontal = 16.dp, vertical = 9.dp),
-            )
+                }
+            }
             Box(
                 modifier = Modifier
                     .size(38.dp)
+                    .mikaPressClickable(clipShape = CircleShape, onClick = onOpenSettings)
                     .clip(CircleShape)
                     .background(c.surface)
-                    .border(0.8.dp, c.hair, CircleShape)
-                    .clickable(onClick = onOpenSettings),
+                    .border(0.8.dp, c.hair, CircleShape),
                 contentAlignment = Alignment.Center,
             ) {
                 Icon(MikaIcons.Gear, contentDescription = null, tint = c.ink2, modifier = Modifier.size(18.dp))
@@ -188,11 +216,14 @@ internal fun FinanceOverviewTab(
             verticalArrangement = Arrangement.spacedBy(10.dp),
         ) {
             Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween, verticalAlignment = Alignment.CenterVertically) {
-                Text(stringResource(R.string.finance_upcoming_heading), style = MikaType.Title, color = Color.White)
+                Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                    Icon(MikaIcons.Calendar, contentDescription = null, tint = Color(0xFF8FE39B), modifier = Modifier.size(17.dp))
+                    Text(stringResource(R.string.finance_upcoming_heading), style = MikaType.Title, color = Color.White)
+                }
                 Text(
                     text = if (activeRules.isEmpty()) stringResource(R.string.finance_recurring_empty_short)
                     else "+${fmtCompact(overview.upcomingIncomeBase)} / -${fmtCompact(overview.upcomingBillsBase)}",
-                    style = MikaType.Label,
+                    style = FinanceNumType.Caption,
                     color = Color(0xFF8FE39B),
                 )
             }
@@ -200,26 +231,31 @@ internal fun FinanceOverviewTab(
         }
 
         // 2-column tinted cards: Card Bills (brown) & Subscriptions (slate-blue)
-        Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(10.dp)) {
+        Row(
+            modifier = Modifier.fillMaxWidth().height(IntrinsicSize.Max),
+            horizontalArrangement = Arrangement.spacedBy(10.dp),
+        ) {
             TintedTileCard(
                 title = stringResource(R.string.finance_tile_card_bills),
                 value = fmtCompact(overview.cardBillsBase),
                 subtitle = if (overview.cardBillsBase > 0.0) stringResource(R.string.finance_tile_card_bills_due) else stringResource(R.string.finance_tile_card_bills_sub),
+                icon = MikaIcons.CreditCard,
                 bg = Color(0xFF261914),
                 borderCol = Color(0xFF472C22),
                 accentCol = Color(0xFFF3B18C),
                 onClick = onOpenWallet,
-                modifier = Modifier.weight(1f),
+                modifier = Modifier.weight(1f).fillMaxHeight(),
             )
             TintedTileCard(
                 title = stringResource(R.string.finance_tile_subscriptions),
                 value = fmtCompact(overview.subscriptionsBase),
                 subtitle = "${activeRules.count { it.isSubscription && it.enabled }} subscriptions active",
+                icon = MikaIcons.Repeat,
                 bg = Color(0xFF131D27),
                 borderCol = Color(0xFF22364A),
                 accentCol = Color(0xFF93C5FD),
                 onClick = onOpenBills,
-                modifier = Modifier.weight(1f),
+                modifier = Modifier.weight(1f).fillMaxHeight(),
             )
         }
 
@@ -234,8 +270,21 @@ internal fun FinanceOverviewTab(
             verticalArrangement = Arrangement.spacedBy(8.dp),
         ) {
             Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween, verticalAlignment = Alignment.CenterVertically) {
-                Text(stringResource(R.string.finance_to_review_heading), style = MikaType.Title, color = Color.White)
-                Text("${state.pendingReviews.size}", style = MikaType.Label, color = Color(0xFFD8B4FE))
+                Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                    Icon(MikaIcons.Bell, contentDescription = null, tint = Color(0xFFD8B4FE), modifier = Modifier.size(17.dp))
+                    Text(stringResource(R.string.finance_to_review_heading), style = MikaType.Title, color = Color.White)
+                }
+                Row(
+                    modifier = Modifier
+                        .clip(RoundedCornerShape(50))
+                        .background(Color(0xFF35223D))
+                        .padding(horizontal = 10.dp, vertical = 4.dp),
+                    verticalAlignment = Alignment.CenterVertically,
+                    horizontalArrangement = Arrangement.spacedBy(4.dp),
+                ) {
+                    Text("${state.pendingReviews.size}", style = FinanceNumType.Badge, color = Color(0xFFE9D5FF))
+                    Icon(MikaIcons.ChevronRight, contentDescription = null, tint = Color(0xFFD8B4FE), modifier = Modifier.size(12.dp))
+                }
             }
             if (state.pendingReviews.isEmpty()) {
                 Text(
@@ -279,26 +328,31 @@ internal fun FinanceOverviewTab(
         }
 
         // Unlocked Net Worth & Forecast Row
-        Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(10.dp)) {
+        Row(
+            modifier = Modifier.fillMaxWidth().height(IntrinsicSize.Max),
+            horizontalArrangement = Arrangement.spacedBy(10.dp),
+        ) {
             TintedTileCard(
                 title = stringResource(R.string.finance_tile_net_worth),
                 value = fmt(overview.totalNetWorthBase),
                 subtitle = "Assets ${fmtCompact(overview.totalPortfolioValueBase)}",
+                icon = MikaIcons.TrendingUp,
                 bg = c.surface,
                 borderCol = c.hair,
                 accentCol = c.ok,
                 onClick = onOpenAssets,
-                modifier = Modifier.weight(1f),
+                modifier = Modifier.weight(1f).fillMaxHeight(),
             )
             TintedTileCard(
                 title = stringResource(R.string.finance_tile_forecast),
                 value = fmt(overview.balanceForecastBase),
                 subtitle = "Cash ${fmtCompact(overview.totalCashBalanceBase)}",
+                icon = MikaIcons.Spark,
                 bg = c.surface,
                 borderCol = c.hair,
                 accentCol = c.accent,
                 onClick = onOpenBills,
-                modifier = Modifier.weight(1f),
+                modifier = Modifier.weight(1f).fillMaxHeight(),
             )
         }
 
@@ -327,18 +381,27 @@ private fun TintedTileCard(
     accentCol: Color,
     onClick: () -> Unit,
     modifier: Modifier = Modifier,
+    icon: ImageVector? = null,
 ) {
     Column(
         modifier = modifier
+            .mikaPressClickable(clipShape = RoundedCornerShape(20.dp), onClick = onClick)
             .clip(RoundedCornerShape(20.dp))
             .background(bg)
             .border(0.8.dp, borderCol, RoundedCornerShape(20.dp))
-            .clickable(onClick = onClick)
             .padding(14.dp),
-        verticalArrangement = Arrangement.spacedBy(4.dp),
+        verticalArrangement = Arrangement.spacedBy(5.dp),
     ) {
-        Text(title, style = MikaType.BodyStrong, color = Color.White, maxLines = 1)
-        Text(value, style = MikaType.Title, color = accentCol, maxLines = 1, overflow = TextOverflow.Ellipsis)
+        Row(
+            verticalAlignment = Alignment.CenterVertically,
+            horizontalArrangement = Arrangement.spacedBy(6.dp),
+        ) {
+            if (icon != null) {
+                Icon(icon, contentDescription = null, tint = accentCol, modifier = Modifier.size(14.dp))
+            }
+            Text(title, style = MikaType.BodyStrong, color = Color.White, maxLines = 1, overflow = TextOverflow.Ellipsis)
+        }
+        Text(value, style = FinanceNumType.Title, color = accentCol, maxLines = 1, overflow = TextOverflow.Ellipsis)
         Text(subtitle, style = MikaType.Micro, color = Color.White.copy(alpha = 0.72f), maxLines = 2, overflow = TextOverflow.Ellipsis)
     }
 }

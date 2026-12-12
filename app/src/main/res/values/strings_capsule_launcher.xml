@@ -1,6 +1,6 @@
 <?xml version="1.0" encoding="utf-8"?>
 <resources>
-    <string name="capsule_arc_ask_screen">Ask about this screen</string>
+    <string name="capsule_arc_ask_screen">Ask</string>
     <string name="capsule_arc_talk">Talk</string>
     <string name="capsule_arc_type">Type</string>
     <string name="capsule_arc_hide">Hide</string>

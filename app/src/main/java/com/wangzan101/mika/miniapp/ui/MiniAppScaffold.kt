@@ -14,13 +14,13 @@ import androidx.compose.foundation.layout.imePadding
 import androidx.compose.foundation.layout.navigationBarsPadding
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
-import androidx.compose.material3.DropdownMenu
-import androidx.compose.material3.DropdownMenuItem
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.ModalBottomSheet
 import androidx.compose.material3.rememberModalBottomSheetState
 import androidx.compose.material3.Icon
 import androidx.compose.material3.Text
+import com.wangzan101.mika.ui.components.MikaDropdownItem
+import com.wangzan101.mika.ui.components.MikaDropdownMenu
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
@@ -119,13 +119,15 @@ private fun MoreMenu(items: List<MiniAppMenuItem>) {
     var open by remember { mutableStateOf(false) }
     Box {
         BarIconButton(MikaIcons.More, stringResource(R.string.more), { open = true })
-        DropdownMenu(open, { open = false }) {
-            items.forEach { item ->
-                val tint = if (item.destructive) MikaTheme.colors.bad else MikaTheme.colors.ink
-                DropdownMenuItem(
-                    text = { Text(item.label, style = MikaType.Body, color = tint) },
+        MikaDropdownMenu(open, { open = false }, minWidth = 190.dp) {
+            items.forEachIndexed { idx, item ->
+                val tint = if (item.destructive) MikaTheme.colors.bad else null
+                MikaDropdownItem(
+                    label = item.label,
+                    icon = item.icon,
+                    tint = tint,
+                    showDividerBelow = idx < items.lastIndex,
                     onClick = { open = false; item.onClick() },
-                    leadingIcon = { Icon(item.icon, null, Modifier.size(MikaSize.Icon), tint = tint) },
                     modifier = Modifier.testTag(item.tag),
                 )
             }

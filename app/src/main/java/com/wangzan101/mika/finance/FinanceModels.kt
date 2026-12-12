@@ -74,6 +74,44 @@ object CurrencyCatalog {
         return if (includeSymbol) "$prefix${s.symbol} $numStr" else "$prefix$numStr"
     }
 
+    /**
+     * Clean Worthful-style currency formatter:
+     * - Uses US grouping (`1,181,806`) and strips `.00` on exact integer amounts.
+     * - Omits repeated currency symbol for [baseCurrency] unless [showBaseSymbol] is true,
+     *   while keeping the symbol for foreign currencies (e.g. `US$ 120`, `S$ 45.50`).
+     */
+    fun formatClean(
+        amount: Double,
+        code: String = "IDR",
+        baseCurrency: String = "IDR",
+        signed: Boolean = false,
+        showBaseSymbol: Boolean = false,
+    ): String {
+        val s = spec(code)
+        val absVal = abs(amount)
+        val isZero = absVal < 1e-6
+        val showSymbol = showBaseSymbol || !s.code.equals(baseCurrency, ignoreCase = true)
+        val prefix = when {
+            isZero -> ""
+            signed && amount > 0.0 -> "+"
+            amount < 0.0 -> "-"
+            else -> ""
+        }
+        val roundedInt = absVal.roundToLong()
+        val isWhole = abs(absVal - roundedInt.toDouble()) < 1e-4
+        val nf = NumberFormat.getNumberInstance(Locale.US).apply {
+            if (s.decimals == 0 || isWhole) {
+                minimumFractionDigits = 0
+                maximumFractionDigits = 0
+            } else {
+                minimumFractionDigits = s.decimals
+                maximumFractionDigits = s.decimals
+            }
+        }
+        val numStr = if (s.decimals == 0 || isWhole) nf.format(roundedInt) else nf.format(absVal)
+        return if (showSymbol) "$prefix${s.symbol} $numStr" else "$prefix$numStr"
+    }
+
     fun formatCompactIdr(amount: Double): String {
         val a = abs(amount)
         val sign = if (amount < 0) "-" else ""
@@ -91,6 +129,7 @@ enum class CardKind { Debit, Credit, EWallet, Cash, Savings }
 
 @Serializable
 enum class CardSkinPreset {
+    // Classic / starter skins (kept for backwards serialization compatibility)
     UobBlue,
     ChaseDebit,
     DbsPlatinum,
@@ -101,7 +140,41 @@ enum class CardSkinPreset {
     GradientEmerald,
     GradientGold,
     CustomImage,
+
+    // High-Tier Global Card Gallery — Indonesia
+    BcaSolitaire,
+    MandiriPrioritas,
+    BriPrioritas,
+    BniEmerald,
+    CimbPrivate,
+    JagoBlack,
+
+    // Global & USA Flagships
+    CenturionBlack,
+    PlatinumMetal,
+    JpMorganReserve,
+    AppleTitanium,
+
+    // Asia Flagships
+    DbsInsignia,
+    UobReserve,
+    OcbcPremier,
+    HsbcJade,
+    JcbTheClass,
+    IcbcPrivateGold,
+
+    // Europe & UAE Flagships
+    RevolutUltra,
+    CouttsSilk,
+    EmiratesInfinite,
 }
+
+@Serializable
+data class FinanceCategoryDef(
+    val name: String,
+    val iconKey: String = "Tag",
+    val colorHex: Long = 0xFF34C759L,
+)
 
 @Serializable
 enum class TxType { Charge, Payment, Transfer }
@@ -300,7 +373,9 @@ data class FinancePersistedState(
     val recurringRules: List<RecurringRule> = emptyList(),
     val assets: List<PortfolioAsset> = emptyList(),
     val categories: List<String> = DEFAULT_CATEGORIES,
+    val categoryDefs: List<FinanceCategoryDef> = emptyList(),
     val assetCategories: List<String> = DEFAULT_ASSET_CATEGORIES,
+    val budgetsByCategory: Map<String, Double> = emptyMap(),
     val pendingReviews: List<PendingReviewNotice> = emptyList(),
     val wishlist: List<WishlistItem> = emptyList(),
     val impulseThresholdIdr: Double = 300_000.0,
@@ -308,18 +383,7 @@ data class FinancePersistedState(
 ) {
     companion object {
         val DEFAULT_ASSET_CATEGORIES: List<String> = emptyList()
-        val DEFAULT_CATEGORIES = listOf(
-            "Jajan",
-            "Makan",
-            "Transport",
-            "Utility",
-            "Belanja",
-            "Tagihan",
-            "Gaji",
-            "Investasi",
-            "Kesehatan",
-            "Hiburan",
-        )
+        val DEFAULT_CATEGORIES: List<String> = emptyList()
     }
 }
 

@@ -10,6 +10,7 @@ import com.wangzan101.mika.core.tool.ToolContext
 import com.wangzan101.mika.core.tool.ToolDef
 import com.wangzan101.mika.core.tool.ToolExecution
 import com.wangzan101.mika.core.tool.Verb
+import com.wangzan101.mika.core.tool.bool
 import com.wangzan101.mika.core.tool.okObj
 import com.wangzan101.mika.core.tool.str
 import kotlinx.serialization.json.buildJsonArray
@@ -34,6 +35,7 @@ internal object ManageDownload : AgentTool {
             "url" to str("Direct file URL or video/TikTok/social link to download (for op=enqueue)."),
             "fileName" to str("Optional custom output filename."),
             "folder" to str("Optional subfolder name under the configured download folder."),
+            "audio_only" to bool("When true on op=enqueue, extract MP3 audio from YouTube/TikTok/video links."),
             "id" to str("Download task id from list/enqueue (for pause, resume, cancel)."),
         ),
         emptyList(),
@@ -93,6 +95,7 @@ internal object ManageDownload : AgentTool {
                     url = url,
                     fileName = a.str("fileName", max = 200)?.trim()?.takeIf { it.isNotEmpty() },
                     folderOverride = a.str("folder", max = 120)?.trim()?.takeIf { it.isNotEmpty() },
+                    audioOnly = a.bool("audio_only", false),
                 )
                 ToolExecution(committed = res.ok, content = okObj {
                     put("ok", res.ok)

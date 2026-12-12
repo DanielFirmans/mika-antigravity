@@ -30,6 +30,8 @@ import androidx.compose.material3.Icon
 import androidx.compose.material3.ModalBottomSheet
 import androidx.compose.material3.Text
 import androidx.compose.material3.rememberModalBottomSheetState
+import com.wangzan101.mika.ui.components.FinanceNumType
+import com.wangzan101.mika.ui.components.mikaPressClickable
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableIntStateOf
@@ -98,8 +100,8 @@ internal fun SpendingTabContent(
     val hide = state.hideBalances
     val rates = state.fxRatesToIdr
     val base = overview.baseCurrency
-    fun fmt(v: Double) = if (hide) "••••" else CurrencyCatalog.format(v, base, includeSymbol = false)
-    fun fmtSigned(v: Double) = if (hide) "••••" else CurrencyCatalog.format(v, base, includeSymbol = false, signed = true)
+    fun fmt(v: Double) = if (hide) "••••" else CurrencyCatalog.formatClean(v, base, base)
+    fun fmtSigned(v: Double) = if (hide) "••••" else CurrencyCatalog.formatClean(v, base, base, signed = true)
 
     var showFilters by remember { mutableStateOf(false) }
     var filterType by remember { mutableStateOf(SpendingFilterType.All) }
@@ -226,7 +228,10 @@ internal fun SpendingTabContent(
                     },
                 ) {
                     Text("$monthShort $year", style = MikaType.Micro.copy(fontWeight = FontWeight.SemiBold), color = c.ink)
-                    Text("${filterCategory ?: filterType.name} ⌄", style = MikaType.Micro, color = c.ink3)
+                    Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(2.dp)) {
+                        Text(filterCategory ?: filterType.name, style = MikaType.Micro, color = c.ink3)
+                        Icon(MikaIcons.ChevronDown, contentDescription = null, tint = c.ink3, modifier = Modifier.size(11.dp))
+                    }
                 }
                 Box(modifier = Modifier.width(0.8.dp).height(20.dp).background(c.hair))
                 Icon(
@@ -289,13 +294,19 @@ internal fun SpendingTabContent(
             verticalAlignment = Alignment.CenterVertically,
         ) {
             Column(modifier = Modifier.weight(1f), horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.spacedBy(4.dp)) {
-                Text("↑ ${stringResource(R.string.finance_total_expenses)}", style = MikaType.Micro, color = c.ink3)
-                Text(fmt(totalExpenses), style = MikaType.Title.copy(fontWeight = FontWeight.Bold), color = c.ink)
+                Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(4.dp)) {
+                    Icon(MikaIcons.Up, contentDescription = null, tint = c.bad, modifier = Modifier.size(12.dp))
+                    Text(stringResource(R.string.finance_total_expenses), style = MikaType.Micro, color = c.ink3)
+                }
+                Text(fmt(totalExpenses), style = FinanceNumType.Title, color = c.ink)
             }
             Box(modifier = Modifier.width(0.8.dp).height(34.dp).background(c.hair))
             Column(modifier = Modifier.weight(1f), horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.spacedBy(4.dp)) {
-                Text("↓ ${stringResource(R.string.finance_total_income)}", style = MikaType.Micro, color = c.ink3)
-                Text(fmt(totalIncome), style = MikaType.Title.copy(fontWeight = FontWeight.Bold), color = c.ink)
+                Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(4.dp)) {
+                    Icon(MikaIcons.Down, contentDescription = null, tint = c.ok, modifier = Modifier.size(12.dp))
+                    Text(stringResource(R.string.finance_total_income), style = MikaType.Micro, color = c.ink3)
+                }
+                Text(fmt(totalIncome), style = FinanceNumType.Title, color = c.ink)
             }
         }
 
@@ -332,16 +343,29 @@ internal fun SpendingTabContent(
                     else -> Color(0xFFFEE2E2)
                 }
                 val badgeInk = if (down) Color(0xFF4ADE80) else Color(0xFFF87171)
-                val arrow = if (down) "↓" else "↑"
-                Text(
-                    text = if (prevSamePeriodSpent > 0.0) "$arrow ${String.format(Locale.US, "%.1f%%", abs(vsPrevPct))}" else "—",
-                    style = MikaType.Micro.copy(fontWeight = FontWeight.SemiBold),
-                    color = if (prevSamePeriodSpent > 0.0) badgeInk else c.ink3,
-                    modifier = Modifier
-                        .clip(MikaShapes.Pill)
-                        .background(if (prevSamePeriodSpent > 0.0) badgeBg else c.fill)
-                        .padding(horizontal = 8.dp, vertical = 2.dp),
-                )
+                if (prevSamePeriodSpent > 0.0) {
+                    Row(
+                        modifier = Modifier
+                            .clip(MikaShapes.Pill)
+                            .background(badgeBg)
+                            .padding(horizontal = 8.dp, vertical = 2.dp),
+                        verticalAlignment = Alignment.CenterVertically,
+                        horizontalArrangement = Arrangement.spacedBy(3.dp),
+                    ) {
+                        Icon(if (down) MikaIcons.Down else MikaIcons.Up, contentDescription = null, tint = badgeInk, modifier = Modifier.size(10.dp))
+                        Text(String.format(Locale.US, "%.1f%%", abs(vsPrevPct)), style = FinanceNumType.Badge, color = badgeInk)
+                    }
+                } else {
+                    Text(
+                        text = "—",
+                        style = FinanceNumType.Badge,
+                        color = c.ink3,
+                        modifier = Modifier
+                            .clip(MikaShapes.Pill)
+                            .background(c.fill)
+                            .padding(horizontal = 8.dp, vertical = 2.dp),
+                    )
+                }
                 Text(stringResource(R.string.finance_same_days, daysElapsed), style = MikaType.Micro, color = c.ink3)
             }
         }
@@ -591,7 +615,7 @@ internal fun FinanceStatisticsSheet(
     val base = state.baseCurrency
     val rates = state.fxRatesToIdr
     val hide = state.hideBalances
-    fun fmt(v: Double) = if (hide) "••••" else CurrencyCatalog.format(v, base, includeSymbol = false)
+    fun fmt(v: Double) = if (hide) "••••" else CurrencyCatalog.formatClean(v, base, base)
 
     val (mStart, mEnd) = remember(statYear, statMonth) { FinanceManager.monthBounds(statYear, statMonth) }
     val monthTx = remember(state.transactions, mStart, mEnd) {
@@ -761,22 +785,28 @@ internal fun FinanceStatisticsSheet(
                         verticalAlignment = Alignment.CenterVertically,
                         horizontalArrangement = Arrangement.spacedBy(4.dp),
                     ) {
-                        Text(
-                            text = "<",
-                            style = MikaType.Label,
-                            color = c.ink2,
-                            modifier = Modifier.clickable { stepStatMonth(-1) }.padding(horizontal = 6.dp, vertical = 4.dp),
-                        )
+                        Box(
+                            modifier = Modifier
+                                .clip(MikaShapes.Pill)
+                                .clickable { stepStatMonth(-1) }
+                                .padding(horizontal = 6.dp, vertical = 4.dp),
+                            contentAlignment = Alignment.Center,
+                        ) {
+                            Icon(MikaIcons.ChevronLeft, contentDescription = null, tint = c.ink2, modifier = Modifier.size(14.dp))
+                        }
                         Column(horizontalAlignment = Alignment.CenterHorizontally) {
                             Text("$monthShort $statYear", style = MikaType.Caption.copy(fontWeight = FontWeight.Bold), color = c.ink)
                             Text(stringResource(R.string.finance_stats_monthly), style = MikaType.Micro, color = c.ink3)
                         }
-                        Text(
-                            text = ">",
-                            style = MikaType.Label,
-                            color = c.ink2,
-                            modifier = Modifier.clickable { stepStatMonth(1) }.padding(horizontal = 6.dp, vertical = 4.dp),
-                        )
+                        Box(
+                            modifier = Modifier
+                                .clip(MikaShapes.Pill)
+                                .clickable { stepStatMonth(1) }
+                                .padding(horizontal = 6.dp, vertical = 4.dp),
+                            contentAlignment = Alignment.Center,
+                        ) {
+                            Icon(MikaIcons.ChevronRight, contentDescription = null, tint = c.ink2, modifier = Modifier.size(14.dp))
+                        }
                         Box(modifier = Modifier.width(0.8.dp).height(20.dp).background(c.hair))
                         StatsSegmentPill(stringResource(R.string.finance_stats_budget_tab), showBudgetTab) { showBudgetTab = true }
                         StatsSegmentPill(stringResource(R.string.finance_stats_tab), !showBudgetTab) { showBudgetTab = false }
@@ -874,13 +904,19 @@ internal fun FinanceStatisticsSheet(
                             }
                         }
                         SheetHairline()
-                        Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween) {
-                            Text("↑ ${stringResource(R.string.finance_stats_income_word)}", style = MikaType.Caption, color = c.ink2)
-                            Text(fmt(totalIncome), style = MikaType.BodyStrong, color = c.ink)
+                        Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween, verticalAlignment = Alignment.CenterVertically) {
+                            Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(5.dp)) {
+                                Icon(MikaIcons.Down, contentDescription = null, tint = c.ok, modifier = Modifier.size(13.dp))
+                                Text(stringResource(R.string.finance_stats_income_word), style = MikaType.Caption, color = c.ink2)
+                            }
+                            Text(fmt(totalIncome), style = FinanceNumType.Body, color = c.ink)
                         }
-                        Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween) {
-                            Text("↓ ${stringResource(R.string.finance_stats_expenses_word)}", style = MikaType.Caption, color = c.ink2)
-                            Text(fmt(totalExpenses), style = MikaType.BodyStrong, color = c.ink)
+                        Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween, verticalAlignment = Alignment.CenterVertically) {
+                            Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(5.dp)) {
+                                Icon(MikaIcons.Up, contentDescription = null, tint = c.bad, modifier = Modifier.size(13.dp))
+                                Text(stringResource(R.string.finance_stats_expenses_word), style = MikaType.Caption, color = c.ink2)
+                            }
+                            Text(fmt(totalExpenses), style = FinanceNumType.Body, color = c.ink)
                         }
                     }
 

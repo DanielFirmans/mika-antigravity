@@ -22,6 +22,7 @@ import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.ExperimentalMaterial3Api
+import androidx.compose.material3.Icon
 import androidx.compose.material3.ModalBottomSheet
 import androidx.compose.material3.Text
 import androidx.compose.material3.rememberModalBottomSheetState
@@ -54,6 +55,7 @@ import com.wangzan101.mika.finance.PortfolioAsset
 import com.wangzan101.mika.ui.components.ListRow
 import com.wangzan101.mika.ui.components.MikaSwitch
 import com.wangzan101.mika.ui.components.TileTone
+import com.wangzan101.mika.ui.components.mikaPressClickable
 import com.wangzan101.mika.ui.theme.MikaIcons
 import com.wangzan101.mika.ui.theme.MikaShapes
 import com.wangzan101.mika.ui.theme.MikaTheme
@@ -415,17 +417,19 @@ internal fun AssetEditorSheet(
                     }
                 }
 
-                Text(
-                    text = "$currencyCode ⌄",
-                    style = MikaType.Caption,
-                    color = c.ink,
+                Row(
                     modifier = Modifier
+                        .mikaPressClickable(clipShape = MikaShapes.Pill) { showCurrencyPicker = true }
                         .clip(MikaShapes.Pill)
                         .background(c.fill)
                         .border(0.8.dp, c.hair, MikaShapes.Pill)
-                        .clickable { showCurrencyPicker = true }
                         .padding(horizontal = 14.dp, vertical = 6.dp),
-                )
+                    verticalAlignment = Alignment.CenterVertically,
+                    horizontalArrangement = Arrangement.spacedBy(5.dp),
+                ) {
+                    Text(currencyCode, style = MikaType.Caption, color = c.ink)
+                    Icon(MikaIcons.ChevronDown, contentDescription = null, tint = c.ink3, modifier = Modifier.size(13.dp))
+                }
 
                 if (!marketMode) {
                     FinanceInputField(
@@ -688,16 +692,19 @@ internal fun AddCashSheet(
                     Text(hint, style = MikaType.Micro, color = c.ink3)
                 }
             }
-            Text(
-                text = "$currency ⌄",
-                style = MikaType.Caption,
-                color = c.ink,
+            Row(
                 modifier = Modifier
+                    .mikaPressClickable(clipShape = MikaShapes.Pill) { showCurrencyPicker = true }
                     .clip(MikaShapes.Pill)
                     .background(c.fill)
-                    .clickable { showCurrencyPicker = true }
+                    .border(0.8.dp, c.hair, MikaShapes.Pill)
                     .padding(horizontal = 14.dp, vertical = 6.dp),
-            )
+                verticalAlignment = Alignment.CenterVertically,
+                horizontalArrangement = Arrangement.spacedBy(5.dp),
+            ) {
+                Text(currency, style = MikaType.Caption, color = c.ink)
+                Icon(MikaIcons.ChevronDown, contentDescription = null, tint = c.ink3, modifier = Modifier.size(13.dp))
+            }
             FinanceInputField(
                 value = name,
                 onValueChange = { name = it },
@@ -740,6 +747,8 @@ internal fun FinanceSettingsSheet(
     onExportCsv: () -> Unit,
     onSyncObsidian: () -> Unit,
     onDismiss: () -> Unit,
+    onImportBackup: () -> Unit = {},
+    onExportJson: () -> Unit = {},
 ) {
     val c = MikaTheme.colors
     val sheetState = rememberModalBottomSheetState(skipPartiallyExpanded = true)
@@ -804,6 +813,17 @@ internal fun FinanceSettingsSheet(
                     title = stringResource(R.string.finance_refresh_prices),
                     subtitle = if (refreshing) stringResource(R.string.tk_loading) else null,
                     onClick = onRefreshPrices,
+                )
+                ListRow(
+                    icon = MikaIcons.Upload,
+                    title = "Import Backup (Worthful / JSON / CSV)",
+                    subtitle = "Restore cards, transactions, assets, bills & budgets",
+                    onClick = { onDismiss(); onImportBackup() },
+                )
+                ListRow(
+                    icon = MikaIcons.Share,
+                    title = "Export Full JSON Backup",
+                    onClick = { onExportJson(); onDismiss() },
                 )
                 ListRow(
                     icon = MikaIcons.Share,

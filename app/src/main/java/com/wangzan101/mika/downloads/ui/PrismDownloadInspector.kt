@@ -24,8 +24,6 @@ import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.AlertDialog
-import androidx.compose.material3.DropdownMenu
-import androidx.compose.material3.DropdownMenuItem
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.Icon
 import androidx.compose.material3.ModalBottomSheet
@@ -33,6 +31,9 @@ import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.material3.rememberModalBottomSheetState
+import com.wangzan101.mika.ui.components.MikaDropdownItem
+import com.wangzan101.mika.ui.components.MikaDropdownMenu
+import com.wangzan101.mika.ui.components.mikaPressClickable
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
@@ -543,43 +544,62 @@ internal fun PrismDownloadInspectorSheet(
                     }
                     Row(
                         modifier = Modifier
-                            .clip(MikaShapes.Pill)
+                            .mikaPressClickable(clipShape = MikaShapes.Pill) { showLimitMenu = true }
                             .background(if (config.speedLimitEnabled) c.accentSoft else c.fill)
                             .border(0.8.dp, if (config.speedLimitEnabled) c.accent else c.hair, MikaShapes.Pill)
-                            .clickable { showLimitMenu = true }
                             .padding(horizontal = 12.dp, vertical = 8.dp),
                         verticalAlignment = Alignment.CenterVertically,
-                        horizontalArrangement = Arrangement.spacedBy(4.dp),
+                        horizontalArrangement = Arrangement.spacedBy(5.dp),
                     ) {
+                        Icon(
+                            imageVector = MikaIcons.Speedometer,
+                            contentDescription = null,
+                            tint = if (config.speedLimitEnabled) c.accent else c.ink2,
+                            modifier = Modifier.size(13.dp),
+                        )
                         Text(
-                            text = "${stringResource(R.string.downloads_inspector_limit)} $limitValueLabel ⌄",
+                            text = "${stringResource(R.string.downloads_inspector_limit)} $limitValueLabel",
                             style = MikaType.Micro.copy(fontWeight = FontWeight.SemiBold),
                             color = if (config.speedLimitEnabled) c.accent else c.ink2,
                             maxLines = 1,
                         )
+                        Icon(
+                            imageVector = MikaIcons.ChevronDown,
+                            contentDescription = null,
+                            tint = if (config.speedLimitEnabled) c.accent else c.ink3,
+                            modifier = Modifier.size(12.dp),
+                        )
                     }
-                    DropdownMenu(
+                    MikaDropdownMenu(
                         expanded = showLimitMenu,
                         onDismissRequest = { showLimitMenu = false },
+                        minWidth = 176.dp,
                     ) {
-                        DropdownMenuItem(
-                            text = { Text(stringResource(R.string.downloads_limit_unlimited)) },
+                        MikaDropdownItem(
+                            label = stringResource(R.string.downloads_limit_unlimited),
+                            icon = MikaIcons.Bolt,
+                            selected = !config.speedLimitEnabled,
                             onClick = {
                                 onToggleLimit(false, config.speedLimitBytesPerSec)
                                 showLimitMenu = false
                             },
                         )
                         SPEED_LIMIT_PRESETS.forEach { presetBytes ->
-                            DropdownMenuItem(
-                                text = { Text("${DownloadTelemetryCalc.formatBytes(presetBytes)}/s") },
+                            val isSelected = config.speedLimitEnabled && config.speedLimitBytesPerSec == presetBytes
+                            MikaDropdownItem(
+                                label = "${DownloadTelemetryCalc.formatBytes(presetBytes)}/s",
+                                icon = MikaIcons.Speedometer,
+                                selected = isSelected,
                                 onClick = {
                                     onToggleLimit(true, presetBytes)
                                     showLimitMenu = false
                                 },
                             )
                         }
-                        DropdownMenuItem(
-                            text = { Text(stringResource(R.string.downloads_limit_custom)) },
+                        MikaDropdownItem(
+                            label = stringResource(R.string.downloads_limit_custom),
+                            icon = MikaIcons.Sliders,
+                            showDividerBelow = false,
                             onClick = {
                                 customLimitInput = (config.speedLimitBytesPerSec / (1024L * 1024L)).coerceAtLeast(1L).toString()
                                 showLimitMenu = false
