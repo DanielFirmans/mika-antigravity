@@ -152,7 +152,7 @@ class FinanceBackupImporterTest {
             cards = listOf(WalletCard(id = "card_main", name = "Main", kind = CardKind.Debit, balance = 500_000.0)),
         )
         val out = FinanceBackupImporter.parseAndMerge(csv, initial, targetCardIdForCsv = "card_main")
-        assertEquals("CSV", out.result.format)
+        assertEquals("CSV Statement", out.result.format)
         assertEquals(2, out.result.transactionsAdded)
         val main = out.nextState.cards.single()
         // 500,000 - 75,000 + 200,000 = 625,000

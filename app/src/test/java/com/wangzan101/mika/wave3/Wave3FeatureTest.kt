@@ -73,7 +73,7 @@ class Wave3FeatureTest {
         assertEquals(8_500_000.0, reloaded.current().monthlyBudget, 0.01)
         assertTrue(reloaded.current().bankNotifCaptureEnabled)
         assertEquals("15,000", CurrencyCatalog.formatClean(15_000.0, "IDR", "IDR"))
-        assertEquals("US$ 120", CurrencyCatalog.formatClean(120.0, "USD", "IDR"))
+        assertEquals("$ 120", CurrencyCatalog.formatClean(120.0, "USD", "IDR"))
     }
 
     @Test fun portfolioAssetCalculatesDcaCostBasisAndUnrealizedPnL() {
